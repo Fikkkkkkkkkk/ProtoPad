@@ -63,3 +63,70 @@ test('a button dims an LED and prints, through user code', async ({ page }) => {
   await page.getByRole('button', { name: 'Clear' }).click();
   await expect(serial).toHaveText('Text from Serial.print() appears here');
 });
+
+const ANALOG_SKETCH = `
+int last = -1;
+void setup() { Serial.begin(115200); }
+void loop() {
+  int value = analogRead(A0);
+  if (value != last) Serial.println(value);
+  last = value;
+  delay(20);
+}`;
+
+test('a sketch reads a potentiometer, whose knob turns and whose edge moves it', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Add Potentiometer' }).click();
+  const pot = page.locator('wokwi-potentiometer');
+  const id = await page.locator('.part', { has: pot }).getAttribute('data-testid');
+  for (const pin of [
+    ...[`${id}:GND`, 'uno-1:GND.1'],
+    ...[`${id}:VCC`, 'uno-1:5V'],
+    ...[`${id}:SIG`, 'uno-1:A0'],
+  ]) {
+    await page.locator(`[data-pin="${pin}"]`).click();
+  }
+  await page.getByRole('textbox', { name: 'Arduino sketch' }).fill(ANALOG_SKETCH);
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  const serial = page.getByRole('region', { name: 'Serial monitor' }).locator('pre');
+  await expect(serial).toHaveText('0\n', { timeout: 45_000 });
+
+  const place = async () => {
+    const box = await pot.boundingBox();
+    if (!box) throw new Error('Potentiometer is not visible');
+    return box;
+  };
+  const value = () => pot.evaluate((el) => (el as HTMLElement & { value: number }).value);
+  const lastPrinted = async () => Number((await serial.textContent())?.trim().split('\n').at(-1));
+
+  // Turn the knob to point right, then let go outside the part.
+  const start = await place();
+  const knob = { x: start.x + 38, y: start.y + 30 };
+  await page.mouse.move(knob.x, knob.y - 15);
+  await page.mouse.down();
+  await page.mouse.move(knob.x + 20, knob.y, { steps: 5 });
+  await page.mouse.move(knob.x + 300, knob.y);
+  await page.mouse.up();
+  const turned = await value();
+  expect(turned).toBeGreaterThan(750);
+  expect(turned).toBeLessThan(950);
+  await expect.poll(lastPrinted).toBe(turned);
+  expect(await place()).toEqual(start);
+
+  // It must not keep following the mouse.
+  await page.mouse.move(knob.x - 20, knob.y, { steps: 5 });
+  expect(await value()).toBe(turned);
+
+  await pot.locator('input').press('ArrowLeft');
+  await expect.poll(lastPrinted).toBe(turned - 1);
+
+  await page.mouse.move(start.x + 4, start.y + 70);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 254, start.y + 90, { steps: 5 });
+  await page.mouse.up();
+  expect((await place()).x - start.x).toBeCloseTo(250, 0);
+  expect(await value()).toBe(turned - 1);
+});

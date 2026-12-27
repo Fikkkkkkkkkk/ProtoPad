@@ -32,10 +32,10 @@ export function Canvas() {
     ? savedParts.map((p) => (p.id === moved.id ? { ...p, ...moved } : p))
     : savedParts;
   const running = useSimulation((s) => s.running);
-  const pressed = useSimulation((s) => s.pressed);
+  const controls = useSimulation((s) => s.controls);
   const levelAt = useMemo(
-    () => solveCircuit({ parts: savedParts, wires }, running, pressed),
-    [savedParts, wires, running, pressed],
+    () => solveCircuit({ parts: savedParts, wires }, running, controls),
+    [savedParts, wires, running, controls],
   );
   // Undo can remove the item that is selected or being wired.
   const selected = [...parts, ...wires].some((item) => item.id === selectedId) ? selectedId : null;
@@ -102,6 +102,15 @@ export function Canvas() {
     if (e.button !== 0 || draft) return;
     e.stopPropagation();
     setSelected(part.id);
+    const element = e.currentTarget.firstElementChild;
+    if (partDef(part.type).grip && element) {
+      if (isOnGrip(e, part, element)) {
+        releaseGripOnPointerUp(element);
+        return;
+      }
+      // Without a mousedown, the element does not start turning along with the drag.
+      e.preventDefault();
+    }
     let position: Point = part;
     startDrag(e, {
       onMove: (dx, dy) => {
@@ -193,6 +202,20 @@ export function Canvas() {
   );
 }
 
+function isOnGrip(e: PointerEvent, part: Part, element: Element) {
+  const area = element.shadowRoot?.querySelector(partDef(part.type).grip ?? '');
+  if (!area) return false;
+  const { left, right, top, bottom } = area.getBoundingClientRect();
+  return e.clientX >= left && e.clientX <= right && e.clientY >= top && e.clientY <= bottom;
+}
+
+/** Wokwi's knobs miss a release outside themselves, and would keep following the mouse afterwards. */
+function releaseGripOnPointerUp(element: Element) {
+  window.addEventListener('pointerup', () => Object.assign(element, { pressed: false }), {
+    once: true,
+  });
+}
+
 interface PartArtProps {
   id: string;
   type: PartType;
@@ -200,14 +223,17 @@ interface PartArtProps {
 }
 
 function PartArt({ id, type, level }: PartArtProps) {
-  const setPressed = useSimulation((s) => s.setPressed);
-  const { tag, attrs, visual } = partDef(type);
+  const setControl = useSimulation((s) => s.setControl);
+  const { tag, attrs, visual, controls = {} } = partDef(type);
+  // React adds a listener on a custom element for any event, named after the "on".
+  const listeners = Object.entries(controls).map(([event, read]) => [
+    `on${event}`,
+    (e: Event) => setControl(id, read(e.currentTarget as HTMLElement)),
+  ]);
   return createElement(tag, {
     ...attrs,
     ...visual?.(level),
-    // React listens for the custom events that Wokwi's buttons send, named after the "on".
-    'onbutton-press': () => setPressed(id, true),
-    'onbutton-release': () => setPressed(id, false),
+    ...Object.fromEntries(listeners),
   });
 }
 

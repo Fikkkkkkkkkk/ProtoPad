@@ -9,12 +9,18 @@ export interface PartDef {
   attrs?: Record<string, string>;
   /** Pins that the user's program controls. Only boards have them. */
   programPins?: string[];
-  /** Pins that the part holds at a fixed level while the simulation runs. */
+  /** Pins that the part holds at a fixed level while the simulation runs, where 1 is 5V. */
   supplies?: Record<string, number>;
   /** Pins joined through a resistance. */
   resistance?: [string, string];
-  /** Pins joined while the part is pressed. */
+  /** Pins joined while the part's control is on. */
   contacts?: [string, string];
+  /** A resistance between two ends, whose tap follows the part's control from the first to the second. */
+  divider?: { ends: [string, string]; tap: string };
+  /** Events that the element sends when the user operates it, and the control value to read then. */
+  controls?: Record<string, (element: HTMLElement) => number>;
+  /** Selector of the area in the element that operates it, if dragging elsewhere should move the part. */
+  grip?: string;
   /** Element properties that show the levels at the part's pins. */
   visual?: (level: (pin: string) => Level) => Record<string, unknown>;
 }
@@ -24,7 +30,7 @@ export const PARTS = {
     label: 'Arduino Uno',
     tag: 'wokwi-arduino-uno',
     programPins: UNO_PINS,
-    supplies: { GND: 0, '5V': 1, '3.3V': 1, IOREF: 1 },
+    supplies: { GND: 0, '5V': 1, '3.3V': 3.3 / 5, IOREF: 1 },
     visual: (level) => ({ ledPower: level('5V') === 1, led13: (level('13') ?? 0) > 0 }),
   },
   led: {
@@ -48,6 +54,16 @@ export const PARTS = {
     tag: 'wokwi-pushbutton',
     attrs: { color: 'green' },
     contacts: ['1.l', '2.l'],
+    controls: { 'button-press': () => 1, 'button-release': () => 0 },
+  },
+  potentiometer: {
+    label: 'Potentiometer',
+    tag: 'wokwi-potentiometer',
+    attrs: { min: '0', max: '1023' },
+    divider: { ends: ['GND', 'VCC'], tap: 'SIG' },
+    // The event itself is no use: keyboard input sends a second one that carries no value.
+    controls: { input: (el) => Number((el as HTMLElement & { value: number }).value) / 1023 },
+    grip: '#knob',
   },
 } satisfies Record<string, PartDef>;
 

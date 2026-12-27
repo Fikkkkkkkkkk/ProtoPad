@@ -21,12 +21,15 @@ import { UNO_PORTS } from './pins';
 
 export const CLOCK_HZ = 16_000_000;
 const FLASH_BYTES = 32 * 1024;
+const SUPPLY_VOLTS = 5;
+/** Share of the supply from which a digital input reads high. */
+const HIGH_THRESHOLD = 0.5;
 
 /** Share of the time each output pin was high, 0 to 1. Input pins are left out. */
 export type PinLevels = Record<string, number>;
 
-/** What the circuit applies to input pins. Pins that nothing drives are left out. */
-export type PinInputs = Record<string, boolean>;
+/** What the circuit applies to input pins, where 1 is 5V. Pins that nothing drives are left out. */
+export type PinInputs = Record<string, number>;
 
 export interface Uno {
   /** Runs for at least this many clock cycles and returns how many it ran. */
@@ -42,8 +45,7 @@ export interface Uno {
 export function createUno(hex: string): Uno {
   const cpu = new CPU(parseHex(hex, FLASH_BYTES));
   for (const config of [timer0Config, timer1Config, timer2Config]) new AVRTimer(cpu, config);
-  // No analog values are fed in yet, but without a converter analogRead() would wait forever.
-  new AVRADC(cpu, adcConfig);
+  const adc = new AVRADC(cpu, adcConfig);
 
   let sent: number[] = [];
   const decoder = new TextDecoder();
@@ -52,7 +54,9 @@ export function createUno(hex: string): Uno {
   const ports = [
     createPort(cpu, portDConfig, UNO_PORTS.D),
     createPort(cpu, portBConfig, UNO_PORTS.B),
-    createPort(cpu, portCConfig, UNO_PORTS.C),
+    createPort(cpu, portCConfig, UNO_PORTS.C, (bit, level) => {
+      adc.channelValues[bit] = level * SUPPLY_VOLTS;
+    }),
   ];
 
   return {
@@ -78,7 +82,12 @@ export function createUno(hex: string): Uno {
   };
 }
 
-function createPort(cpu: CPU, config: AVRPortConfig, names: string[]) {
+function createPort(
+  cpu: CPU,
+  config: AVRPortConfig,
+  names: string[],
+  onInput?: (bit: number, level: number) => void,
+) {
   const port = new AVRIOPort(cpu, config);
   const meters = names.map((name, bit) => ({ name, ...createMeter(cpu, port, bit) }));
   port.addListener(() => {
@@ -90,7 +99,9 @@ function createPort(cpu: CPU, config: AVRPortConfig, names: string[]) {
   let pullUps = 0;
   const applyInputs = () => {
     names.forEach((name, bit) => {
-      port.setPin(bit, inputs[name] ?? (pullUps & (1 << bit)) !== 0);
+      const level = inputs[name] ?? (pullUps & (1 << bit) ? 1 : 0);
+      port.setPin(bit, level >= HIGH_THRESHOLD);
+      onInput?.(bit, level);
     });
   };
   for (const register of [config.DDR, config.PORT, config.PIN]) {

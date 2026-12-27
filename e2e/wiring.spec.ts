@@ -93,7 +93,9 @@ test('an unreadable save falls back to the starter circuit and is kept', async (
 });
 
 test('every part is drawn at its origin, so that pins line up', async ({ page }) => {
-  await page.getByRole('button', { name: 'Add Resistor' }).click();
+  for (const part of ['Resistor', 'Potentiometer']) {
+    await page.getByRole('button', { name: `Add ${part}` }).click();
+  }
   const offsets = await page.locator('.part').evaluateAll((parts) =>
     parts.map((part) => {
       const svg = part.firstElementChild?.shadowRoot?.querySelector('svg');
@@ -103,10 +105,6 @@ test('every part is drawn at its origin, so that pins line up', async ({ page })
       return [Math.round(b.left - a.left), Math.round(b.top - a.top)];
     }),
   );
-  expect(offsets).toEqual([
-    [0, 0],
-    [0, 0],
-    [0, 0],
-    [0, 0],
-  ]);
+  expect(offsets).toHaveLength(5);
+  for (const offset of offsets) expect(offset).toEqual([0, 0]);
 });

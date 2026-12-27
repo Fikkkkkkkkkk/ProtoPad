@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { type Diagnostic, localCompiler } from '../compiler/compiler';
-import { boardInputs, type RunningBoard } from '../parts/electrical';
+import { boardInputs, type Controls, type RunningBoard } from '../parts/electrical';
 import type { FromWorker, ToWorker } from '../sim/messages';
 import { useCircuit } from './circuit';
 
@@ -15,13 +15,13 @@ interface SimulationState {
   error: string | null;
   /** What the program has printed, up to a limit. It stays readable after stopping. */
   serial: string;
-  /** Ids of the parts that the user is pressing. */
-  pressed: string[];
+  controls: Controls;
   /** Compiles the sketch and starts it on the board. */
   run: (boardId: string, sketch: string) => Promise<void>;
   /** Stops the program, or cancels compiling. */
   stop: () => void;
-  setPressed: (partId: string, isPressed: boolean) => void;
+  /** Records that the user pressed or turned a part, or with null that it is gone. */
+  setControl: (partId: string, value: number | null) => void;
   clearSerial: () => void;
 }
 
@@ -61,7 +61,7 @@ export const useSimulation = create<SimulationState>()((set, get) => {
     diagnostics: [],
     error: null,
     serial: '',
-    pressed: [],
+    controls: {},
 
     run: async (boardId, sketch) => {
       get().stop();
@@ -86,10 +86,10 @@ export const useSimulation = create<SimulationState>()((set, get) => {
       set(STOPPED);
     },
 
-    setPressed: (partId, isPressed) =>
-      set(({ pressed }) => {
-        const others = pressed.filter((id) => id !== partId);
-        return { pressed: isPressed ? [...others, partId] : others };
+    setControl: (partId, value) =>
+      set((s) => {
+        const { [partId]: _, ...others } = s.controls;
+        return { controls: value === null ? others : { ...others, [partId]: value } };
       }),
 
     clearSerial: () => set({ serial: '' }),
@@ -98,9 +98,9 @@ export const useSimulation = create<SimulationState>()((set, get) => {
 
 /** Tells the running program what the circuit applies to its input pins. */
 function sendInputs() {
-  const { running, pressed } = useSimulation.getState();
+  const { running, controls } = useSimulation.getState();
   if (!worker || !running) return;
-  const inputs = boardInputs(useCircuit.getState(), running, pressed);
+  const inputs = boardInputs(useCircuit.getState(), running, controls);
   const key = JSON.stringify(inputs);
   if (key === sentInputs) return;
   sentInputs = key;
@@ -108,16 +108,16 @@ function sendInputs() {
 }
 
 useSimulation.subscribe((state, previous) => {
-  if (state.running !== previous.running || state.pressed !== previous.pressed) sendInputs();
+  if (state.running !== previous.running || state.controls !== previous.controls) sendInputs();
 });
 
 useCircuit.subscribe(({ parts, wires }, previous) => {
   if (parts === previous.parts && wires === previous.wires) return;
   const exists = (id: string) => parts.some((p) => p.id === id);
-  const { compilingFor, running, pressed, setPressed, stop } = useSimulation.getState();
+  const { compilingFor, running, controls, setControl, stop } = useSimulation.getState();
   const boardId = running?.id ?? compilingFor;
   if (boardId !== null && !exists(boardId)) stop();
-  // A part that is deleted while pressed never reports its release.
-  for (const id of pressed) if (!exists(id)) setPressed(id, false);
+  // If undo brings a deleted part back, it is drawn untouched again.
+  for (const id of Object.keys(controls)) if (!exists(id)) setControl(id, null);
   sendInputs();
 });

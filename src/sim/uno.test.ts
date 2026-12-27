@@ -71,7 +71,7 @@ test('inputs follow the circuit, and an undriven pin follows its pull-up', () =>
     [NOP, 0],
   ] as const) {
     const uno = copyPin2(setup);
-    const outputWith = (inputs: Record<string, boolean>) => {
+    const outputWith = (inputs: Record<string, number>) => {
       uno.setInputs(inputs);
       uno.run(100);
       uno.readLevels();
@@ -79,8 +79,8 @@ test('inputs follow the circuit, and an undriven pin follows its pull-up', () =>
       return uno.readLevels()['13'];
     };
     expect(outputWith({})).toBe(undriven);
-    expect(outputWith({ '2': false })).toBe(0);
-    expect(outputWith({ '2': true })).toBe(1);
+    expect(outputWith({ '2': 0 })).toBe(0);
+    expect(outputWith({ '2': 1 })).toBe(1);
     expect(outputWith({})).toBe(undriven);
   }
 });
@@ -124,4 +124,33 @@ test('serial output is read once', () => {
   uno.run(10_000);
   expect(uno.readSerial()).toBe('Hi');
   expect(uno.readSerial()).toBe('');
+});
+
+test('analog inputs are converted against 5V', () => {
+  const uno = createUno(
+    program(
+      0x9a56, // sbi DDRD, 6
+      0xe003, // ldi r16, 3
+      0xbd05, // out TCCR0B, r16
+      0xe803, // ldi r16, 0x83
+      0xbd04, // out TCCR0A, r16   ; PWM on pin 6 shows the result
+      0xe600, // ldi r16, 0x60     ; AVcc reference, top 8 bits in ADCH, channel 0
+      ...[0x9300, 0x007c], // sts ADMUX, r16
+      0xec07, // loop: ldi r16, 0xC7
+      ...[0x9300, 0x007a], // sts ADCSRA, r16   ; start converting
+      ...[0x9110, 0x007a], // wait: lds r17, ADCSRA
+      0xfd16, // sbrc r17, 6
+      0xcffc, // rjmp wait
+      ...[0x9110, 0x0079], // lds r17, ADCH
+      0xbd17, // out OCR0A, r17
+      0xcff5, // rjmp loop
+    ),
+  );
+  for (const level of [0.75, 0.25, 0.5]) {
+    uno.setInputs({ A0: level });
+    uno.run(100_000);
+    uno.readLevels();
+    uno.run(100_000);
+    expect(uno.readLevels()['6']).toBeCloseTo(level, 2);
+  }
 });

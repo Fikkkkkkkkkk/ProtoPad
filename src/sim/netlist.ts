@@ -3,7 +3,10 @@ export interface Pin {
   pin: string;
 }
 
-/** 0 is ground, 1 is the supply, values between are a duty cycle, and null is unknown or floating. */
+/**
+ * Share of the 5V supply: 0 is ground and 1 is 5V. Values between are a voltage or a duty cycle.
+ * Null is unknown or floating.
+ */
 export type Level = number | null;
 
 export interface Netlist {
@@ -11,6 +14,15 @@ export interface Netlist {
   /** Pins joined through a resistance: they pass a level on, but never override a direct connection. */
   resistors: [Pin, Pin][];
   drivers: { at: Pin; level: number }[];
+  dividers: Divider[];
+}
+
+/** A resistance between two ends with a tap along it, such as a potentiometer. */
+export interface Divider {
+  ends: [Pin, Pin];
+  tap: Pin;
+  /** Where the tap is: 0 is at the first end, 1 at the second. */
+  position: number;
 }
 
 /**
@@ -21,7 +33,7 @@ const nodeOf = ({ partId, pin }: Pin) =>
   JSON.stringify([partId, pin.replace(/\.(?!\d+V$)\w+$/, '')]);
 
 /** Works out the level at every pin of the circuit. */
-export function solve({ wires, resistors, drivers }: Netlist): (pin: Pin) => Level {
+export function solve({ wires, resistors, drivers, dividers }: Netlist): (pin: Pin) => Level {
   const parent = new Map<string, string>();
   const find = (node: string): string => {
     let root = node;
@@ -42,19 +54,25 @@ export function solve({ wires, resistors, drivers }: Netlist): (pin: Pin) => Lev
   }
 
   const neighbours = new Map<string, string[]>();
-  for (const [a, b] of resistors) {
+  const resistances = [
+    ...resistors,
+    ...dividers.flatMap(({ ends, tap }): [Pin, Pin][] => ends.map((end) => [end, tap])),
+  ];
+  for (const [a, b] of resistances) {
     const [netA, netB] = [netOf(a), netOf(b)];
     neighbours.set(netA, [...(neighbours.get(netA) ?? []), netB]);
     neighbours.set(netB, [...(neighbours.get(netB) ?? []), netA]);
   }
 
-  return (pin) => {
-    const start = netOf(pin);
+  /** Levels at the taps of dividers. Like resistors, they give way to a direct connection. */
+  const tapped = new Map<string, number>();
+
+  const levelOf = (start: string): Level => {
     const visited = new Set([start]);
     const queue = [start];
     const found = new Set<Level>();
     for (const net of queue) {
-      const level = driven.get(net);
+      const level = driven.get(net) ?? (driven.has(net) ? null : tapped.get(net));
       if (level !== undefined) {
         found.add(level);
         continue;
@@ -70,4 +88,16 @@ export function solve({ wires, resistors, drivers }: Netlist): (pin: Pin) => Lev
     const [level = null] = found;
     return found.size === 1 ? level : null;
   };
+
+  // One pass per divider, because the ends of one can hang on the tap of another.
+  for (let pass = 0; pass < dividers.length; pass++) {
+    for (const { ends, tap, position } of dividers) {
+      const net = netOf(tap);
+      tapped.delete(net);
+      const [from, to] = [levelOf(netOf(ends[0])), levelOf(netOf(ends[1]))];
+      if (from !== null && to !== null) tapped.set(net, from + (to - from) * position);
+    }
+  }
+
+  return (pin) => levelOf(netOf(pin));
 }

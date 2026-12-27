@@ -17,7 +17,8 @@ sharing and public hosting.
  Editor ──► Compiler ──► HEX ──────────────► Simulation worker (avr8js)
 ```
 
-**Status:** Phases 1 to 3 are built, which completes the MVP. Phase 4 is next.
+**Status:** Phases 1 to 3 are built, which completes the MVP. From Phase 4, the
+potentiometer works.
 
 ## Canvas and wiring engine
 
@@ -40,7 +41,8 @@ electrical behaviour:
 
 - pins it holds at a fixed level (`supplies`) or joins through a resistance (`resistance`)
 - how pin levels become visual state (`visual`): an LED's brightness is anode minus cathode
-- pins that it joins while pressed (`contacts`)
+- pins that it joins while pressed (`contacts`), or a tap that slides along a resistance (`divider`)
+- how the user operates it (`controls`), and where, if the rest of it is for dragging (`grip`)
 - on boards, the pins that the program controls (`programPins`)
 
 Pins come from each element's `pinInfo`. Names sharing a prefix before the dot, such as `GND.1` and
@@ -48,11 +50,11 @@ Pins come from each element's `pinInfo`. Names sharing a prefix before the dot, 
 
 ## State management
 
-| State                                                     | Lives in              | Saved | Undo                                    |
-| --------------------------------------------------------- | --------------------- | ----- | --------------------------------------- |
-| Parts, wires, sketch source                               | Zustand store         | Yes   | Parts and wires; the editor has its own |
-| Pan, zoom, selection                                      | Canvas component      | No    | No                                      |
-| Pin levels, pressed buttons, speed, errors, serial output | `useSimulation` store | No    | No                                      |
+| State                                                       | Lives in              | Saved | Undo                                    |
+| ----------------------------------------------------------- | --------------------- | ----- | --------------------------------------- |
+| Parts, wires, sketch source                                 | Zustand store         | Yes   | Parts and wires; the editor has its own |
+| Pan, zoom, selection                                        | Canvas component      | No    | No                                      |
+| Pin levels, buttons and knobs, speed, errors, serial output | `useSimulation` store | No    | No                                      |
 
 Saved document shape:
 
@@ -89,15 +91,14 @@ circuit, but has its own undo history in the editor.
 A duty cycle is measured over whole PWM cycles, so that a dimmed LED does not flicker.
 
 Only one Uno can run at a time. An output wired to an input of the same Uno arrives there a slice
-later, about 16 ms, so sketches cannot measure their own fast signals. `analogRead` returns 0, and
-the serial monitor cannot send text yet.
+later, about 16 ms, so sketches cannot measure their own fast signals. `analogRead` returns 0 on a
+pin that floats, where a real one gives noise. The serial monitor cannot send text yet.
 
 If the computer cannot keep up, the simulation slows down and reports its speed; it does not skip
 cycles. Messages:
 
 ```ts
-type ToWorker =
-  { type: 'start'; hex: string } | { type: 'inputs'; inputs: Record<string, boolean> }; // pins that nothing drives are left out
+type ToWorker = { type: 'start'; hex: string } | { type: 'inputs'; inputs: Record<string, number> }; // 1 is 5V; undriven pins are left out
 type FromWorker =
   | { type: 'pins'; levels: Record<string, number> } // duty cycle 0..1 since the last update
   | { type: 'serial'; text: string }
@@ -105,9 +106,11 @@ type FromWorker =
   | { type: 'error'; message: string };
 ```
 
-**Electrical model:** a net has a duty cycle from 0 to 1, or no level when it floats or is shorted.
+**Electrical model:** a net has a level from 0 (ground) to 1 (5V), which is a voltage or a duty cycle,
+or no level when it floats or is shorted. An analog input sees the average of a PWM signal.
 A net without its own driver takes its level through resistors, so a pull-up or pull-down loses to a
-direct connection. Resistors to different levels (a divider) give no level. Components in series
+direct connection. A potentiometer's tap gets the voltage between its ends in the same
+way. Plain resistors to different levels (a hand-made divider) give no level. Components in series
 with an LED other than resistors, such as a second LED, are not modelled. We can warn about an LED
 without a resistor or a short from 5V to GND, but do not calculate voltage or current.
 
