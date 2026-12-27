@@ -57,9 +57,9 @@ test('pins with the same prefix are joined inside a part', () => {
   expect(brightness(['uno', 'led', 'button'], viaButton, { '13': 1 })).toBe(1);
   const acrossOpenButton = ['uno:13 button:1.l', 'button:2.l led:A', 'led:C uno:GND.1'];
   expect(brightness(['uno', 'led', 'button'], acrossOpenButton, { '13': 1 })).toBe(0);
-  expect(brightness(['uno', 'led', 'button'], acrossOpenButton, { '13': 1 }, { button: 1 })).toBe(
-    1,
-  );
+  expect(
+    brightness(['uno', 'led', 'button'], acrossOpenButton, { '13': 1 }, { button: { pressed: 1 } }),
+  ).toBe(1);
 });
 
 test('a direct connection wins over a resistor', () => {
@@ -82,7 +82,7 @@ test('a button pulls an input to ground while pressed, and leaves it floating ot
   const button = circuit(['uno', 'button'], ['uno:2 button:1.l', 'button:2.r uno:GND.1']);
   const running = { id: 'uno', levels: { '13': 1 } };
   expect(boardInputs(button, running, {})).toEqual({});
-  expect(boardInputs(button, running, { button: 1 })).toEqual({ '2': 0 });
+  expect(boardInputs(button, running, { button: { pressed: 1 } })).toEqual({ '2': 0 });
 });
 
 test('a pull-down resistor holds an input low until the button connects 5V', () => {
@@ -92,7 +92,7 @@ test('a pull-down resistor holds an input low until the button connects 5V', () 
   );
   const running = { id: 'uno', levels: {} };
   expect(boardInputs(pulledDown, running, {})).toEqual({ '2': 0 });
-  expect(boardInputs(pulledDown, running, { button: 1 })).toEqual({ '2': 1 });
+  expect(boardInputs(pulledDown, running, { button: { pressed: 1 } })).toEqual({ '2': 1 });
 });
 
 test('an output reaches an input that is wired to it, but is not its own input', () => {
@@ -113,7 +113,7 @@ test('pin 3 is not connected to 3.3V', () => {
 
 const POT = ['uno', 'potentiometer'];
 const potInputs = (connections: string[], position: number, levels = {}) =>
-  boardInputs(circuit(POT, connections), { id: 'uno', levels }, { potentiometer: position });
+  boardInputs(circuit(POT, connections), { id: 'uno', levels }, { potentiometer: { position } });
 const SIGNAL = 'potentiometer:SIG uno:A0';
 
 test('a potentiometer divides the voltage between its ends', () => {
@@ -149,7 +149,7 @@ test('a potentiometer can feed another, whatever their order', () => {
     'potentiometer2:VCC uno:5V',
     'potentiometer1:SIG uno:A0',
   ];
-  const controls = { potentiometer1: 0.5, potentiometer2: 0.5 };
+  const controls = { potentiometer1: { position: 0.5 }, potentiometer2: { position: 0.5 } };
   for (const ids of [
     ['uno', 'potentiometer1', 'potentiometer2'],
     ['uno', 'potentiometer2', 'potentiometer1'],
@@ -158,4 +158,69 @@ test('a potentiometer can feed another, whatever their order', () => {
       A0: 0.25,
     });
   }
+});
+
+const inputsWith = (part: PartType, connections: string[], state: Record<string, number>) =>
+  boardInputs(circuit(['uno', part], connections), { id: 'uno', levels: {} }, { [part]: state });
+
+test('a slide switch joins its middle pin to one side', () => {
+  const wired = ['slideSwitch:1 uno:GND.1', 'slideSwitch:2 uno:2', 'slideSwitch:3 uno:5V'];
+  expect(inputsWith('slideSwitch', wired, {})).toEqual({ '2': 0 });
+  expect(inputsWith('slideSwitch', wired, { right: 1 })).toEqual({ '2': 1 });
+});
+
+test('each DIP switch joins its own pins', () => {
+  const wired = [
+    'uno:GND.1 dipSwitch:1a',
+    'dipSwitch:1b uno:2',
+    'uno:5V dipSwitch:8a',
+    'dipSwitch:8b uno:4',
+  ];
+  expect(inputsWith('dipSwitch', wired, {})).toEqual({});
+  expect(inputsWith('dipSwitch', wired, { '1': 1 })).toEqual({ '2': 0 });
+  expect(inputsWith('dipSwitch', wired, { '1': 1, '8': 1 })).toEqual({ '2': 0, '4': 1 });
+});
+
+test('a joystick rests in the middle and grounds SEL when pressed', () => {
+  const wired = [
+    'joystick:GND uno:GND.1',
+    'joystick:VCC uno:5V',
+    'joystick:HORZ uno:A0',
+    'joystick:VERT uno:A1',
+    'joystick:SEL uno:2',
+  ];
+  expect(inputsWith('joystick', wired, {})).toEqual({ A0: 0.5, A1: 0.5 });
+  expect(inputsWith('joystick', wired, { x: 1, y: -1, pressed: 1 })).toEqual({
+    A0: 1,
+    A1: 0,
+    '2': 0,
+  });
+});
+
+test('displays light the segments that are driven', () => {
+  const visual = (part: PartType, connections: string[]) => {
+    const level = solveCircuit(
+      circuit(['uno', part], connections),
+      { id: 'uno', levels: { '3': 0.5, '4': 1, '5': 0 } },
+      {},
+    );
+    return partDef(part).visual?.((pin) => level({ partId: part, pin }));
+  };
+  expect(
+    visual('sevenSegment', [
+      'uno:4 sevenSegment:B',
+      'uno:5 sevenSegment:C',
+      'sevenSegment:COM.2 uno:GND.1',
+    ]),
+  ).toEqual({ values: [0, 1, 0, 0, 0, 0, 0, 0] });
+  expect(visual('ledBar', ['uno:4 ledBar:A10', 'ledBar:C10 uno:GND.1', 'uno:4 ledBar:A1'])).toEqual(
+    {
+      values: [0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
+    },
+  );
+  expect(visual('rgbLed', ['uno:3 rgbLed:R', 'uno:4 rgbLed:B', 'rgbLed:COM uno:GND.1'])).toEqual({
+    ledRed: 0.5,
+    ledGreen: 0,
+    ledBlue: 1,
+  });
 });

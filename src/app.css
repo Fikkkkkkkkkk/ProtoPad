@@ -104,7 +104,8 @@ body {
 }
 
 /* Inline custom elements would add baseline space and offset pin coordinates. */
-.part > * {
+.part > *,
+.preview-art > * {
   display: block;
 }
 
@@ -283,4 +284,79 @@ body {
   margin: 4px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.tray {
+  width: 196px;
+  overflow-y: auto;
+  border-left: 1px solid #cbd3dc;
+}
+
+.tray.closed {
+  width: auto;
+}
+
+.tray-toggle {
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  border-bottom: 1px solid #cbd3dc;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.tray-toggle:hover {
+  background: #eef2f6;
+}
+
+.tray-body {
+  padding: 4px 10px 12px;
+}
+
+.tray-body h2 {
+  margin: 10px 0 6px;
+  font-size: 13px;
+  color: #566473;
+}
+
+.tray-items {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.tray-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 2px;
+  border: 1px solid #dde3ea;
+  border-radius: 6px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: grab;
+}
+
+.tray-item:hover {
+  border-color: #1f6feb;
+}
+
+.preview {
+  position: relative;
+  pointer-events: none;
+}
+
+/* Out of the flow, because scaling does not shrink the space that a part takes up. */
+.preview-art {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max-content;
+  line-height: 0;
 }

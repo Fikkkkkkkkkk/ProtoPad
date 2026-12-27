@@ -31,7 +31,7 @@ test('a button dims an LED and prints, through user code', async ({ page }) => {
 
   const serial = page.getByRole('region', { name: 'Serial monitor' }).locator('pre');
   await expect(serial).toHaveText('ready\n', { timeout: 45_000 });
-  const led = page.locator('wokwi-led');
+  const led = page.locator('main wokwi-led');
   const brightness = () =>
     led.evaluate((el) => (el as HTMLElement & { brightness: number }).brightness);
   expect(await brightness()).toBe(0);
@@ -80,8 +80,10 @@ test('a sketch reads a potentiometer, whose knob turns and whose edge moves it',
   test.setTimeout(60_000);
   await page.goto('/');
   await page.getByRole('button', { name: 'Add Potentiometer' }).click();
-  const pot = page.locator('wokwi-potentiometer');
-  const id = await page.locator('.part', { has: pot }).getAttribute('data-testid');
+  const pot = page.locator('main wokwi-potentiometer');
+  const id = await page
+    .locator('.part', { has: page.locator('wokwi-potentiometer') })
+    .getAttribute('data-testid');
   for (const pin of [
     ...[`${id}:GND`, 'uno-1:GND.1'],
     ...[`${id}:VCC`, 'uno-1:5V'],

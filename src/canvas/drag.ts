@@ -34,11 +34,22 @@ export function startDrag(start: PointerEvent, { onMove, onEnd, onClick }: DragH
   });
   listen('pointerup', () => {
     controller.abort();
-    if (dragging) onEnd?.();
-    else onClick?.();
+    if (dragging) {
+      swallowClick();
+      onEnd?.();
+    } else {
+      onClick?.();
+    }
   });
   listen('pointercancel', () => {
     controller.abort();
     if (dragging) onEnd?.();
   });
+}
+
+/** The browser ends a drag with a click, which would flip a switch that was only being moved. */
+function swallowClick() {
+  const swallow = (e: Event) => e.stopPropagation();
+  window.addEventListener('click', swallow, { capture: true });
+  setTimeout(() => window.removeEventListener('click', swallow, { capture: true }));
 }

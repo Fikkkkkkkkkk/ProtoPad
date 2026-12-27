@@ -2,7 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { BLINK_HEX } from '../src/sim/blink.fixture';
 
 const ledIsOn = (page: Page) =>
-  page.locator('wokwi-led').evaluate((el) => (el as HTMLElement & { value: boolean }).value);
+  page.locator('main wokwi-led').evaluate((el) => (el as HTMLElement & { value: boolean }).value);
 
 async function connect(page: Page, from: string, to: string) {
   await page.locator(`[data-pin="${from}"]`).click();
@@ -25,7 +25,7 @@ test('a wired LED blinks once a second until stopped', async ({ page }) => {
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   await expect.poll(() => ledIsOn(page)).toBe(true);
   // Skip the first change, which includes the worker's start-up time.
-  const interval = await page.locator('wokwi-led').evaluate(async (el) => {
+  const interval = await page.locator('main wokwi-led').evaluate(async (el) => {
     const led = el as HTMLElement & { value: boolean };
     const nextChange = async () => {
       const before = led.value;
@@ -57,7 +57,7 @@ test('rewiring takes effect while running', async ({ page }) => {
 
 test('running needs exactly one Uno, and removing it stops the simulation', async ({ page }) => {
   const run = page.getByRole('button', { name: 'Run', exact: true });
-  await page.getByRole('button', { name: 'Add Arduino Uno' }).click();
+  await page.getByRole('button', { name: 'Add Arduino Uno', exact: true }).click();
   await expect(run).toBeDisabled();
   await page.keyboard.press('Control+z');
   await run.click();

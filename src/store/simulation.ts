@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { type Diagnostic, localCompiler } from '../compiler/compiler';
 import { boardInputs, type Controls, type RunningBoard } from '../parts/electrical';
+import type { PartState } from '../parts/registry';
 import type { FromWorker, ToWorker } from '../sim/messages';
 import { useCircuit } from './circuit';
 
@@ -21,7 +22,7 @@ interface SimulationState {
   /** Stops the program, or cancels compiling. */
   stop: () => void;
   /** Records that the user pressed or turned a part, or with null that it is gone. */
-  setControl: (partId: string, value: number | null) => void;
+  setControl: (partId: string, state: PartState | null) => void;
   clearSerial: () => void;
 }
 
@@ -86,10 +87,10 @@ export const useSimulation = create<SimulationState>()((set, get) => {
       set(STOPPED);
     },
 
-    setControl: (partId, value) =>
+    setControl: (partId, state) =>
       set((s) => {
         const { [partId]: _, ...others } = s.controls;
-        return { controls: value === null ? others : { ...others, [partId]: value } };
+        return { controls: state === null ? others : { ...others, [partId]: state } };
       }),
 
     clearSerial: () => set({ serial: '' }),

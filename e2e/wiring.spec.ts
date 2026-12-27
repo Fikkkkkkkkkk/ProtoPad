@@ -12,7 +12,7 @@ async function connect(page: Page, from: string, to: string) {
 test.beforeEach(({ page }) => page.goto('/'));
 
 test('an Uno, LED and resistor circuit survives a reload', async ({ page }) => {
-  await page.getByRole('button', { name: 'Add Resistor' }).click();
+  await page.getByRole('button', { name: 'Add 220 Ω resistor' }).click();
   const id = await page
     .getByTestId(/.+/)
     .filter({ has: page.locator('wokwi-resistor') })
@@ -25,7 +25,7 @@ test('an Uno, LED and resistor circuit survives a reload', async ({ page }) => {
 
   await page.reload();
   await expect(wires(page)).toHaveCount(3);
-  await expect(page.locator('wokwi-resistor')).toBeVisible();
+  await expect(page.locator('main wokwi-resistor')).toBeVisible();
   expect(await wires(page).count()).toBe(3);
   const lines = (html: string) => html.match(/points="[^"]+"/g);
   expect(lines(await page.locator('.world').innerHTML())).toEqual(lines(before));
@@ -93,9 +93,9 @@ test('an unreadable save falls back to the starter circuit and is kept', async (
 });
 
 test('every part is drawn at its origin, so that pins line up', async ({ page }) => {
-  for (const part of ['Resistor', 'Potentiometer']) {
-    await page.getByRole('button', { name: `Add ${part}` }).click();
-  }
+  const tray = page.getByRole('complementary', { name: 'Parts' });
+  const items = await tray.getByRole('button', { name: /^Add / }).all();
+  for (const item of items) await item.click();
   const offsets = await page.locator('.part').evaluateAll((parts) =>
     parts.map((part) => {
       const svg = part.firstElementChild?.shadowRoot?.querySelector('svg');
@@ -105,6 +105,6 @@ test('every part is drawn at its origin, so that pins line up', async ({ page })
       return [Math.round(b.left - a.left), Math.round(b.top - a.top)];
     }),
   );
-  expect(offsets).toHaveLength(5);
+  expect(offsets).toHaveLength(3 + items.length);
   for (const offset of offsets) expect(offset).toEqual([0, 0]);
 });

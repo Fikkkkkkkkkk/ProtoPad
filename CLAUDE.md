@@ -15,7 +15,7 @@ The MVP is an Arduino Uno with LEDs, resistors and buttons. Architecture and roa
 
 | Path            | Owns                                                                             |
 | --------------- | -------------------------------------------------------------------------------- |
-| `src/canvas/`   | Rendering, pan/zoom, dragging, wiring interaction                                |
+| `src/canvas/`   | Rendering, parts tray, pan/zoom, dragging, wiring                                |
 | `src/parts/`    | Component registry: what each part is and how it behaves                         |
 | `src/store/`    | Saved project (circuit and sketch), persistence, live simulation state (Zustand) |
 | `src/sim/`      | Netlist solver, AVR emulator, Web Worker and its messages                        |
@@ -30,7 +30,7 @@ The MVP is an Arduino Uno with LEDs, resistors and buttons. Architecture and roa
 2. UI and worker talk only through typed messages. Never run the emulator on the main thread.
 3. `useCircuit` holds the saved project only: circuit and sketch. Simulation state lives in `useSimulation`, and view
    state (pan, zoom, selection) in the canvas, so neither enters saves or undo history.
-4. Part-specific facts live in `src/parts/`. Canvas and simulator code must not branch on part type.
+4. Part-specific facts live in `src/parts/`. The tray lists the registry, so only add parts that really simulate. Canvas and simulator code must not branch on part type.
 5. Read pin names and positions from the Wokwi element's `pinInfo`. Do not copy them by hand.
 6. Only `src/compiler/` knows how code gets compiled. Everything else uses the interface.
 7. Store positions in world coordinates. Convert from screen pixels at the event handler.

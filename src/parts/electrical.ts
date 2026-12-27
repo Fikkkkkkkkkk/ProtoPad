@@ -1,7 +1,7 @@
 import { type Divider, type Level, type Pin, solve } from '../sim/netlist';
 import type { PinInputs, PinLevels } from '../sim/uno';
 import type { Circuit } from '../store/circuit';
-import { partDef } from './registry';
+import { type PartState, partDef } from './registry';
 
 export interface RunningBoard {
   id: string;
@@ -10,8 +10,8 @@ export interface RunningBoard {
 
 type PinPair = [Pin, Pin];
 
-/** How the user has set each part: 0 to 1 by part id. Parts that were never touched are left out. */
-export type Controls = Record<string, number>;
+/** How the user has set each part, by part id. Parts that were never touched are left out. */
+export type Controls = Record<string, PartState>;
 
 /** Works out the level at every pin, given what the running board outputs. */
 export function solveCircuit(
@@ -22,41 +22,28 @@ export function solveCircuit(
   const board = parts.find((p) => p.id === running?.id);
   if (!running || !board) return () => null;
 
-  const pairsOf = (key: 'resistance' | 'contacts') =>
-    parts.flatMap(({ id: partId, type }): PinPair[] => {
-      const pins = partDef(type)[key];
-      return pins
-        ? [
-            [
-              { partId, pin: pins[0] },
-              { partId, pin: pins[1] },
-            ],
-          ]
-        : [];
-    });
   const outputs = { ...partDef(board.type).supplies, ...running.levels };
+  const wirePairs = wires.map((w): PinPair => [w.from, w.to]);
+  const resistors: PinPair[] = [];
+  const dividers: Divider[] = [];
+  for (const { id: partId, type } of parts) {
+    const { resistance, contacts, dividers: dividersOf } = partDef(type);
+    const state = controls[partId] ?? {};
+    const pair = ([a, b]: [string, string]): PinPair => [
+      { partId, pin: a },
+      { partId, pin: b },
+    ];
+    if (resistance) resistors.push(pair(resistance));
+    wirePairs.push(...(contacts?.(state) ?? []).map(pair));
+    for (const { ends, tap, position } of dividersOf?.(state) ?? []) {
+      dividers.push({ ends: pair(ends), tap: { partId, pin: tap }, position });
+    }
+  }
 
   return solve({
-    wires: [
-      ...wires.map((w): PinPair => [w.from, w.to]),
-      ...pairsOf('contacts').filter(([{ partId }]) => (controls[partId] ?? 0) > 0),
-    ],
-    resistors: pairsOf('resistance'),
-    dividers: parts.flatMap(({ id: partId, type }): Divider[] => {
-      const { divider } = partDef(type);
-      if (!divider) return [];
-      const [from, to] = divider.ends;
-      return [
-        {
-          ends: [
-            { partId, pin: from },
-            { partId, pin: to },
-          ],
-          tap: { partId, pin: divider.tap },
-          position: controls[partId] ?? 0,
-        },
-      ];
-    }),
+    wires: wirePairs,
+    resistors,
+    dividers,
     drivers: Object.entries(outputs).map(([pin, level]) => ({
       at: { partId: board.id, pin },
       level,

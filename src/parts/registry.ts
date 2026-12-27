@@ -1,8 +1,14 @@
 import type { Level } from '../sim/netlist';
 import { UNO_PINS } from '../sim/pins';
 
+/** How the user has set a part, such as a knob's position. Empty until it is first touched. */
+export type PartState = Record<string, number>;
+
+export const CATEGORIES = ['Boards', 'Lights', 'Controls', 'Resistors'] as const;
+
 export interface PartDef {
   label: string;
+  category: (typeof CATEGORIES)[number];
   /** Custom element that draws the part and exposes its `pinInfo`. */
   tag: string;
   /** Attributes passed to the element. */
@@ -13,61 +19,186 @@ export interface PartDef {
   supplies?: Record<string, number>;
   /** Pins joined through a resistance. */
   resistance?: [string, string];
-  /** Pins joined while the part's control is on. */
-  contacts?: [string, string];
-  /** A resistance between two ends, whose tap follows the part's control from the first to the second. */
-  divider?: { ends: [string, string]; tap: string };
-  /** Events that the element sends when the user operates it, and the control value to read then. */
-  controls?: Record<string, (element: HTMLElement) => number>;
-  /** Selector of the area in the element that operates it, if dragging elsewhere should move the part. */
-  grip?: string;
+  /** Pairs of pins that the part joins in its current state. */
+  contacts?: (state: PartState) => [string, string][];
+  /** Resistances between two ends, each with a tap somewhere from the first end (0) to the second (1). */
+  dividers?: (state: PartState) => { ends: [string, string]; tap: string; position: number }[];
   /** Element properties that show the levels at the part's pins. */
   visual?: (level: (pin: string) => Level) => Record<string, unknown>;
+  /** Events that the element sends when the user operates it, and how to read its state then. */
+  controls?: { events: string[]; read: (element: HTMLElement) => PartState };
+  /** For parts operated by dragging: where that is, as elsewhere a drag moves the part. */
+  grip?: {
+    area: string;
+    /** Lets go, for elements that miss a release outside themselves. */
+    release?: (element: HTMLElement) => void;
+  };
 }
 
-export const PARTS = {
+/** Light from an LED between two pins, 0 to 1. It only conducts from anode to cathode. */
+function glow(anode: Level, cathode: Level) {
+  return anode === null || cathode === null ? 0 : Math.max(0, anode - cathode);
+}
+
+const numberOf = (element: HTMLElement, property: string) => Number(Reflect.get(element, property));
+
+const led = (label: string, color: string): PartDef => ({
+  label,
+  category: 'Lights',
+  tag: 'wokwi-led',
+  attrs: { color },
+  visual: (level) => {
+    const brightness = glow(level('A'), level('C'));
+    return { value: brightness > 0, brightness };
+  },
+});
+
+const resistor = (label: string, ohms: number): PartDef => ({
+  label,
+  category: 'Resistors',
+  tag: 'wokwi-resistor',
+  attrs: { value: String(ohms) },
+  resistance: ['1', '2'],
+});
+
+const pushbutton = (label: string, tag: string): PartDef => ({
+  label,
+  category: 'Controls',
+  tag,
+  attrs: { color: 'green' },
+  contacts: ({ pressed }) => (pressed ? [['1.l', '2.l']] : []),
+  controls: {
+    events: ['button-press', 'button-release'],
+    read: (el) => ({ pressed: numberOf(el, 'pressed') }),
+  },
+});
+
+const potentiometer = (
+  label: string,
+  tag: string,
+  grip: NonNullable<PartDef['grip']>,
+): PartDef => ({
+  label,
+  category: 'Controls',
+  tag,
+  attrs: { min: '0', max: '1023' },
+  dividers: ({ position = 0 }) => [{ ends: ['GND', 'VCC'], tap: 'SIG', position }],
+  controls: {
+    // The event itself is no use: keyboard input sends a second one that carries no value.
+    events: ['input'],
+    read: (el) => ({ position: numberOf(el, 'value') / 1023 }),
+  },
+  grip,
+});
+
+const SEGMENTS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'DP'];
+const BARS = Array.from({ length: 10 }, (_, i) => i + 1);
+const DIP_SWITCHES = Array.from({ length: 8 }, (_, i) => i + 1);
+
+/** Saved circuits refer to parts by these keys, so do not rename them. */
+const DEFINITIONS = {
   uno: {
     label: 'Arduino Uno',
+    category: 'Boards',
     tag: 'wokwi-arduino-uno',
     programPins: UNO_PINS,
     supplies: { GND: 0, '5V': 1, '3.3V': 3.3 / 5, IOREF: 1 },
     visual: (level) => ({ ledPower: level('5V') === 1, led13: (level('13') ?? 0) > 0 }),
   },
-  led: {
-    label: 'LED',
-    tag: 'wokwi-led',
-    attrs: { color: 'red' },
-    visual: (level) => {
-      const [anode, cathode] = [level('A'), level('C')];
-      const brightness = anode === null || cathode === null ? 0 : Math.max(0, anode - cathode);
-      return { value: brightness > 0, brightness };
+  led: led('Red LED', 'red'),
+  ledYellow: led('Yellow LED', 'yellow'),
+  ledGreen: led('Green LED', 'green'),
+  ledBlue: led('Blue LED', 'blue'),
+  ledWhite: led('White LED', 'white'),
+  rgbLed: {
+    label: 'RGB LED',
+    category: 'Lights',
+    tag: 'wokwi-rgb-led',
+    visual: (level) => ({
+      ledRed: glow(level('R'), level('COM')),
+      ledGreen: glow(level('G'), level('COM')),
+      ledBlue: glow(level('B'), level('COM')),
+    }),
+  },
+  sevenSegment: {
+    label: '7-segment digit',
+    category: 'Lights',
+    tag: 'wokwi-7segment',
+    visual: (level) => ({
+      values: SEGMENTS.map((pin) => (glow(level(pin), level('COM')) > 0 ? 1 : 0)),
+    }),
+  },
+  ledBar: {
+    label: 'LED bar',
+    category: 'Lights',
+    tag: 'wokwi-led-bar-graph',
+    visual: (level) => ({
+      values: BARS.map((n) => (glow(level(`A${n}`), level(`C${n}`)) > 0 ? 1 : 0)),
+    }),
+  },
+  button: pushbutton('Button', 'wokwi-pushbutton'),
+  smallButton: pushbutton('Small button', 'wokwi-pushbutton-6mm'),
+  slideSwitch: {
+    label: 'Slide switch',
+    category: 'Controls',
+    tag: 'wokwi-slide-switch',
+    contacts: ({ right }) => [['2', right ? '3' : '1']],
+    controls: { events: ['input'], read: (el) => ({ right: numberOf(el, 'value') }) },
+  },
+  dipSwitch: {
+    label: 'DIP switch',
+    category: 'Controls',
+    tag: 'wokwi-dip-switch-8',
+    contacts: (state) =>
+      DIP_SWITCHES.filter((n) => state[n]).map((n): [string, string] => [`${n}a`, `${n}b`]),
+    controls: {
+      events: ['switch-change'],
+      read: (el) => {
+        const values: number[] = Reflect.get(el, 'values');
+        return Object.fromEntries(DIP_SWITCHES.map((n) => [n, values[n - 1] ?? 0]));
+      },
     },
   },
-  resistor: {
-    label: 'Resistor',
-    tag: 'wokwi-resistor',
-    attrs: { value: '220' },
-    resistance: ['1', '2'],
+  potentiometer: potentiometer('Potentiometer', 'wokwi-potentiometer', {
+    area: '#knob',
+    release: (el) => Reflect.set(el, 'pressed', false),
+  }),
+  slidePotentiometer: potentiometer('Slide potentiometer', 'wokwi-slide-potentiometer', {
+    area: '#tip',
+  }),
+  joystick: {
+    label: 'Joystick',
+    category: 'Controls',
+    tag: 'wokwi-analog-joystick',
+    contacts: ({ pressed }) => (pressed ? [['SEL', 'GND']] : []),
+    // Both axes rest in the middle. Up and left give the highest values.
+    dividers: ({ x = 0, y = 0 }) => [
+      { ends: ['GND', 'VCC'], tap: 'HORZ', position: (x + 1) / 2 },
+      { ends: ['GND', 'VCC'], tap: 'VERT', position: (y + 1) / 2 },
+    ],
+    controls: {
+      events: ['input', 'button-press', 'button-release'],
+      read: (el) => ({
+        x: numberOf(el, 'xValue'),
+        y: numberOf(el, 'yValue'),
+        pressed: numberOf(el, 'pressed'),
+      }),
+    },
+    grip: {
+      area: '.controls',
+      release: (el) => {
+        Object.assign(el, { xValue: 0, yValue: 0, pressed: false });
+        el.dispatchEvent(new InputEvent('input'));
+      },
+    },
   },
-  button: {
-    label: 'Button',
-    tag: 'wokwi-pushbutton',
-    attrs: { color: 'green' },
-    contacts: ['1.l', '2.l'],
-    controls: { 'button-press': () => 1, 'button-release': () => 0 },
-  },
-  potentiometer: {
-    label: 'Potentiometer',
-    tag: 'wokwi-potentiometer',
-    attrs: { min: '0', max: '1023' },
-    divider: { ends: ['GND', 'VCC'], tap: 'SIG' },
-    // The event itself is no use: keyboard input sends a second one that carries no value.
-    controls: { input: (el) => Number((el as HTMLElement & { value: number }).value) / 1023 },
-    grip: '#knob',
-  },
+  resistor: resistor('220 Ω resistor', 220),
+  resistor10k: resistor('10 kΩ resistor', 10_000),
 } satisfies Record<string, PartDef>;
 
-export type PartType = keyof typeof PARTS;
+export type PartType = keyof typeof DEFINITIONS;
+
+export const PARTS: Record<PartType, PartDef> = DEFINITIONS;
 
 export const PART_TYPES = Object.keys(PARTS) as PartType[];
 

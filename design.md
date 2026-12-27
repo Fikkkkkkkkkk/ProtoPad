@@ -18,7 +18,7 @@ sharing and public hosting.
 ```
 
 **Status:** Phases 1 to 3 are built, which completes the MVP. From Phase 4, the
-potentiometer works.
+parts tray, potentiometers, switches, joystick and simple displays work.
 
 ## Canvas and wiring engine
 
@@ -36,17 +36,23 @@ fits breadboards and free-form wire bends poorly.
 
 ## Component registry
 
-`src/parts/registry.ts` maps a part type to its label, custom element and attributes, and to its
-electrical behaviour:
+`src/parts/registry.ts` maps a part type to its label, tray category, custom element and
+attributes, and to its electrical behaviour:
 
 - pins it holds at a fixed level (`supplies`) or joins through a resistance (`resistance`)
 - how pin levels become visual state (`visual`): an LED's brightness is anode minus cathode
-- pins that it joins while pressed (`contacts`), or a tap that slides along a resistance (`divider`)
+- pins that it joins, such as while pressed (`contacts`), and taps that slide along a resistance
+  (`dividers`), both depending on how the user has set the part
 - how the user operates it (`controls`), and where, if the rest of it is for dragging (`grip`)
 - on boards, the pins that the program controls (`programPins`)
 
 Pins come from each element's `pinInfo`. Names sharing a prefix before the dot, such as `GND.1` and
 `GND.2`, are connected internally. Voltages such as `3.3V` are the exception.
+
+The parts tray lists the registry by category, so a new entry appears there by itself. Only parts that
+the simulator can run belong in it. Two entries may share an element, as the LED colours do. Saved
+circuits refer to parts by registry key, so keys are never renamed. A clicked part goes to a free
+spot in view, using the size measured from its preview.
 
 ## State management
 

@@ -37,7 +37,7 @@ export interface Project extends Circuit {
 interface CircuitState extends Project {
   past: Circuit[];
   future: Circuit[];
-  addPart: (type: PartType) => void;
+  addPart: (type: PartType, x: number, y: number) => void;
   movePart: (id: string, x: number, y: number) => void;
   addWire: (from: PinRef, to: PinRef, points: Point[]) => void;
   /** Removes a wire, or a part together with the wires attached to it. */
@@ -88,13 +88,8 @@ export const useCircuit = create<CircuitState>()((set) => ({
   past: [],
   future: [],
 
-  addPart: (type) =>
-    set((s) => {
-      // Offset each new part so it does not land exactly on the previous one.
-      const offset = (s.parts.length % 10) * 24;
-      const part = { id: crypto.randomUUID(), type, x: 40 + offset, y: 40 + offset };
-      return edit(s, { parts: [...s.parts, part] });
-    }),
+  addPart: (type, x, y) =>
+    set((s) => edit(s, { parts: [...s.parts, { id: crypto.randomUUID(), type, x, y }] })),
 
   movePart: (id, x, y) =>
     set((s) => {

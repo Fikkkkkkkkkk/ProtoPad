@@ -5,8 +5,8 @@ beforeEach(() => useCircuit.setState(useCircuit.getInitialState(), true));
 
 test('addPart appends a part with a unique id', () => {
   const before = useCircuit.getState().parts.length;
-  useCircuit.getState().addPart('led');
-  useCircuit.getState().addPart('led');
+  useCircuit.getState().addPart('led', 1, 2);
+  useCircuit.getState().addPart('led', 1, 2);
   const { parts } = useCircuit.getState();
   expect(parts).toHaveLength(before + 2);
   expect(new Set(parts.map((p) => p.id)).size).toBe(parts.length);

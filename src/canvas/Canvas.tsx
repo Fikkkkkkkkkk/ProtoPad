@@ -1,5 +1,6 @@
 import {
   createElement,
+  type DragEvent,
   type MouseEvent,
   type PointerEvent,
   useEffect,
@@ -14,6 +15,8 @@ import type { Level } from '../sim/netlist';
 import { type Part, type PinRef, type Point, samePin, useCircuit } from '../store/circuit';
 import { useSimulation } from '../store/simulation';
 import { startDrag } from './drag';
+import { droppedPart, isPartDrag, PartsTray, partSize } from './PartsTray';
+import { findFreeSpot } from './placement';
 import { type Viewport, zoomAt } from './viewport';
 import { type Draft, Wires } from './Wires';
 
@@ -26,7 +29,7 @@ export function Canvas() {
   const [draftWire, setDraft] = useState<Draft | null>(null);
   // Kept out of the store until release, so that a whole drag is one undo step.
   const [moved, setMoved] = useState<(Point & { id: string }) | null>(null);
-  const { parts: savedParts, wires, movePart, addWire, remove, undo, redo } = useCircuit();
+  const { parts: savedParts, wires, addPart, movePart, addWire, remove, undo, redo } = useCircuit();
 
   const parts = moved
     ? savedParts.map((p) => (p.id === moved.id ? { ...p, ...moved } : p))
@@ -72,8 +75,9 @@ export function Canvas() {
         remove(selected);
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    // Capturing, because some of Wokwi's elements keep key presses to themselves.
+    window.addEventListener('keydown', onKeyDown, { capture: true });
+    return () => window.removeEventListener('keydown', onKeyDown, { capture: true });
   }, [selected, remove, undo, redo]);
 
   const toWorld = (e: { clientX: number; clientY: number }): Point => {
@@ -83,6 +87,29 @@ export function Canvas() {
       x: (e.clientX - rect.left - view.x) / view.zoom,
       y: (e.clientY - rect.top - view.y) / view.zoom,
     };
+  };
+
+  const addInFreeSpot = (type: PartType) => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const topLeft = { x: -view.x / view.zoom, y: -view.y / view.zoom };
+    const visible = {
+      ...topLeft,
+      width: canvas.clientWidth / view.zoom,
+      height: canvas.clientHeight / view.zoom,
+    };
+    const occupied = parts.map(({ x, y, type }) => ({ x, y, ...partSize(type) }));
+    const { x, y } = findFreeSpot(partSize(type), visible, occupied);
+    addPart(type, x, y);
+  };
+
+  const dropPart = (e: DragEvent) => {
+    const type = droppedPart(e);
+    if (!type) return;
+    e.preventDefault();
+    const at = toWorld(e);
+    const { width, height } = partSize(type);
+    addPart(type, at.x - width / 2, at.y - height / 2);
   };
 
   const pressBackground = (e: PointerEvent) => {
@@ -103,9 +130,10 @@ export function Canvas() {
     e.stopPropagation();
     setSelected(part.id);
     const element = e.currentTarget.firstElementChild;
-    if (partDef(part.type).grip && element) {
-      if (isOnGrip(e, part, element)) {
-        releaseGripOnPointerUp(element);
+    const { grip } = partDef(part.type);
+    if (grip && element instanceof HTMLElement) {
+      if (isInside(e, element.shadowRoot?.querySelector(grip.area))) {
+        onNextRelease(() => grip.release?.(element));
         return;
       }
       // Without a mousedown, the element does not start turning along with the drag.
@@ -141,79 +169,81 @@ export function Canvas() {
   };
 
   return (
-    <main
-      ref={ref}
-      className={draft ? 'canvas wiring' : 'canvas'}
-      aria-label="Circuit canvas"
-      onPointerDown={pressBackground}
-      onPointerMove={trackCursor}
-      style={{
-        backgroundPosition: `${view.x}px ${view.y}px`,
-        backgroundSize: `${GRID * view.zoom}px ${GRID * view.zoom}px`,
-      }}
-    >
-      <div
-        className="world"
-        style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})` }}
+    <>
+      <main
+        ref={ref}
+        className={draft ? 'canvas wiring' : 'canvas'}
+        aria-label="Circuit canvas"
+        onPointerDown={pressBackground}
+        onPointerMove={trackCursor}
+        onDragOver={(e) => isPartDrag(e) && e.preventDefault()}
+        onDrop={dropPart}
+        style={{
+          backgroundPosition: `${view.x}px ${view.y}px`,
+          backgroundSize: `${GRID * view.zoom}px ${GRID * view.zoom}px`,
+        }}
       >
-        {parts.map((part) => (
-          <div
-            key={part.id}
-            className={part.id === selected ? 'part selected' : 'part'}
-            data-testid={part.id}
-            onPointerDown={(e) => pressPart(e, part)}
-            style={{ transform: `translate(${part.x}px, ${part.y}px)` }}
-          >
-            <PartArt
-              id={part.id}
-              type={part.type}
-              level={(pin) => levelAt({ partId: part.id, pin })}
-            />
-          </div>
-        ))}
-        <Wires
-          parts={parts}
-          wires={wires}
-          draft={draft}
-          selected={selected}
-          onSelect={setSelected}
-        />
-        {parts.map((part) => (
-          <Pins key={part.id} part={part} active={draft?.from ?? null} onClick={clickPin} />
-        ))}
-      </div>
-      {(draft || selected) && (
-        <div className="canvas-bar" onPointerDown={(e) => e.stopPropagation()}>
-          {draft ? (
-            <>
-              Click a pin to connect, or the canvas to add a bend
-              <button type="button" onClick={() => setDraft(null)}>
-                Cancel
-              </button>
-            </>
-          ) : (
-            <button type="button" onClick={() => selected && remove(selected)}>
-              Delete selected
-            </button>
-          )}
+        <div
+          className="world"
+          style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})` }}
+        >
+          {parts.map((part) => (
+            <div
+              key={part.id}
+              className={part.id === selected ? 'part selected' : 'part'}
+              data-testid={part.id}
+              onPointerDown={(e) => pressPart(e, part)}
+              style={{ transform: `translate(${part.x}px, ${part.y}px)` }}
+            >
+              <PartArt
+                id={part.id}
+                type={part.type}
+                level={(pin) => levelAt({ partId: part.id, pin })}
+              />
+            </div>
+          ))}
+          <Wires
+            parts={parts}
+            wires={wires}
+            draft={draft}
+            selected={selected}
+            onSelect={setSelected}
+          />
+          {parts.map((part) => (
+            <Pins key={part.id} part={part} active={draft?.from ?? null} onClick={clickPin} />
+          ))}
         </div>
-      )}
-    </main>
+        {(draft || selected) && (
+          <div className="canvas-bar" onPointerDown={(e) => e.stopPropagation()}>
+            {draft ? (
+              <>
+                Click a pin to connect, or the canvas to add a bend
+                <button type="button" onClick={() => setDraft(null)}>
+                  Cancel
+                </button>
+              </>
+            ) : (
+              <button type="button" onClick={() => selected && remove(selected)}>
+                Delete selected
+              </button>
+            )}
+          </div>
+        )}
+      </main>
+      <PartsTray onAdd={addInFreeSpot} />
+    </>
   );
 }
 
-function isOnGrip(e: PointerEvent, part: Part, element: Element) {
-  const area = element.shadowRoot?.querySelector(partDef(part.type).grip ?? '');
+function isInside(e: PointerEvent, area: Element | null | undefined) {
   if (!area) return false;
   const { left, right, top, bottom } = area.getBoundingClientRect();
   return e.clientX >= left && e.clientX <= right && e.clientY >= top && e.clientY <= bottom;
 }
 
-/** Wokwi's knobs miss a release outside themselves, and would keep following the mouse afterwards. */
-function releaseGripOnPointerUp(element: Element) {
-  window.addEventListener('pointerup', () => Object.assign(element, { pressed: false }), {
-    once: true,
-  });
+function onNextRelease(callback: () => void) {
+  // The element itself handles the mouseup, which comes right after the pointerup.
+  window.addEventListener('pointerup', () => setTimeout(callback), { once: true });
 }
 
 interface PartArtProps {
@@ -224,16 +254,16 @@ interface PartArtProps {
 
 function PartArt({ id, type, level }: PartArtProps) {
   const setControl = useSimulation((s) => s.setControl);
-  const { tag, attrs, visual, controls = {} } = partDef(type);
+  const { tag, attrs, visual, controls } = partDef(type);
   // React adds a listener on a custom element for any event, named after the "on".
-  const listeners = Object.entries(controls).map(([event, read]) => [
+  const listeners = controls?.events.map((event) => [
     `on${event}`,
-    (e: Event) => setControl(id, read(e.currentTarget as HTMLElement)),
+    (e: Event) => setControl(id, controls.read(e.currentTarget as HTMLElement)),
   ]);
   return createElement(tag, {
     ...attrs,
     ...visual?.(level),
-    ...Object.fromEntries(listeners),
+    ...Object.fromEntries(listeners ?? []),
   });
 }
 

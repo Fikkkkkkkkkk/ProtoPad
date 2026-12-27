@@ -42,16 +42,16 @@ test('dragging the background pans every part', async ({ page }) => {
   expect(after.y - before.y).toBeCloseTo(-30, 0);
 });
 
-test('the toolbar adds a part', async ({ page }) => {
-  await expect(page.locator('wokwi-resistor')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Add Resistor' }).click();
-  await expect(page.locator('wokwi-resistor')).toBeVisible();
+test('clicking a part in the tray adds it', async ({ page }) => {
+  await expect(page.locator('main wokwi-resistor')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Add 220 Ω resistor' }).click();
+  await expect(page.locator('main wokwi-resistor')).toBeVisible();
 });
 
 test('a pushbutton releases after it is pressed', async ({ page }) => {
   const pressed = () =>
     page
-      .locator('wokwi-pushbutton')
+      .locator('main wokwi-pushbutton')
       .evaluate((el) => (el as HTMLElement & { pressed: boolean }).pressed);
   const box = await boxOf(page.getByTestId('button-1'));
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
