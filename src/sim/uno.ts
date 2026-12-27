@@ -40,6 +40,12 @@ export interface Uno {
   readSerial: () => string;
   /** Replaces everything that the circuit applies to the input pins. */
   setInputs: (inputs: PinInputs) => void;
+  /** Whether the program drives a pin high at this moment. */
+  isHigh: (pin: string) => boolean;
+  /** Calls back whenever output pins may have changed. */
+  onPinChange: (listener: () => void) => void;
+  /** Clock cycles since the start. */
+  cycles: () => number;
 }
 
 export function createUno(hex: string): Uno {
@@ -51,10 +57,14 @@ export function createUno(hex: string): Uno {
   const decoder = new TextDecoder();
   new AVRUSART(cpu, usart0Config, CLOCK_HZ).onByteTransmit = (byte) => sent.push(byte);
 
+  const listeners: (() => void)[] = [];
+  const onChange = () => {
+    for (const listener of listeners) listener();
+  };
   const ports = [
-    createPort(cpu, portDConfig, UNO_PORTS.D),
-    createPort(cpu, portBConfig, UNO_PORTS.B),
-    createPort(cpu, portCConfig, UNO_PORTS.C, (bit, level) => {
+    createPort(cpu, portDConfig, UNO_PORTS.D, onChange),
+    createPort(cpu, portBConfig, UNO_PORTS.B, onChange),
+    createPort(cpu, portCConfig, UNO_PORTS.C, onChange, (bit, level) => {
       adc.channelValues[bit] = level * SUPPLY_VOLTS;
     }),
   ];
@@ -79,6 +89,9 @@ export function createUno(hex: string): Uno {
     setInputs: (inputs) => {
       for (const port of ports) port.setInputs(inputs);
     },
+    isHigh: (pin) => ports.some((port) => port.isHigh(pin)),
+    onPinChange: (listener) => listeners.push(listener),
+    cycles: () => cpu.cycles,
   };
 }
 
@@ -86,12 +99,14 @@ function createPort(
   cpu: CPU,
   config: AVRPortConfig,
   names: string[],
+  onChange: () => void,
   onInput?: (bit: number, level: number) => void,
 ) {
   const port = new AVRIOPort(cpu, config);
   const meters = names.map((name, bit) => ({ name, ...createMeter(cpu, port, bit) }));
   port.addListener(() => {
     for (const meter of meters) meter.update();
+    onChange();
   });
 
   // avr8js has no pull-up resistors: a pin that nothing drives must read high if its pull-up is on.
@@ -130,6 +145,10 @@ function createPort(
     setInputs: (next: PinInputs) => {
       inputs = next;
       applyInputs();
+    },
+    isHigh: (name: string) => {
+      const bit = names.indexOf(name);
+      return bit !== -1 && port.pinState(bit) === PinState.High;
     },
   };
 }

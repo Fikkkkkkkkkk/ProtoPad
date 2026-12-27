@@ -96,6 +96,7 @@ body {
   width: max-content;
   /* Text line height would push drawings shorter than one line, like the resistor, off their pins. */
   line-height: 0;
+  transform-origin: 0 0;
   cursor: grab;
 }
 
@@ -161,6 +162,11 @@ body {
 .wiring .part,
 .wiring .wire {
   cursor: crosshair;
+}
+
+/* While drawing, a click on a wire counts for what is under it, such as a breadboard hole. */
+.wiring .wire {
+  pointer-events: none;
 }
 
 /* Uno pins are 9.5px apart, so anything larger would overlap its neighbour. */

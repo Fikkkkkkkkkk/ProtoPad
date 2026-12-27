@@ -1,5 +1,6 @@
 import type { PointerEvent } from 'react';
 import { pinsOf } from '../parts/pins';
+import { toWorldPoint } from '../parts/plugging';
 import { WIRE_COLORS } from '../parts/wireColors';
 import type { Part, PinRef, Point, Wire } from '../store/circuit';
 
@@ -13,7 +14,7 @@ export interface Draft {
 function pinPosition(parts: Part[], ref: PinRef): Point | null {
   const part = parts.find((p) => p.id === ref.partId);
   const pin = part && pinsOf(part.type).find((p) => p.name === ref.pin);
-  return part && pin ? { x: part.x + pin.x, y: part.y + pin.y } : null;
+  return part && pin ? toWorldPoint(part, pin) : null;
 }
 
 const toPoints = (points: Point[]) => points.map((p) => `${p.x},${p.y}`).join(' ');
@@ -28,8 +29,7 @@ interface WiresProps {
 
 export function Wires({ parts, wires, draft, selected, onSelect }: WiresProps) {
   const select = (e: PointerEvent, id: string) => {
-    // While drawing, a click on a wire is a bend point, which the canvas handles.
-    if (e.button !== 0 || draft) return;
+    if (e.button !== 0) return;
     e.stopPropagation();
     onSelect(id);
   };

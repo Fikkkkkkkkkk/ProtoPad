@@ -17,8 +17,7 @@ sharing and public hosting.
  Editor ──► Compiler ──► HEX ──────────────► Simulation worker (avr8js)
 ```
 
-**Status:** Phases 1 to 3 are built, which completes the MVP. From Phase 4, the
-parts tray, potentiometers, switches, joystick and simple displays work.
+**Status:** Phases 1 to 4 are built. Phase 5, more boards, is next.
 
 ## Canvas and wiring engine
 
@@ -30,6 +29,12 @@ parts tray, potentiometers, switches, joystick and simple displays work.
   edited afterwards yet.
 - Wires connect two pins and may have bend points. Endpoints are stored as pin references, not
   coordinates, so wires follow parts when they move.
+- Parts can be turned in steps of 90 degrees, around their top left corner. Turning in the editor
+  moves that corner as well, so that the middle stays in place.
+- Legs near the holes of a breadboard are pulled in. Which legs are plugged in follows from the
+  positions, so it is not saved. Moving a breadboard takes along what is plugged into it.
+- Breadboards and their holes are drawn below everything else, so that a plugged part covers its
+  holes and can still be operated.
 - A new wire is red if it carries power, black if ground, and otherwise the least used of the other
   colours. The colour is saved by name, and users can change it.
 
@@ -47,9 +52,13 @@ attributes, and to its electrical behaviour:
   (`dividers`), both depending on how the user has set the part
 - how the user operates it (`controls`), and where, if the rest of it is for dragging (`grip`)
 - on boards, the pins that the program controls (`programPins`)
+- on breadboards, that its pins are holes for the legs of other parts (`holes`)
+- for parts that react to the timing of signals, which simulation they need (`device`)
 
 Pins come from each element's `pinInfo`. Names sharing a prefix before the dot, such as `GND.1` and
-`GND.2`, are connected internally. Voltages such as `3.3V` are the exception.
+`GND.2`, are connected internally. Voltages such as `3.3V` are the exception. The strips of the
+breadboard work the same way: `10t.a` to `10t.e` are one strip. Wokwi has no breadboard, so ours is a
+custom element of the same shape, in `src/parts/breadboard.ts`.
 
 The parts tray lists the registry by category, so a new entry appears there by itself. Only parts that
 the simulator can run belong in it. Two entries may share an element, as the LED colours do. Saved
@@ -58,11 +67,11 @@ spot in view, using the size measured from its preview.
 
 ## State management
 
-| State                                                       | Lives in              | Saved | Undo                                    |
-| ----------------------------------------------------------- | --------------------- | ----- | --------------------------------------- |
-| Parts, wires, sketch source                                 | Zustand store         | Yes   | Parts and wires; the editor has its own |
-| Pan, zoom, selection                                        | Canvas component      | No    | No                                      |
-| Pin levels, buttons and knobs, speed, errors, serial output | `useSimulation` store | No    | No                                      |
+| State                                                      | Lives in              | Saved | Undo                                    |
+| ---------------------------------------------------------- | --------------------- | ----- | --------------------------------------- |
+| Parts, wires, sketch source                                | Zustand store         | Yes   | Parts and wires; the editor has its own |
+| Pan, zoom, selection                                       | Canvas component      | No    | No                                      |
+| Pin levels, controls, device states, speed, errors, serial | `useSimulation` store | No    | No                                      |
 
 Saved document shape:
 
@@ -97,10 +106,13 @@ circuit, but has its own undo history in the editor.
 2. When output pins change, the worker sends one update per slice, about 60 a second.
 3. The main thread groups connected pins into nets with union-find, resolves their levels and updates
    part visuals. Rewiring while running takes effect at once.
-4. Stop terminates the worker.
-5. Pressing a button or rewiring changes the netlist. The levels at the board's input pins go back to
+4. Servos, buzzers and displays depend on the exact timing of signals, which averaged levels hide. They
+   are simulated in the worker (`src/sim/devices.ts`), which is told what each of their pins is
+   connected to and reports an angle, a pitch or the text. `src/sound.ts` plays the pitch.
+5. Stop terminates the worker.
+6. Pressing a button or rewiring changes the netlist. The levels at the board's input pins go back to
    the worker, which also applies the internal pull-ups that `avr8js` lacks.
-6. Serial output is sent once per slice. The app keeps the last 50,000 characters.
+7. Serial output is sent once per slice. The app keeps the last 50,000 characters.
 
 A duty cycle is measured over whole PWM cycles, so that a dimmed LED does not flicker.
 
@@ -112,9 +124,13 @@ If the computer cannot keep up, the simulation slows down and reports its speed;
 cycles. Messages:
 
 ```ts
-type ToWorker = { type: 'start'; hex: string } | { type: 'inputs'; inputs: Record<string, number> }; // 1 is 5V; undriven pins are left out
+type ToWorker =
+  | { type: 'start'; hex: string; devices: DeviceWiring[] }
+  | { type: 'inputs'; inputs: Record<string, number> } // 1 is 5V; undriven pins are left out
+  | { type: 'devices'; devices: DeviceWiring[] }; // after rewiring
 type FromWorker =
   | { type: 'pins'; levels: Record<string, number> } // duty cycle 0..1 since the last update
+  | { type: 'devices'; states: Record<string, DeviceState> } // by part id
   | { type: 'serial'; text: string }
   | { type: 'speed'; ratio: number }
   | { type: 'error'; message: string };

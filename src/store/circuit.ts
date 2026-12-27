@@ -7,7 +7,15 @@ export interface Point {
   y: number;
 }
 
-export interface Part extends Point {
+/** Clockwise, in degrees. */
+export type Rotation = 0 | 90 | 180 | 270;
+
+export interface Placement extends Point {
+  /** Around the part's top left corner. Left out if the part was never turned. */
+  rotation?: Rotation;
+}
+
+export interface Part extends Placement {
   id: string;
   type: PartType;
 }
@@ -40,7 +48,8 @@ interface CircuitState extends Project {
   past: Circuit[];
   future: Circuit[];
   addPart: (type: PartType, x: number, y: number) => void;
-  movePart: (id: string, x: number, y: number) => void;
+  /** Moves or turns parts, by id, as one step. */
+  placeParts: (placements: Record<string, Placement>) => void;
   addWire: (from: PinRef, to: PinRef, points: Point[]) => void;
   setWireColor: (id: string, color: WireColor) => void;
   /** Removes a wire, or a part together with the wires attached to it. */
@@ -94,10 +103,10 @@ export const useCircuit = create<CircuitState>()((set) => ({
   addPart: (type, x, y) =>
     set((s) => edit(s, { parts: [...s.parts, { id: crypto.randomUUID(), type, x, y }] })),
 
-  movePart: (id, x, y) =>
+  placeParts: (placements) =>
     set((s) => {
-      if (!s.parts.some((p) => p.id === id)) return s;
-      return edit(s, { parts: s.parts.map((p) => (p.id === id ? { ...p, x, y } : p)) });
+      if (!s.parts.some((p) => p.id in placements)) return s;
+      return edit(s, { parts: s.parts.map((p) => ({ ...p, ...placements[p.id] })) });
     }),
 
   addWire: (from, to, points) =>

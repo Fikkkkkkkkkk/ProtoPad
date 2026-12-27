@@ -12,9 +12,9 @@ test('addPart appends a part with a unique id', () => {
   expect(new Set(parts.map((p) => p.id)).size).toBe(parts.length);
 });
 
-test('movePart changes only the target part', () => {
+test('placeParts changes only the target part', () => {
   const others = useCircuit.getState().parts.filter((p) => p.id !== 'led-1');
-  useCircuit.getState().movePart('led-1', 5, 6);
+  useCircuit.getState().placeParts({ 'led-1': { x: 5, y: 6 } });
   const { parts } = useCircuit.getState();
   expect(parts.find((p) => p.id === 'led-1')).toMatchObject({ x: 5, y: 6 });
   expect(parts.filter((p) => p.id !== 'led-1')).toEqual(others);
@@ -63,18 +63,18 @@ test('removing a part removes its wires, and one undo restores both', () => {
 });
 
 test('undo leaves the sketch alone', () => {
-  const { movePart, setSketch, undo } = useCircuit.getState();
-  movePart('led-1', 1, 1);
+  const { placeParts, setSketch, undo } = useCircuit.getState();
+  placeParts({ 'led-1': { x: 1, y: 1 } });
   setSketch('new code');
   undo();
   expect(useCircuit.getState().sketch).toBe('new code');
 });
 
 test('undo and redo walk the history, and a new edit clears redo', () => {
-  const { movePart, undo, redo } = useCircuit.getState();
+  const { placeParts, undo, redo } = useCircuit.getState();
   const start = circuit();
-  movePart('led-1', 1, 1);
-  movePart('led-1', 2, 2);
+  placeParts({ 'led-1': { x: 1, y: 1 } });
+  placeParts({ 'led-1': { x: 2, y: 2 } });
   const end = circuit();
   undo();
   undo();
@@ -85,6 +85,6 @@ test('undo and redo walk the history, and a new edit clears redo', () => {
   redo();
   expect(circuit()).toEqual(end);
   undo();
-  movePart('led-1', 3, 3);
+  placeParts({ 'led-1': { x: 3, y: 3 } });
   expect(useCircuit.getState().future).toEqual([]);
 });

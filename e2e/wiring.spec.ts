@@ -135,7 +135,7 @@ test('every part is drawn at its origin, so that pins line up', async ({ page })
   for (const item of items) await item.click();
   const offsets = await page.locator('.part').evaluateAll((parts) =>
     parts.map((part) => {
-      const svg = part.firstElementChild?.shadowRoot?.querySelector('svg');
+      const svg = part.firstElementChild?.shadowRoot?.querySelector('.buzzer-container, svg');
       if (!svg) throw new Error('Part has no drawing');
       const a = part.getBoundingClientRect();
       const b = svg.getBoundingClientRect();

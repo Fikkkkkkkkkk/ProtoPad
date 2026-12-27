@@ -1,10 +1,12 @@
+import { fontA00 } from '@wokwi/elements/dist/esm/lcd1602-font-a00';
+import type { DeviceKind, DeviceState, LcdState } from '../sim/devices';
 import type { Level } from '../sim/netlist';
 import { UNO_PINS } from '../sim/pins';
 
 /** How the user has set a part, such as a knob's position. Empty until it is first touched. */
 export type PartState = Record<string, number>;
 
-export const CATEGORIES = ['Boards', 'Lights', 'Controls', 'Resistors'] as const;
+export const CATEGORIES = ['Boards', 'Lights', 'Controls', 'Outputs', 'Resistors'] as const;
 
 export interface PartDef {
   label: string;
@@ -23,8 +25,12 @@ export interface PartDef {
   contacts?: (state: PartState) => [string, string][];
   /** Resistances between two ends, each with a tap somewhere from the first end (0) to the second (1). */
   dividers?: (state: PartState) => { ends: [string, string]; tap: string; position: number }[];
-  /** Element properties that show the levels at the part's pins. */
-  visual?: (level: (pin: string) => Level) => Record<string, unknown>;
+  /** Whether the part's pins are holes that the legs of other parts plug into. */
+  holes?: boolean;
+  /** Simulates the part from the exact signals at these pins, instead of only their levels. */
+  device?: { kind: DeviceKind; pins: string[] };
+  /** Element properties that show the levels at the part's pins, and what its device is doing. */
+  visual?: (level: (pin: string) => Level, device?: DeviceState) => Record<string, unknown>;
   /** Events that the element sends when the user operates it, and how to read its state then. */
   controls?: { events: string[]; read: (element: HTMLElement) => PartState };
   /** For parts operated by dragging: where that is, as elsewhere a drag moves the part. */
@@ -91,6 +97,29 @@ const potentiometer = (
   grip,
 });
 
+const BLANK = Array<number>(32).fill(0x20);
+
+function lcdScreen(state: LcdState | null) {
+  if (!state) return { characters: BLANK, cursor: false, blink: false };
+  const { characters, cursor, blink, cursorX, cursorY, custom } = state;
+  return { characters, cursor, blink, cursorX, cursorY, font: lcdFont(custom) };
+}
+
+/** The display's font with the program's own characters, which codes 0 to 7 and 8 to 15 both show. */
+function lcdFont(custom: number[]) {
+  const font = new Uint8Array(fontA00);
+  custom.forEach((row, i) => {
+    // Wokwi keeps the leftmost pixel in the lowest bit, and the display in the highest of five.
+    const mirrored = [0, 1, 2, 3, 4].reduce(
+      (sum, bit) => sum | (((row >> bit) & 1) << (4 - bit)),
+      0,
+    );
+    font[i] = mirrored;
+    font[i + custom.length] = mirrored;
+  });
+  return font;
+}
+
 const SEGMENTS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'DP'];
 const BARS = Array.from({ length: 10 }, (_, i) => i + 1);
 const DIP_SWITCHES = Array.from({ length: 8 }, (_, i) => i + 1);
@@ -104,6 +133,12 @@ const DEFINITIONS = {
     programPins: UNO_PINS,
     supplies: { GND: 0, '5V': 1, '3.3V': 3.3 / 5, IOREF: 1 },
     visual: (level) => ({ ledPower: level('5V') === 1, led13: (level('13') ?? 0) > 0 }),
+  },
+  breadboard: {
+    label: 'Breadboard',
+    category: 'Boards',
+    tag: 'protopad-breadboard',
+    holes: true,
   },
   led: led('Red LED', 'red'),
   ledYellow: led('Yellow LED', 'yellow'),
@@ -191,6 +226,35 @@ const DEFINITIONS = {
         el.dispatchEvent(new InputEvent('input'));
       },
     },
+  },
+  servo: {
+    label: 'Servo',
+    category: 'Outputs',
+    tag: 'wokwi-servo',
+    device: { kind: 'servo', pins: ['GND', 'V+', 'PWM'] },
+    visual: (_, device) => ({ angle: device?.kind === 'servo' ? device.angle : 0 }),
+  },
+  buzzer: {
+    label: 'Buzzer',
+    category: 'Outputs',
+    tag: 'wokwi-buzzer',
+    device: { kind: 'buzzer', pins: ['1', '2'] },
+    visual: (_, device) => ({
+      hasSignal: device?.kind === 'buzzer' && device.frequency !== null,
+    }),
+  },
+  lcd: {
+    label: 'LCD 16×2',
+    category: 'Outputs',
+    tag: 'wokwi-lcd1602',
+    device: {
+      kind: 'lcd1602',
+      pins: ['VSS', 'VDD', 'RS', 'RW', 'E', 'D0', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7'],
+    },
+    visual: (level, device) => ({
+      backlight: glow(level('A'), level('K')) > 0,
+      ...lcdScreen(device?.kind === 'lcd1602' && device.on ? device : null),
+    }),
   },
   resistor: resistor('220 Ω resistor', 220),
   resistor10k: resistor('10 kΩ resistor', 10_000),

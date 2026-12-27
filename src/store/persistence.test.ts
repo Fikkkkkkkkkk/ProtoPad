@@ -6,7 +6,7 @@ const circuit: Project = {
   sketch: 'void setup() {}',
   parts: [
     { id: 'a', type: 'uno', x: 1, y: 2 },
-    { id: 'b', type: 'led', x: 3, y: 4 },
+    { id: 'b', type: 'led', x: 3, y: 4, rotation: 90 },
   ],
   wires: [
     {
@@ -48,6 +48,7 @@ test.each([
     JSON.stringify({ version: 1, parts: [{ ...uno, type: 'toString' }], wires: [] }),
   ],
   ['a missing coordinate', JSON.stringify({ version: 1, parts: [{ ...uno, x: null }], wires: [] })],
+  ['an odd rotation', JSON.stringify({ version: 1, parts: [{ ...uno, rotation: 45 }], wires: [] })],
   ['a dangling wire', JSON.stringify({ version: 1, parts: [uno], wires: [wire] })],
   [
     'an unknown wire colour',

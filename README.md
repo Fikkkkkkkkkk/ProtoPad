@@ -18,6 +18,12 @@ npm install
 npm run dev
 ```
 
+Sketches that include `Servo.h` or `LiquidCrystal.h` also need those libraries:
+
+```powershell
+arduino-cli lib install Servo LiquidCrystal
+```
+
 If `arduino-cli` is somewhere unusual, set the `ARDUINO_CLI` environment variable to its full path.
 
 Compiling works through `npm run dev` and `npx vite preview` on your own computer only. It is not

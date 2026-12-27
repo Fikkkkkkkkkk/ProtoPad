@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Circuit, PinRef } from '../store/circuit';
-import { boardInputs, type Controls, solveCircuit } from './electrical';
+import { boardInputs, type Controls, deviceWiring, solveCircuit } from './electrical';
 import { type PartType, partDef } from './registry';
 
 const ref = (text: string): PinRef => {
@@ -223,4 +223,23 @@ test('displays light the segments that are driven', () => {
     ledGreen: 0,
     ledBlue: 1,
   });
+});
+
+test('devices are traced to the pins that drive them, also through a resistor', () => {
+  const connections = [
+    'uno:9 resistor:1',
+    'resistor:2 servo:PWM',
+    'servo:V+ uno:5V',
+    'servo:GND uno:GND.1',
+    'uno:8 buzzer:1',
+  ];
+  const wiring = deviceWiring(
+    circuit(['uno', 'resistor', 'servo', 'buzzer'], connections),
+    { id: 'uno', levels: {} },
+    {},
+  );
+  expect(wiring).toEqual([
+    { id: 'servo', kind: 'servo', pins: { GND: 0, 'V+': 1, PWM: '9' } },
+    { id: 'buzzer', kind: 'buzzer', pins: { '1': '8', '2': null } },
+  ]);
 });

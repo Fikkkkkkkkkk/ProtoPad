@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import { type Diagnostic, localCompiler } from '../compiler/compiler';
-import { boardInputs, type Controls, type RunningBoard } from '../parts/electrical';
+import { boardInputs, type Controls, deviceWiring, type RunningBoard } from '../parts/electrical';
 import type { PartState } from '../parts/registry';
+import type { DeviceStates } from '../sim/devices';
 import type { FromWorker, ToWorker } from '../sim/messages';
 import { useCircuit } from './circuit';
 
@@ -9,6 +10,8 @@ interface SimulationState {
   /** Id of the board that a sketch is being compiled for. */
   compilingFor: string | null;
   running: RunningBoard | null;
+  /** What signal-driven parts, such as displays, are doing. Empty while nothing runs. */
+  devices: DeviceStates;
   /** 1 is real time. Null until it has been measured. */
   speed: number | null;
   /** Problems in the sketch that was last compiled. */
@@ -28,10 +31,11 @@ interface SimulationState {
 
 const SERIAL_LIMIT = 50_000;
 
-const STOPPED = { compilingFor: null, running: null, speed: null };
+const STOPPED = { compilingFor: null, running: null, speed: null, devices: {} };
 
 let worker: Worker | null = null;
 let sentInputs = '';
+let sentDevices = '';
 let compiling: AbortController | null = null;
 
 /** Live simulation state. It is separate from the circuit so that it is never saved or undone. */
@@ -45,6 +49,7 @@ export const useSimulation = create<SimulationState>()((set, get) => {
     worker = new Worker(new URL('../sim/worker.ts', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {
       if (data.type === 'pins') set({ running: { id: boardId, levels: data.levels } });
+      else if (data.type === 'devices') set({ devices: data.states });
       else if (data.type === 'serial') {
         const text = data.text.replaceAll('\r', '');
         set((s) => ({ serial: (s.serial + text).slice(-SERIAL_LIMIT) }));
@@ -52,9 +57,12 @@ export const useSimulation = create<SimulationState>()((set, get) => {
       else fail(data.message);
     };
     worker.onerror = (e) => fail(e.message || 'The simulator could not start');
-    worker.postMessage({ type: 'start', hex } satisfies ToWorker);
+    const running = { id: boardId, levels: {} };
+    const devices = deviceWiring(useCircuit.getState(), running, get().controls);
+    worker.postMessage({ type: 'start', hex, devices } satisfies ToWorker);
     sentInputs = '';
-    set({ compilingFor: null, running: { id: boardId, levels: {} } });
+    sentDevices = JSON.stringify(devices);
+    set({ compilingFor: null, running });
   };
 
   return {
@@ -97,19 +105,27 @@ export const useSimulation = create<SimulationState>()((set, get) => {
   };
 });
 
-/** Tells the running program what the circuit applies to its input pins. */
-function sendInputs() {
+/** Tells the worker what the circuit applies to input pins, and how devices are connected. */
+function sendCircuit() {
   const { running, controls } = useSimulation.getState();
   if (!worker || !running) return;
-  const inputs = boardInputs(useCircuit.getState(), running, controls);
-  const key = JSON.stringify(inputs);
-  if (key === sentInputs) return;
-  sentInputs = key;
-  worker.postMessage({ type: 'inputs', inputs } satisfies ToWorker);
+  const circuit = useCircuit.getState();
+  const inputs = boardInputs(circuit, running, controls);
+  const inputsKey = JSON.stringify(inputs);
+  if (inputsKey !== sentInputs) {
+    sentInputs = inputsKey;
+    worker.postMessage({ type: 'inputs', inputs } satisfies ToWorker);
+  }
+  const devices = deviceWiring(circuit, running, controls);
+  const devicesKey = JSON.stringify(devices);
+  if (devicesKey !== sentDevices) {
+    sentDevices = devicesKey;
+    worker.postMessage({ type: 'devices', devices } satisfies ToWorker);
+  }
 }
 
 useSimulation.subscribe((state, previous) => {
-  if (state.running !== previous.running || state.controls !== previous.controls) sendInputs();
+  if (state.running !== previous.running || state.controls !== previous.controls) sendCircuit();
 });
 
 useCircuit.subscribe(({ parts, wires }, previous) => {
@@ -120,5 +136,5 @@ useCircuit.subscribe(({ parts, wires }, previous) => {
   if (boardId !== null && !exists(boardId)) stop();
   // If undo brings a deleted part back, it is drawn untouched again.
   for (const id of Object.keys(controls)) if (!exists(id)) setControl(id, null);
-  sendInputs();
+  sendCircuit();
 });

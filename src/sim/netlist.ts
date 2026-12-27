@@ -33,8 +33,8 @@ export const pinGroup = (pin: string) => pin.replace(/\.(?!\d+V$)\w+$/, '');
 
 const nodeOf = ({ partId, pin }: Pin) => JSON.stringify([partId, pinGroup(pin)]);
 
-/** Works out the level at every pin of the circuit. */
-export function solve({ wires, resistors, drivers, dividers }: Netlist): (pin: Pin) => Level {
+/** Groups pins into nets, which are pins joined by wires, and finds nets through resistors. */
+export function connect(wires: [Pin, Pin][], resistors: [Pin, Pin][]) {
   const parent = new Map<string, string>();
   const find = (node: string): string => {
     let root = node;
@@ -47,35 +47,21 @@ export function solve({ wires, resistors, drivers, dividers }: Netlist): (pin: P
   }
   const netOf = (pin: Pin) => find(nodeOf(pin));
 
-  const driven = new Map<string, Level>();
-  for (const { at, level } of drivers) {
-    const net = netOf(at);
-    // Two outputs that disagree are a short circuit, which has no meaningful level.
-    driven.set(net, driven.has(net) && driven.get(net) !== level ? null : level);
-  }
-
   const neighbours = new Map<string, string[]>();
-  const resistances = [
-    ...resistors,
-    ...dividers.flatMap(({ ends, tap }): [Pin, Pin][] => ends.map((end) => [end, tap])),
-  ];
-  for (const [a, b] of resistances) {
+  for (const [a, b] of resistors) {
     const [netA, netB] = [netOf(a), netOf(b)];
     neighbours.set(netA, [...(neighbours.get(netA) ?? []), netB]);
     neighbours.set(netB, [...(neighbours.get(netB) ?? []), netA]);
   }
 
-  /** Levels at the taps of dividers. Like resistors, they give way to a direct connection. */
-  const tapped = new Map<string, number>();
-
-  const levelOf = (start: string): Level => {
+  /** The first nets that stop the search along every path of resistors, nearest first. */
+  const reach = (start: string, stops: (net: string) => boolean): string[] => {
     const visited = new Set([start]);
     const queue = [start];
-    const found = new Set<Level>();
+    const reached: string[] = [];
     for (const net of queue) {
-      const level = driven.get(net) ?? (driven.has(net) ? null : tapped.get(net));
-      if (level !== undefined) {
-        found.add(level);
+      if (stops(net)) {
+        reached.push(net);
         continue;
       }
       for (const next of neighbours.get(net) ?? []) {
@@ -85,6 +71,33 @@ export function solve({ wires, resistors, drivers, dividers }: Netlist): (pin: P
         }
       }
     }
+    return reached;
+  };
+  return { netOf, reach };
+}
+
+/** Works out the level at every pin of the circuit. */
+export function solve({ wires, resistors, drivers, dividers }: Netlist): (pin: Pin) => Level {
+  const { netOf, reach } = connect(wires, [
+    ...resistors,
+    ...dividers.flatMap(({ ends, tap }): [Pin, Pin][] => ends.map((end) => [end, tap])),
+  ]);
+
+  const driven = new Map<string, Level>();
+  for (const { at, level } of drivers) {
+    const net = netOf(at);
+    // Two outputs that disagree are a short circuit, which has no meaningful level.
+    driven.set(net, driven.has(net) && driven.get(net) !== level ? null : level);
+  }
+
+  /** Levels at the taps of dividers. Like resistors, they give way to a direct connection. */
+  const tapped = new Map<string, number>();
+
+  const levelOf = (start: string): Level => {
+    const reached = reach(start, (net) => driven.has(net) || tapped.has(net));
+    const found = new Set(
+      reached.map((net) => (driven.has(net) ? driven.get(net) : tapped.get(net)) ?? null),
+    );
     // Resistors to different levels form a divider, whose voltage this model cannot give.
     const [level = null] = found;
     return found.size === 1 ? level : null;

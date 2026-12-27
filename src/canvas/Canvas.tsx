@@ -2,7 +2,9 @@ import {
   createElement,
   type DragEvent,
   type MouseEvent,
+  memo,
   type PointerEvent,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -10,14 +12,23 @@ import {
 } from 'react';
 import { solveCircuit } from '../parts/electrical';
 import { pinsOf } from '../parts/pins';
+import { partsOn, snapToHoles, toWorldPoint } from '../parts/plugging';
 import { type PartType, partDef } from '../parts/registry';
 import { WIRE_COLOR_NAMES, WIRE_COLORS } from '../parts/wireColors';
+import type { DeviceState } from '../sim/devices';
 import type { Level } from '../sim/netlist';
-import { type Part, type PinRef, type Point, samePin, useCircuit } from '../store/circuit';
+import {
+  type Part,
+  type PinRef,
+  type Placement,
+  type Point,
+  samePin,
+  useCircuit,
+} from '../store/circuit';
 import { useSimulation } from '../store/simulation';
 import { startDrag } from './drag';
 import { droppedPart, isPartDrag, PartsTray, partSize } from './PartsTray';
-import { findFreeSpot } from './placement';
+import { boundsOf, findFreeSpot, quarterTurn } from './placement';
 import { type Viewport, zoomAt } from './viewport';
 import { type Draft, Wires } from './Wires';
 
@@ -29,12 +40,12 @@ export function Canvas() {
   const [selectedId, setSelected] = useState<string | null>(null);
   const [draftWire, setDraft] = useState<Draft | null>(null);
   // Kept out of the store until release, so that a whole drag is one undo step.
-  const [moved, setMoved] = useState<(Point & { id: string }) | null>(null);
+  const [moved, setMoved] = useState<Record<string, Placement> | null>(null);
   const {
     parts: savedParts,
     wires,
     addPart,
-    movePart,
+    placeParts,
     addWire,
     setWireColor,
     remove,
@@ -43,16 +54,19 @@ export function Canvas() {
   } = useCircuit();
 
   const parts = moved
-    ? savedParts.map((p) => (p.id === moved.id ? { ...p, ...moved } : p))
+    ? savedParts.map((p) => (p.id in moved ? { ...p, ...moved[p.id] } : p))
     : savedParts;
   const running = useSimulation((s) => s.running);
   const controls = useSimulation((s) => s.controls);
+  const devices = useSimulation((s) => s.devices);
   const levelAt = useMemo(
     () => solveCircuit({ parts: savedParts, wires }, running, controls),
     [savedParts, wires, running, controls],
   );
   // Undo can remove the item that is selected or being wired.
   const selected = [...parts, ...wires].some((item) => item.id === selectedId) ? selectedId : null;
+  const selectedPart = savedParts.find((p) => p.id === selected);
+  const canTurn = selectedPart !== undefined && !partDef(selectedPart.type).holes;
   const selectedWire = wires.find((w) => w.id === selected);
   const draft = parts.some((p) => p.id === draftWire?.from.partId) ? draftWire : null;
 
@@ -70,6 +84,30 @@ export function Canvas() {
     return () => el.removeEventListener('wheel', onWheel);
   }, []);
 
+  const clickPin = (pin: PinRef) => {
+    if (!draft) {
+      setSelected(null);
+      setDraft({ from: pin, points: [], cursor: null });
+      return;
+    }
+    if (!samePin(draft.from, pin)) addWire(draft.from, pin, draft.points);
+    setDraft(null);
+  };
+
+  const turnSelected = () => {
+    if (!selectedPart || !canTurn) return;
+    const turned = quarterTurn(selectedPart, partSize(selectedPart.type));
+    const { x, y } = snapToHoles({ ...selectedPart, ...turned }, savedParts);
+    placeParts({ [selectedPart.id]: { ...turned, x, y } });
+  };
+
+  // The latest handlers, for listeners that should not be replaced on every render.
+  const latest = useRef({ turnSelected, clickPin });
+  useEffect(() => {
+    latest.current = { turnSelected, clickPin };
+  });
+  const onPinClick = useCallback((pin: PinRef) => latest.current.clickPin(pin), []);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
@@ -80,6 +118,8 @@ export function Canvas() {
         else if (key === 'y') redo();
         else return;
         e.preventDefault();
+      } else if (key === 'r') {
+        latest.current.turnSelected();
       } else if (key === 'escape') {
         setDraft(null);
         setSelected(null);
@@ -110,7 +150,7 @@ export function Canvas() {
       width: canvas.clientWidth / view.zoom,
       height: canvas.clientHeight / view.zoom,
     };
-    const occupied = parts.map(({ x, y, type }) => ({ x, y, ...partSize(type) }));
+    const occupied = parts.map((part) => boundsOf(part, partSize(part.type)));
     const { x, y } = findFreeSpot(partSize(type), visible, occupied);
     addPart(type, x, y);
   };
@@ -121,7 +161,9 @@ export function Canvas() {
     e.preventDefault();
     const at = toWorld(e);
     const { width, height } = partSize(type);
-    addPart(type, at.x - width / 2, at.y - height / 2);
+    const dropped = { type, x: at.x - width / 2, y: at.y - height / 2 };
+    const { x, y } = snapToHoles(dropped, savedParts);
+    addPart(type, x, y);
   };
 
   const pressBackground = (e: PointerEvent) => {
@@ -151,27 +193,25 @@ export function Canvas() {
       // Without a mousedown, the element does not start turning along with the drag.
       e.preventDefault();
     }
-    let position: Point = part;
+    // Parts that are plugged into a breadboard move along with it.
+    const carried = partDef(part.type).holes ? partsOn(part.id, savedParts) : new Set<string>();
+    const others = savedParts.filter((p) => carried.has(p.id));
+    let placements: Record<string, Placement> = {};
     startDrag(e, {
       onMove: (dx, dy) => {
-        position = { x: part.x + dx / view.zoom, y: part.y + dy / view.zoom };
-        setMoved({ id: part.id, ...position });
+        const dragged = { ...part, x: part.x + dx / view.zoom, y: part.y + dy / view.zoom };
+        const { x, y } = snapToHoles(dragged, savedParts);
+        placements = { [part.id]: { x, y } };
+        for (const other of others) {
+          placements[other.id] = { x: other.x + x - part.x, y: other.y + y - part.y };
+        }
+        setMoved(placements);
       },
       onEnd: () => {
-        movePart(part.id, position.x, position.y);
+        placeParts(placements);
         setMoved(null);
       },
     });
-  };
-
-  const clickPin = (pin: PinRef) => {
-    if (!draft) {
-      setSelected(null);
-      setDraft({ from: pin, points: [], cursor: null });
-      return;
-    }
-    if (!samePin(draft.from, pin)) addWire(draft.from, pin, draft.points);
-    setDraft(null);
   };
 
   const trackCursor = (e: MouseEvent) => {
@@ -179,6 +219,33 @@ export function Canvas() {
     const cursor = toWorld(e);
     setDraft((d) => d && { ...d, cursor });
   };
+
+  const drawPart = (part: Part) => (
+    <div
+      key={part.id}
+      className={part.id === selected ? 'part selected' : 'part'}
+      data-testid={part.id}
+      onPointerDown={(e) => pressPart(e, part)}
+      style={{ transform: `translate(${part.x}px, ${part.y}px) rotate(${part.rotation ?? 0}deg)` }}
+    >
+      <PartArt
+        id={part.id}
+        type={part.type}
+        level={(pin) => levelAt({ partId: part.id, pin })}
+        device={devices[part.id]}
+      />
+    </div>
+  );
+  const drawPins = (part: Part) => (
+    <Pins
+      key={`${part.id} pins`}
+      part={part}
+      active={draft?.from.partId === part.id ? draft.from : null}
+      onClick={onPinClick}
+    />
+  );
+  const boards = parts.filter((p) => partDef(p.type).holes);
+  const others = parts.filter((p) => !partDef(p.type).holes);
 
   return (
     <>
@@ -199,21 +266,10 @@ export function Canvas() {
           className="world"
           style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})` }}
         >
-          {parts.map((part) => (
-            <div
-              key={part.id}
-              className={part.id === selected ? 'part selected' : 'part'}
-              data-testid={part.id}
-              onPointerDown={(e) => pressPart(e, part)}
-              style={{ transform: `translate(${part.x}px, ${part.y}px)` }}
-            >
-              <PartArt
-                id={part.id}
-                type={part.type}
-                level={(pin) => levelAt({ partId: part.id, pin })}
-              />
-            </div>
-          ))}
+          {/* Holes come first, so that a plugged part covers them and can still be operated. */}
+          {boards.map(drawPart)}
+          {boards.map(drawPins)}
+          {others.map(drawPart)}
           <Wires
             parts={parts}
             wires={wires}
@@ -221,9 +277,7 @@ export function Canvas() {
             selected={selected}
             onSelect={setSelected}
           />
-          {parts.map((part) => (
-            <Pins key={part.id} part={part} active={draft?.from ?? null} onClick={clickPin} />
-          ))}
+          {others.map(drawPins)}
         </div>
         {(draft || selected) && (
           <div className="canvas-bar" onPointerDown={(e) => e.stopPropagation()}>
@@ -251,6 +305,11 @@ export function Canvas() {
                       />
                     ))}
                   </fieldset>
+                )}
+                {canTurn && (
+                  <button type="button" title="Rotate (R)" onClick={turnSelected}>
+                    Rotate
+                  </button>
                 )}
                 <button type="button" onClick={() => selected && remove(selected)}>
                   Delete selected
@@ -280,9 +339,10 @@ interface PartArtProps {
   id: string;
   type: PartType;
   level: (pin: string) => Level;
+  device: DeviceState | undefined;
 }
 
-function PartArt({ id, type, level }: PartArtProps) {
+function PartArt({ id, type, level, device }: PartArtProps) {
   const setControl = useSimulation((s) => s.setControl);
   const { tag, attrs, visual, controls } = partDef(type);
   // React adds a listener on a custom element for any event, named after the "on".
@@ -292,7 +352,7 @@ function PartArt({ id, type, level }: PartArtProps) {
   ]);
   return createElement(tag, {
     ...attrs,
-    ...visual?.(level),
+    ...visual?.(level, device),
     ...Object.fromEntries(listeners ?? []),
   });
 }
@@ -303,8 +363,10 @@ interface PinsProps {
   onClick: (pin: PinRef) => void;
 }
 
-function Pins({ part, active, onClick }: PinsProps) {
-  return pinsOf(part.type).map(({ name, x, y }) => {
+/** Remembered, because a breadboard has hundreds of pins and the canvas is redrawn for every signal. */
+const Pins = memo(function Pins({ part, active, onClick }: PinsProps) {
+  return pinsOf(part.type).map(({ name, ...position }) => {
+    const { x, y } = toWorldPoint(part, position);
     const ref = { partId: part.id, pin: name };
     const label = `${partDef(part.type).label} pin ${name}`;
     return (
@@ -317,8 +379,8 @@ function Pins({ part, active, onClick }: PinsProps) {
         data-pin={`${part.id}:${name}`}
         onPointerDown={(e) => e.stopPropagation()}
         onClick={() => onClick(ref)}
-        style={{ left: part.x + x, top: part.y + y }}
+        style={{ left: x, top: y }}
       />
     );
   });
-}
+});

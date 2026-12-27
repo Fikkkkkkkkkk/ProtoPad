@@ -5,6 +5,7 @@ import {
   type PinRef,
   type Point,
   type Project,
+  type Rotation,
   STARTER_SKETCH,
   useCircuit,
   type Wire,
@@ -12,6 +13,7 @@ import {
 
 const KEY = 'protopad.circuit';
 const VERSION = 1;
+const ROTATIONS: Rotation[] = [0, 90, 180, 270];
 
 export const serializeCircuit = ({ parts, wires, sketch }: Project) =>
   JSON.stringify({ version: VERSION, parts, wires, sketch });
@@ -93,9 +95,12 @@ function point(value: unknown): Point {
 }
 
 function part(value: unknown): Part {
-  const { id, type } = record(value);
+  const { id, type, rotation } = record(value);
   if (!Object.hasOwn(PARTS, text(type))) throw new Error(`Unknown part type: ${type}`);
-  return { id: text(id), type: type as PartType, ...point(value) };
+  const placed = { id: text(id), type: type as PartType, ...point(value) };
+  if (rotation === undefined) return placed;
+  if (!ROTATIONS.some((r) => r === rotation)) throw new Error(`Unknown rotation: ${rotation}`);
+  return { ...placed, rotation: rotation as Rotation };
 }
 
 function pinRef(value: unknown): PinRef {

@@ -1,4 +1,5 @@
-import type { Point } from '../store/circuit';
+import { toWorldPoint, turn } from '../parts/plugging';
+import type { Part, Placement, Point, Rotation } from '../store/circuit';
 
 export interface Size {
   width: number;
@@ -6,6 +7,26 @@ export interface Size {
 }
 
 export type Rect = Point & Size;
+
+/** The area that a part covers, taking its rotation into account. */
+export function boundsOf(part: Part, { width, height }: Size): Rect {
+  const a = toWorldPoint(part, { x: 0, y: 0 });
+  const b = toWorldPoint(part, { x: width, y: height });
+  return {
+    x: Math.min(a.x, b.x),
+    y: Math.min(a.y, b.y),
+    width: Math.abs(a.x - b.x),
+    height: Math.abs(a.y - b.y),
+  };
+}
+
+/** Turns a part clockwise around its middle. */
+export function quarterTurn({ x, y, rotation = 0 }: Placement, { width, height }: Size): Placement {
+  const middle = { x: width / 2, y: height / 2 };
+  const next = ((rotation + 90) % 360) as Rotation;
+  const [before, after] = [turn(middle, rotation), turn(middle, next)];
+  return { x: x + before.x - after.x, y: y + before.y - after.y, rotation: next };
+}
 
 const STEP = 20;
 const MARGIN = 10;
