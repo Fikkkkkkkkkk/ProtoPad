@@ -41,13 +41,15 @@ export function Canvas() {
   const [draftWire, setDraft] = useState<Draft | null>(null);
   // Kept out of the store until release, so that a whole drag is one undo step.
   const [moved, setMoved] = useState<Record<string, Placement> | null>(null);
+  const [bent, setBent] = useState<{ id: string; points: Point[] } | null>(null);
   const {
     parts: savedParts,
-    wires,
+    wires: savedWires,
     addPart,
     placeParts,
     addWire,
     setWireColor,
+    bendWire,
     remove,
     undo,
     redo,
@@ -56,12 +58,15 @@ export function Canvas() {
   const parts = moved
     ? savedParts.map((p) => (p.id in moved ? { ...p, ...moved[p.id] } : p))
     : savedParts;
+  const wires = bent
+    ? savedWires.map((w) => (w.id === bent.id ? { ...w, points: bent.points } : w))
+    : savedWires;
   const running = useSimulation((s) => s.running);
   const controls = useSimulation((s) => s.controls);
   const devices = useSimulation((s) => s.devices);
   const levelAt = useMemo(
-    () => solveCircuit({ parts: savedParts, wires }, running, controls),
-    [savedParts, wires, running, controls],
+    () => solveCircuit({ parts: savedParts, wires: savedWires }, running, controls),
+    [savedParts, savedWires, running, controls],
   );
   // Undo can remove the item that is selected or being wired.
   const selected = [...parts, ...wires].some((item) => item.id === selectedId) ? selectedId : null;
@@ -214,6 +219,24 @@ export function Canvas() {
     });
   };
 
+  const dragBend = (e: PointerEvent, id: string, points: Point[], index: number) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    const start = points[index];
+    if (!start) return;
+    let next = points;
+    startDrag(e, {
+      onMove: (dx, dy) => {
+        next = points.with(index, { x: start.x + dx / view.zoom, y: start.y + dy / view.zoom });
+        setBent({ id, points: next });
+      },
+      onEnd: () => {
+        bendWire(id, next);
+        setBent(null);
+      },
+    });
+  };
+
   const trackCursor = (e: MouseEvent) => {
     if (!draft) return;
     const cursor = toWorld(e);
@@ -275,7 +298,10 @@ export function Canvas() {
             wires={wires}
             draft={draft}
             selected={selected}
+            zoom={view.zoom}
             onSelect={setSelected}
+            onDragBend={dragBend}
+            onBend={bendWire}
           />
           {others.map(drawPins)}
         </div>
@@ -290,6 +316,13 @@ export function Canvas() {
               </>
             ) : (
               <>
+                {selectedWire && (
+                  <span className="bend-hint">
+                    {selectedWire.points.length === 0
+                      ? 'Drag a dot to bend'
+                      : 'Drag a dot to bend, double-click to remove'}
+                  </span>
+                )}
                 {selectedWire && (
                   <fieldset className="swatches" aria-label="Wire colour">
                     {WIRE_COLOR_NAMES.map((color) => (

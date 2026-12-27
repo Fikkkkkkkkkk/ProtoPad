@@ -1,8 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useSimulation } from './store/simulation';
 
 export function SerialMonitor() {
-  const { serial, clearSerial } = useSimulation();
+  const { serial, clearSerial, sendSerial } = useSimulation();
+  const isRunning = useSimulation((s) => s.running !== null);
+  const [text, setText] = useState('');
+  const [ending, setEnding] = useState('\n');
   const output = useRef<HTMLPreElement>(null);
   const followsEnd = useRef(true);
 
@@ -11,6 +14,13 @@ export function SerialMonitor() {
     const el = output.current;
     if (el && followsEnd.current) el.scrollTop = el.scrollHeight;
   }, [serial]);
+
+  const send = (e: FormEvent) => {
+    e.preventDefault();
+    if (!isRunning || text + ending === '') return;
+    sendSerial(text + ending);
+    setText('');
+  };
 
   return (
     <section className="serial" aria-label="Serial monitor">
@@ -28,6 +38,24 @@ export function SerialMonitor() {
       >
         {serial || <span className="hint">Text from Serial.print() appears here</span>}
       </pre>
+      <form onSubmit={send}>
+        {/* Stays enabled while stopped, so that the focus survives running the sketch again. */}
+        <input
+          type="text"
+          aria-label="Text to send"
+          placeholder={isRunning ? 'Send text to the sketch' : 'Run the sketch to send text'}
+          autoComplete="off"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+        <select aria-label="Line ending" value={ending} onChange={(e) => setEnding(e.target.value)}>
+          <option value={'\n'}>New line</option>
+          <option value="">No line ending</option>
+        </select>
+        <button type="submit" disabled={!isRunning}>
+          Send
+        </button>
+      </form>
     </section>
   );
 }

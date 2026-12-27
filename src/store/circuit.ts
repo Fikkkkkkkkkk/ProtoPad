@@ -52,6 +52,8 @@ interface CircuitState extends Project {
   placeParts: (placements: Record<string, Placement>) => void;
   addWire: (from: PinRef, to: PinRef, points: Point[]) => void;
   setWireColor: (id: string, color: WireColor) => void;
+  /** Replaces the bends of a wire. */
+  bendWire: (id: string, points: Point[]) => void;
   /** Removes a wire, or a part together with the wires attached to it. */
   remove: (id: string) => void;
   setSketch: (sketch: string) => void;
@@ -125,6 +127,12 @@ export const useCircuit = create<CircuitState>()((set) => ({
     set((s) => {
       if (!s.wires.some((w) => w.id === id && w.color !== color)) return s;
       return edit(s, { wires: s.wires.map((w) => (w.id === id ? { ...w, color } : w)) });
+    }),
+
+  bendWire: (id, points) =>
+    set((s) => {
+      if (!s.wires.some((w) => w.id === id)) return s;
+      return edit(s, { wires: s.wires.map((w) => (w.id === id ? { ...w, points } : w)) });
     }),
 
   remove: (id) =>

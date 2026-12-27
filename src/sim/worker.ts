@@ -16,6 +16,8 @@ self.addEventListener('message', ({ data }: MessageEvent<ToWorker>) => {
   try {
     if (data.type === 'inputs') {
       uno?.setInputs(data.inputs);
+    } else if (data.type === 'serial') {
+      uno?.sendSerial(data.text);
     } else if (data.type === 'devices') {
       devices?.setWiring(data.devices);
     } else {

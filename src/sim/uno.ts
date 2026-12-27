@@ -38,6 +38,8 @@ export interface Uno {
   readLevels: () => PinLevels;
   /** Text sent over the serial port since the previous call. */
   readSerial: () => string;
+  /** Sends text to the serial port, at the speed that the program has set. */
+  sendSerial: (text: string) => void;
   /** Replaces everything that the circuit applies to the input pins. */
   setInputs: (inputs: PinInputs) => void;
   /** Whether the program drives a pin high at this moment. */
@@ -55,7 +57,15 @@ export function createUno(hex: string): Uno {
 
   let sent: number[] = [];
   const decoder = new TextDecoder();
-  new AVRUSART(cpu, usart0Config, CLOCK_HZ).onByteTransmit = (byte) => sent.push(byte);
+  const usart = new AVRUSART(cpu, usart0Config, CLOCK_HZ);
+  usart.onByteTransmit = (byte) => sent.push(byte);
+  /** Waits here until the program opens the port and has received what came before. */
+  let toReceive: number[] = [];
+  const receiveNext = () => {
+    const [byte] = toReceive;
+    if (byte !== undefined && usart.writeByte(byte)) toReceive = toReceive.slice(1);
+  };
+  usart.onRxComplete = receiveNext;
 
   const listeners: (() => void)[] = [];
   const onChange = () => {
@@ -71,6 +81,7 @@ export function createUno(hex: string): Uno {
 
   return {
     run: (cycles) => {
+      receiveNext();
       const start = cpu.cycles;
       const end = start + cycles;
       while (cpu.cycles < end) {
@@ -85,6 +96,9 @@ export function createUno(hex: string): Uno {
       const text = decoder.decode(Uint8Array.from(sent), { stream: true });
       sent = [];
       return text;
+    },
+    sendSerial: (text) => {
+      toReceive = [...toReceive, ...new TextEncoder().encode(text)];
     },
     setInputs: (inputs) => {
       for (const port of ports) port.setInputs(inputs);

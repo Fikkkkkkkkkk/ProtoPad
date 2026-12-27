@@ -26,6 +26,8 @@ interface SimulationState {
   stop: () => void;
   /** Records that the user pressed or turned a part, or with null that it is gone. */
   setControl: (partId: string, state: PartState | null) => void;
+  /** Sends text to the running program. */
+  sendSerial: (text: string) => void;
   clearSerial: () => void;
 }
 
@@ -100,6 +102,8 @@ export const useSimulation = create<SimulationState>()((set, get) => {
         const { [partId]: _, ...others } = s.controls;
         return { controls: state === null ? others : { ...others, [partId]: state } };
       }),
+
+    sendSerial: (text) => worker?.postMessage({ type: 'serial', text } satisfies ToWorker),
 
     clearSerial: () => set({ serial: '' }),
   };

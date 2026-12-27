@@ -154,3 +154,25 @@ test('analog inputs are converted against 5V', () => {
     expect(uno.readLevels()['6']).toBeCloseTo(level, 2);
   }
 });
+
+test('a program receives all serial text, also what was sent before it opened the port', () => {
+  const uno = createUno(
+    program(
+      0xe100, // ldi r16, 0x10
+      ...[0x9300, 0x00c4], // sts UBRR0L, r16
+      0xe108, // ldi r16, 0x18
+      ...[0x9300, 0x00c1], // sts UCSR0B, r16   ; receive and transmit
+      ...[0x9110, 0x00c0], // wait: lds r17, UCSR0A
+      0xff17, // sbrs r17, 7
+      0xcffc, // rjmp wait
+      ...[0x9120, 0x00c6], // lds r18, UDR0
+      ...[0x9320, 0x00c6], // sts UDR0, r18    ; send it back
+      0xcff7, // rjmp wait
+    ),
+  );
+  uno.sendSerial('Hi ');
+  uno.sendSerial('→ there\n');
+  // In slices, like the worker: waiting text is handed over at the start of each.
+  for (let i = 0; i < 10; i++) uno.run(0.01 * CLOCK_HZ);
+  expect(uno.readSerial()).toBe('Hi → there\n');
+});

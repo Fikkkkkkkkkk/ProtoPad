@@ -203,6 +203,10 @@ body {
   background: #fff;
   font-size: 14px;
   transform: translateX(-50%);
+  flex-wrap: wrap;
+  justify-content: center;
+  width: max-content;
+  max-width: calc(100% - 24px);
 }
 
 .workspace {
@@ -253,6 +257,18 @@ body {
   font-size: 13px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.serial form {
+  display: flex;
+  gap: 6px;
+  padding: 6px 12px;
+  border-top: 1px solid #dde3ea;
+}
+
+.serial input {
+  flex: 1;
+  min-width: 0;
 }
 
 .editor-host {
@@ -391,4 +407,29 @@ body {
 
 .canvas-bar .swatch[aria-pressed="true"] {
   outline: 3px solid #1f6feb;
+}
+
+.bend {
+  fill: #fff;
+  stroke: #1f6feb;
+  pointer-events: all;
+  cursor: move;
+}
+
+.bend.new {
+  fill: #1f6feb;
+  opacity: 0.55;
+}
+
+.bend.new:hover {
+  opacity: 1;
+}
+
+/* A line of its own, without making the bar wider than the buttons need. */
+.bend-hint {
+  width: 0;
+  min-width: 100%;
+  text-align: center;
+  font-size: 13px;
+  color: #566473;
 }

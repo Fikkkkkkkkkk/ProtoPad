@@ -79,16 +79,37 @@ export function toDiagnostics(report: CliReport, sketch: string): Diagnostic[] {
       const inSketch = file === sketch;
       return {
         // The lines after the first repeat the source code, which the editor already shows.
-        message: message.split('\n')[0] ?? message,
+        message: explain(message.split('\n')[0] ?? message),
         line: (inSketch && line) || null,
         column: (inSketch && column) || null,
       };
     });
   if (errors.length > 0) return errors;
 
-  // Some failures, such as a missing setup() or a program that is too big, have no diagnostics.
+  // Problems that only show when the program is put together, such as a missing setup().
+  const missing = new Set(
+    [...(report.compiler_err ?? '').matchAll(/undefined reference to `(.+?)'/g)].map(
+      ([, name = '']) =>
+        name === 'setup' || name === 'loop'
+          ? `The sketch has no ${name}() function. Add: void ${name}() { }`
+          : `${name} is declared, but its code is missing`,
+    ),
+  );
+  if (missing.size > 0) {
+    return [...missing].map((message) => ({ message, line: null, column: null }));
+  }
+
+  // Some failures, such as a program that is too big, have neither.
   const message = report.compiler_err?.trim() || report.error || 'Compiling failed';
   return [{ message: message.replaceAll(sketch, 'sketch.ino'), line: null, column: null }];
+}
+
+/** Says what to do about the most common message that does not explain itself. */
+function explain(message: string) {
+  const header = message.match(/^(.+)\.h(?:pp)?: No such file or directory$/)?.[1];
+  if (header === undefined) return message;
+  const found = message.slice(0, message.indexOf(':'));
+  return `${found} was not found. Its library may not be installed. To look for it, run: arduino-cli lib search ${header}`;
 }
 
 async function runCli(args: string[]): Promise<CliReport> {

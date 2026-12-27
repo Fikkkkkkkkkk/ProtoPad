@@ -19,19 +19,80 @@ function pinPosition(parts: Part[], ref: PinRef): Point | null {
 
 const toPoints = (points: Point[]) => points.map((p) => `${p.x},${p.y}`).join(' ');
 
+/** Segments shorter than this, on screen, are too cramped for a handle in the middle. */
+const MIN_SEGMENT = 30;
+
 interface WiresProps {
   parts: Part[];
   wires: Wire[];
   draft: Draft | null;
   selected: string | null;
+  zoom: number;
   onSelect: (id: string) => void;
+  /** Drags the bend at an index of the given points. */
+  onDragBend: (e: PointerEvent, id: string, points: Point[], index: number) => void;
+  onBend: (id: string, points: Point[]) => void;
 }
 
-export function Wires({ parts, wires, draft, selected, onSelect }: WiresProps) {
+export function Wires({
+  parts,
+  wires,
+  draft,
+  selected,
+  zoom,
+  onSelect,
+  onDragBend,
+  onBend,
+}: WiresProps) {
   const select = (e: PointerEvent, id: string) => {
     if (e.button !== 0) return;
     e.stopPropagation();
     onSelect(id);
+  };
+  const selectedWire = wires.find((w) => w.id === selected);
+  const handles = () => {
+    const from = selectedWire && pinPosition(parts, selectedWire.from);
+    const to = selectedWire && pinPosition(parts, selectedWire.to);
+    if (!from || !to) return null;
+    const { id, points } = selectedWire;
+    const corners = [from, ...points, to];
+    // Handles keep their size on screen.
+    const size = { r: 5 / zoom, strokeWidth: 2 / zoom };
+    return (
+      <>
+        {corners.slice(1).map((end, i) => {
+          const start = corners[i] ?? end;
+          if (Math.hypot(end.x - start.x, end.y - start.y) * zoom < MIN_SEGMENT) return null;
+          const middle = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
+          return (
+            <circle
+              // biome-ignore lint/suspicious/noArrayIndexKey: a segment has no identity but its place
+              key={`segment ${i}`}
+              className="bend new"
+              data-testid="new-bend"
+              cx={middle.x}
+              cy={middle.y}
+              {...size}
+              onPointerDown={(e) => onDragBend(e, id, points.toSpliced(i, 0, middle), i)}
+            />
+          );
+        })}
+        {points.map((point, i) => (
+          // biome-ignore lint/a11y/noStaticElementInteractions: a handle for the mouse, like the wire itself
+          <circle
+            // biome-ignore lint/suspicious/noArrayIndexKey: a bend has no identity but its place
+            key={`bend ${i}`}
+            className="bend"
+            data-testid="bend"
+            cx={point.x}
+            cy={point.y}
+            {...size}
+            onPointerDown={(e) => onDragBend(e, id, points, i)}
+            onDoubleClick={() => onBend(id, points.toSpliced(i, 1))}
+          />
+        ))}
+      </>
+    );
   };
   const draftStart = draft && pinPosition(parts, draft.from);
 
@@ -59,6 +120,7 @@ export function Wires({ parts, wires, draft, selected, onSelect }: WiresProps) {
           </g>
         );
       })}
+      {handles()}
       {draft && draftStart && (
         <polyline
           className="wire-line draft"

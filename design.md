@@ -25,8 +25,8 @@ sharing and public hosting.
 - Wires are an SVG layer in the same world, so both share a single pan/zoom transform. Pin targets
   sit above the wires so that a connected pin stays clickable.
 - `screen = world * zoom + offset`; pan and zoom are local canvas state.
-- Click a pin, optionally click the canvas to add bends, then click a second pin. Bends cannot be
-  edited afterwards yet.
+- Click a pin, optionally click the canvas to add bends, then click a second pin. A selected
+  wire has handles that add, move or (double-click) remove bends.
 - Wires connect two pins and may have bend points. Endpoints are stored as pin references, not
   coordinates, so wires follow parts when they move.
 - Parts can be turned in steps of 90 degrees, around their top left corner. Turning in the editor
@@ -112,13 +112,14 @@ circuit, but has its own undo history in the editor.
 5. Stop terminates the worker.
 6. Pressing a button or rewiring changes the netlist. The levels at the board's input pins go back to
    the worker, which also applies the internal pull-ups that `avr8js` lacks.
-7. Serial output is sent once per slice. The app keeps the last 50,000 characters.
+7. Serial output is sent once per slice. The app keeps the last 50,000 characters. Text sent to the
+   program arrives at its own baud rate, and waits until the program opens the port.
 
 A duty cycle is measured over whole PWM cycles, so that a dimmed LED does not flicker.
 
 Only one Uno can run at a time. An output wired to an input of the same Uno arrives there a slice
 later, about 16 ms, so sketches cannot measure their own fast signals. `analogRead` returns 0 on a
-pin that floats, where a real one gives noise. The serial monitor cannot send text yet.
+pin that floats, where a real one gives noise.
 
 If the computer cannot keep up, the simulation slows down and reports its speed; it does not skip
 cycles. Messages:
@@ -127,7 +128,8 @@ cycles. Messages:
 type ToWorker =
   | { type: 'start'; hex: string; devices: DeviceWiring[] }
   | { type: 'inputs'; inputs: Record<string, number> } // 1 is 5V; undriven pins are left out
-  | { type: 'devices'; devices: DeviceWiring[] }; // after rewiring
+  | { type: 'devices'; devices: DeviceWiring[] } // after rewiring
+  | { type: 'serial'; text: string };
 type FromWorker =
   | { type: 'pins'; levels: Record<string, number> } // duty cycle 0..1 since the last update
   | { type: 'devices'; states: Record<string, DeviceState> } // by part id

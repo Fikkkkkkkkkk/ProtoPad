@@ -38,3 +38,27 @@ test('inTurn never overlaps tasks, and continues after a failure', async () => {
   expect(results).toMatchObject([{ status: 'rejected' }, { status: 'fulfilled', value: 'b' }]);
   expect(log).toEqual(['a starts', 'a ends', 'b starts', 'b ends']);
 });
+
+test('explains a missing library, at its line', () => {
+  const message = 'Foo_Bar.h: No such file or directory\n #include <Foo_Bar.h>\n ^~~';
+  const diagnostics = [{ severity: 'FATAL', message, file: SKETCH, line: 1, column: 10 }];
+  const [problem] = failed({ builder_result: { diagnostics } });
+  expect(problem).toMatchObject({ line: 1, column: 10 });
+  expect(problem?.message).toMatch(/^Foo_Bar\.h was not found\..*arduino-cli lib search Foo_Bar$/);
+});
+
+test('explains functions that are missing', () => {
+  const compiler_err = [
+    "C:\\Temp\\x.ltrans0.o: In function `main':",
+    "C:\\cores\\arduino/main.cpp:43: undefined reference to `setup'",
+    "C:\\cores\\arduino/main.cpp:46: undefined reference to `loop'",
+    "sketch.ino:2: undefined reference to `blink(int)'",
+    "sketch.ino:3: undefined reference to `blink(int)'",
+    'collect2.exe: error: ld returned 1 exit status',
+  ].join('\r\n');
+  expect(failed({ compiler_err }).map((d) => d.message)).toEqual([
+    'The sketch has no setup() function. Add: void setup() { }',
+    'The sketch has no loop() function. Add: void loop() { }',
+    'blink(int) is declared, but its code is missing',
+  ]);
+});

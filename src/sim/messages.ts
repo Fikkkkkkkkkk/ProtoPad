@@ -5,6 +5,7 @@ import type { PinInputs, PinLevels } from './uno';
 export type ToWorker =
   | { type: 'start'; hex: string; devices: DeviceWiring[] }
   | { type: 'inputs'; inputs: PinInputs }
+  | { type: 'serial'; text: string }
   | { type: 'devices'; devices: DeviceWiring[] };
 
 export type FromWorker =

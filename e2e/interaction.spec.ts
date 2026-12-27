@@ -132,3 +132,32 @@ test('a sketch reads a potentiometer, whose knob turns and whose edge moves it',
   expect((await place()).x - start.x).toBeCloseTo(250, 0);
   expect(await value()).toBe(turned - 1);
 });
+
+const ECHO_SKETCH = `
+void setup() { Serial.begin(9600); Serial.println("ready"); }
+void loop() {
+  if (Serial.available()) {
+    String line = Serial.readStringUntil('\\n');
+    Serial.println("[" + line + "]");
+  }
+}`;
+
+test('text typed into the serial monitor reaches the sketch', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.goto('/');
+  const monitor = page.getByRole('region', { name: 'Serial monitor' });
+  const send = monitor.getByRole('button', { name: 'Send' });
+  await expect(send).toBeDisabled();
+  await page.getByRole('textbox', { name: 'Arduino sketch' }).fill(ECHO_SKETCH);
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect(monitor.locator('pre')).toHaveText('ready\n', { timeout: 45_000 });
+
+  const input = monitor.getByRole('textbox', { name: 'Text to send' });
+  await input.fill('hello there');
+  await input.press('Enter');
+  await expect(input).toHaveValue('');
+  await expect(monitor.locator('pre')).toHaveText('ready\n[hello there]\n');
+  await input.fill('42');
+  await send.click();
+  await expect(monitor.locator('pre')).toHaveText('ready\n[hello there]\n[42]\n');
+});

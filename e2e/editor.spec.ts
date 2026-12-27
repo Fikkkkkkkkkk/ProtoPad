@@ -52,6 +52,18 @@ test('an error is listed, and leads to its line', async ({ page }) => {
   await expect(editor(page)).toContainText('// foo();');
 });
 
+test('a missing library and a missing loop() are explained', async ({ page }) => {
+  test.setTimeout(90_000);
+  await editor(page).fill('#include <Nope.h>\nvoid setup() {}\nvoid loop() {}');
+  await run(page).click();
+  await expect(page.getByRole('button', { name: /^Line 1: Nope\.h was not found/ })).toBeVisible(
+    COMPILE,
+  );
+  await editor(page).fill('void setup() {}');
+  await run(page).click();
+  await expect(page.getByText('The sketch has no loop() function')).toBeVisible(COMPILE);
+});
+
 test('the sketch survives a reload, and typing does not edit the circuit', async ({ page }) => {
   await page.getByTestId('led-1').click({ position: { x: 20, y: 15 } });
   await editor(page).fill('// hello');

@@ -121,6 +121,44 @@ test('wires get a colour that can be changed, undone and saved', async ({ page }
   expect(await colorOf(1)).toBe(ground);
 });
 
+test('bends can be added, moved, removed and undone', async ({ page }) => {
+  await connect(page, 'led-1:A', 'button-1:2.r');
+  const points = async () =>
+    ((await linePoints(page)) ?? '').split(' ').map((p) => p.split(',').map(Number));
+  const straight = await points();
+  expect(straight).toHaveLength(2);
+  const drag = async (from: { x: number; y: number }, dx: number, dy: number) => {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + dx, from.y + dy, { steps: 5 });
+    await page.mouse.up();
+  };
+  const middleOf = async (testId: string) => {
+    const box = await page.getByTestId(testId).first().boundingBox();
+    if (!box) throw new Error('Handle is not visible');
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+
+  // Handles only appear on a selected wire.
+  await expect(page.getByTestId('new-bend')).toHaveCount(0);
+  await wires(page).locator('.wire-hit').dispatchEvent('pointerdown', { button: 0 });
+  await drag(await middleOf('new-bend'), 10, 60);
+  const [start, bend, end] = await points();
+  expect([start, end]).toEqual(straight);
+  const middle = [0, 1].map((axis) => ((start?.[axis] ?? 0) + (end?.[axis] ?? 0)) / 2);
+  expect(bend?.[0]).toBeCloseTo((middle[0] ?? 0) + 10, 0);
+  expect(bend?.[1]).toBeCloseTo((middle[1] ?? 0) + 60, 0);
+
+  await drag(await middleOf('bend'), -30, 20);
+  expect((await points())[1]?.[0]).toBeCloseTo((bend?.[0] ?? 0) - 30, 0);
+  await page.keyboard.press('Control+z');
+  expect((await points())[1]).toEqual(bend);
+
+  const at = await middleOf('bend');
+  await page.mouse.dblclick(at.x, at.y);
+  expect(await points()).toEqual(straight);
+});
+
 test('an unreadable save falls back to the starter circuit and is kept', async ({ page }) => {
   await page.evaluate(() => localStorage.setItem('protopad.circuit', 'broken'));
   await page.reload();
