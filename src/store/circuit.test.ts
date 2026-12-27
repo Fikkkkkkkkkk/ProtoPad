@@ -49,6 +49,14 @@ test('removing a part removes its wires, and one undo restores both', () => {
   expect(circuit()).toEqual(before);
 });
 
+test('undo leaves the sketch alone', () => {
+  const { movePart, setSketch, undo } = useCircuit.getState();
+  movePart('led-1', 1, 1);
+  setSketch('new code');
+  undo();
+  expect(useCircuit.getState().sketch).toBe('new code');
+});
+
 test('undo and redo walk the history, and a new edit clears redo', () => {
   const { movePart, undo, redo } = useCircuit.getState();
   const start = circuit();

@@ -17,7 +17,7 @@ sharing and public hosting.
  Editor ──► Compiler ──► HEX ──────────────► Simulation worker (avr8js)
 ```
 
-**Status:** Phase 1 is built: canvas, wiring, registry, store and local saving. The rest is planned.
+**Status:** Phases 1 and 2 are built. Phase 3 is next.
 
 ## Canvas and wiring engine
 
@@ -35,22 +35,23 @@ fits breadboards and free-form wire bends poorly.
 
 ## Component registry
 
-`src/parts/registry.ts` maps a part type to its label, custom element and attributes. In Phase 2,
-definitions gain electrical behaviour:
+`src/parts/registry.ts` maps a part type to its label, custom element and attributes, and to its
+electrical behaviour:
 
-- which pins are connected inside the part, given its state (a pressed button joins its contacts)
-- how net levels become visual state (an LED lights when its anode is high and cathode is low)
+- pins it holds at a fixed level (`supplies`) or joins through a resistance (`resistance`)
+- how pin levels become visual state (`visual`): an LED's brightness is anode minus cathode
+- Phase 3 adds state, so that a pressed button joins its contacts
 
 Pins come from each element's `pinInfo`. Names sharing a prefix before the dot, such as `GND.1` and
 `GND.2`, are connected internally.
 
 ## State management
 
-| State                                     | Lives in         | Saved | Undo                                    |
-| ----------------------------------------- | ---------------- | ----- | --------------------------------------- |
-| Parts, wires, sketch source               | Zustand store    | Yes   | Parts and wires; the editor has its own |
-| Pan, zoom, selection                      | Canvas component | No    | No                                      |
-| Pin levels, LED brightness, serial output | Simulation layer | No    | No                                      |
+| State                                    | Lives in              | Saved | Undo                                    |
+| ---------------------------------------- | --------------------- | ----- | --------------------------------------- |
+| Parts, wires, sketch source              | Zustand store         | Yes   | Parts and wires; the editor has its own |
+| Pan, zoom, selection                     | Canvas component      | No    | No                                      |
+| Pin levels, speed, errors, serial output | `useSimulation` store | No    | No                                      |
 
 Saved document shape:
 
@@ -59,6 +60,7 @@ interface CircuitDoc {
   version: 1;
   parts: { id: string; type: PartType; x: number; y: number }[];
   wires: { id: string; from: PinRef; to: PinRef; points: { x: number; y: number }[] }[];
+  sketch: string; // optional when loading: saves from before the editor lack it
 }
 interface PinRef {
   partId: string;
@@ -68,31 +70,37 @@ interface PinRef {
 
 Saves go to `localStorage` after every change and are validated on load. An unreadable save is kept
 under a second key and the starter circuit loads instead. A dragged part's position stays in the
-canvas until release, so a drag is one undo step. Undo history is not saved.
+canvas until release, so a drag is one undo step. Undo history is not saved. The sketch is saved with the
+circuit, but has its own undo history in the editor.
 
 ## Simulation loop
 
-1. Build a netlist: group connected pins into nets with union-find.
-2. The worker loads the HEX into `avr8js` and runs it in short slices, paced to the Uno's 16 MHz.
-   Slices keep the worker free to receive input and Stop messages.
-3. When output pins change, the worker sends batched updates, at most once per display frame.
-4. The main thread resolves net levels and updates part visuals.
-5. Button presses change the netlist, and new input levels go back to the worker.
+1. The worker loads the HEX into `avr8js` and runs it in short slices, paced to the Uno's 16 MHz.
+   Slices keep the worker free to receive input.
+2. When output pins change, the worker sends one update per slice, about 60 a second.
+3. The main thread groups connected pins into nets with union-find, resolves their levels and updates
+   part visuals. Rewiring while running takes effect at once.
+4. Stop terminates the worker.
+5. Phase 3: button presses change the netlist, and new input levels go back to the worker.
+
+Only one Uno can run at a time.
 
 If the computer cannot keep up, the simulation slows down and reports its speed; it does not skip
 cycles. Messages:
 
 ```ts
-type ToWorker =
-  { type: 'start'; hex: string } | { type: 'stop' } | { type: 'input'; pin: string; high: boolean };
+type ToWorker = { type: 'start'; hex: string } | { type: 'input'; pin: string; high: boolean }; // Phase 3
 type FromWorker =
   | { type: 'pins'; levels: Record<string, number> } // duty cycle 0..1 since the last update
-  | { type: 'serial'; text: string }
-  | { type: 'speed'; ratio: number };
+  | { type: 'speed'; ratio: number }
+  | { type: 'error'; message: string }
+  | { type: 'serial'; text: string }; // Phase 3
 ```
 
-**Electrical model:** nets are high, low or floating. Resistors count as connections when tracing
-nets, except that a pull-up or pull-down must lose to a direct connection. We can warn about an LED
+**Electrical model:** a net has a duty cycle from 0 to 1, or no level when it floats or is shorted.
+A net without its own driver takes its level through resistors, so a pull-up or pull-down loses to a
+direct connection. Resistors to different levels (a divider) give no level. Components in series
+with an LED other than resistors, such as a second LED, are not modelled. We can warn about an LED
 without a resistor or a short from 5V to GND, but do not calculate voltage or current.
 
 ## Code editor and compiler
@@ -101,20 +109,23 @@ CodeMirror 6 with C++ highlighting. Compile errors appear at their line.
 
 ```ts
 interface Compiler {
-  compile(
-    source: string,
-  ): Promise<
-    { ok: true; hex: string } | { ok: false; diagnostics: { line: number; message: string }[] }
-  >;
+  compile(source: string, signal?: AbortSignal): Promise<CompileResult>;
+}
+type CompileResult = { ok: true; hex: string } | { ok: false; diagnostics: Diagnostic[] };
+interface Diagnostic {
+  message: string;
+  line: number | null;
+  column: number | null;
 }
 ```
 
-The first implementation calls a local Node service that runs `arduino-cli` for `arduino:avr:uno`.
-The service must:
+The first implementation calls a local service that runs `arduino-cli` for `arduino:avr:uno`. It is a
+Vite plugin, so `npm run dev` starts it and it shares the app's origin. It must:
 
-- listen on `127.0.0.1` only, and reject requests from origins other than the app
+- accept requests only from this computer and from the app's own origin
 - start `arduino-cli` with an argument list, never through a shell
 - use a fresh temporary directory per build, with source size and time limits
+- compile one sketch at a time, because simultaneous first builds corrupt `arduino-cli`'s core cache
 
 This is for local use. Compiling strangers' code publicly needs real sandboxing. An in-browser
 WebAssembly compiler could later replace the service through the same interface; the one we found,
@@ -134,6 +145,7 @@ WebAssembly compiler could later replace the service through the same interface;
 
 ## Main risks
 
-- **Real-time speed:** measure the emulator early in Phase 2, on a slow laptop too.
+- **Real-time speed:** Blink ran at 4 to 5 times real time on the development computer in December
+  2026. Still to be measured on a slow laptop and with heavier sketches.
 - **Compile setup:** users need `arduino-cli` until compilation moves into the browser or a server.
 - **Electrical accuracy:** the model is simplified. The interface must not imply otherwise.

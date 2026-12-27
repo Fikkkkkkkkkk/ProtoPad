@@ -3,12 +3,16 @@ import {
   type MouseEvent,
   type PointerEvent,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
+import { solveCircuit } from '../parts/electrical';
 import { pinsOf } from '../parts/pins';
-import { partDef } from '../parts/registry';
+import { type PartType, partDef } from '../parts/registry';
+import type { Level } from '../sim/netlist';
 import { type Part, type PinRef, type Point, samePin, useCircuit } from '../store/circuit';
+import { useSimulation } from '../store/simulation';
 import { startDrag } from './drag';
 import { type Viewport, zoomAt } from './viewport';
 import { type Draft, Wires } from './Wires';
@@ -27,6 +31,11 @@ export function Canvas() {
   const parts = moved
     ? savedParts.map((p) => (p.id === moved.id ? { ...p, ...moved } : p))
     : savedParts;
+  const running = useSimulation((s) => s.running);
+  const levelAt = useMemo(
+    () => solveCircuit({ parts: savedParts, wires }, running),
+    [savedParts, wires, running],
+  );
   // Undo can remove the item that is selected or being wired.
   const selected = [...parts, ...wires].some((item) => item.id === selectedId) ? selectedId : null;
   const draft = parts.some((p) => p.id === draftWire?.from.partId) ? draftWire : null;
@@ -145,7 +154,7 @@ export function Canvas() {
             onPointerDown={(e) => pressPart(e, part)}
             style={{ transform: `translate(${part.x}px, ${part.y}px)` }}
           >
-            <PartArt type={part.type} />
+            <PartArt type={part.type} level={(pin) => levelAt({ partId: part.id, pin })} />
           </div>
         ))}
         <Wires
@@ -179,9 +188,14 @@ export function Canvas() {
   );
 }
 
-function PartArt({ type }: Pick<Part, 'type'>) {
-  const { tag, attrs } = partDef(type);
-  return createElement(tag, attrs);
+interface PartArtProps {
+  type: PartType;
+  level: (pin: string) => Level;
+}
+
+function PartArt({ type, level }: PartArtProps) {
+  const { tag, attrs, visual } = partDef(type);
+  return createElement(tag, { ...attrs, ...visual?.(level) });
 }
 
 interface PinsProps {

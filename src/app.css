@@ -51,7 +51,27 @@ body {
   cursor: default;
 }
 
+.toolbar .run {
+  border-color: #1a7f37;
+  background: #1a7f37;
+  color: #fff;
+}
+
+.toolbar .run:hover {
+  background: #15692d;
+}
+
+.toolbar output {
+  font-size: 13px;
+}
+
+/* Shrinks instead of wrapping, so that status text cannot push the canvas down. */
 .hint {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 13px;
   color: #566473;
 }
@@ -171,4 +191,59 @@ body {
   background: #fff;
   font-size: 14px;
   transform: translateX(-50%);
+}
+
+.workspace {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  width: clamp(260px, 34%, 480px);
+  border-right: 1px solid #cbd3dc;
+}
+
+.editor-host {
+  flex: 1;
+  min-height: 0;
+}
+
+.editor .cm-editor {
+  height: 100%;
+  font-size: 14px;
+}
+
+.problems {
+  max-height: 35%;
+  margin: 0;
+  padding: 8px;
+  overflow: auto;
+  border-top: 1px solid #cbd3dc;
+  background: #fff5f5;
+  color: #a40e26;
+  font-size: 13px;
+  list-style: none;
+}
+
+.problem {
+  padding: 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.problem:hover {
+  text-decoration: underline;
+}
+
+.problems pre {
+  margin: 4px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }

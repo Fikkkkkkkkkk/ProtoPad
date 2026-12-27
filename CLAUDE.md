@@ -13,25 +13,23 @@ The MVP is an Arduino Uno with LEDs, resistors and buttons. Architecture and roa
 
 ## Folder structure
 
-Folders marked (planned) do not exist yet. Create them when their phase starts.
-
-| Path                      | Owns                                                                |
-| ------------------------- | ------------------------------------------------------------------- |
-| `src/canvas/`             | Rendering, pan/zoom, dragging, wiring interaction                   |
-| `src/parts/`              | Component registry: what each part is and how it behaves            |
-| `src/store/`              | Circuit document (Zustand) and persistence                          |
-| `src/sim/` (planned)      | Netlist, AVR emulator, Web Worker and its messages                  |
-| `src/editor/` (planned)   | CodeMirror editor and compile diagnostics                           |
-| `src/compiler/` (planned) | `Compiler` interface and its client                                 |
-| `server/` (planned)       | Local `arduino-cli` compile service                                 |
-| `e2e/`                    | Playwright tests. Unit tests sit beside their source as `*.test.ts` |
+| Path            | Owns                                                                             |
+| --------------- | -------------------------------------------------------------------------------- |
+| `src/canvas/`   | Rendering, pan/zoom, dragging, wiring interaction                                |
+| `src/parts/`    | Component registry: what each part is and how it behaves                         |
+| `src/store/`    | Saved project (circuit and sketch), persistence, live simulation state (Zustand) |
+| `src/sim/`      | Netlist solver, AVR emulator, Web Worker and its messages                        |
+| `src/editor/`   | CodeMirror editor and compile diagnostics                                        |
+| `src/compiler/` | `Compiler` interface and its client                                              |
+| `server/`       | Local `arduino-cli` compile service, installed into Vite as a plugin             |
+| `e2e/`          | Playwright tests. Unit tests sit beside their source as `*.test.ts`              |
 
 ## Architectural boundaries
 
 1. `src/sim/` never imports React, the store or DOM APIs. It must run in a worker and in Vitest.
 2. UI and worker talk only through typed messages. Never run the emulator on the main thread.
-3. The store holds the saved circuit only. Simulation state (LED brightness, pin levels) and view
-   state (pan, zoom, selection) stay out of it, so they never enter saves or undo history.
+3. `useCircuit` holds the saved project only: circuit and sketch. Simulation state lives in `useSimulation`, and view
+   state (pan, zoom, selection) in the canvas, so neither enters saves or undo history.
 4. Part-specific facts live in `src/parts/`. Canvas and simulator code must not branch on part type.
 5. Read pin names and positions from the Wokwi element's `pinInfo`. Do not copy them by hand.
 6. Only `src/compiler/` knows how code gets compiled. Everything else uses the interface.
@@ -61,5 +59,8 @@ Folders marked (planned) do not exist yet. Create them when their phase starts.
   needs, leaving it stuck down. Use `startDrag` in `src/canvas/drag.ts`.
 - If the dev page goes blank with "does not provide an export" after a save, but the build passes,
   Vite cached a half-written file. Restart the dev server.
+- `vite.config.ts` loads `server/`, so imports there need their `.ts` extension.
+- `e2e/editor.spec.ts` compiles for real and needs `arduino-cli` with `arduino:avr` (see `README.md`).
+  Other tests use the ready-made program in `src/sim/blink.fixture.ts`.
 - React's wheel listeners are passive. Zoom needs a native listener.
 - The repo is in a OneDrive folder. If installs fail with `EPERM` or `EBUSY`, pause syncing and retry.

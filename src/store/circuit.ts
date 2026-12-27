@@ -29,7 +29,12 @@ export interface Circuit {
   wires: Wire[];
 }
 
-interface CircuitState extends Circuit {
+/** Everything that is saved. The sketch has its own undo history, in the editor. */
+export interface Project extends Circuit {
+  sketch: string;
+}
+
+interface CircuitState extends Project {
   past: Circuit[];
   future: Circuit[];
   addPart: (type: PartType) => void;
@@ -37,13 +42,28 @@ interface CircuitState extends Circuit {
   addWire: (from: PinRef, to: PinRef, points: Point[]) => void;
   /** Removes a wire, or a part together with the wires attached to it. */
   remove: (id: string) => void;
+  setSketch: (sketch: string) => void;
   undo: () => void;
   redo: () => void;
 }
 
 const HISTORY_LIMIT = 100;
 
-const STARTER: Circuit = {
+export const STARTER_SKETCH = `// Blinks an LED on pin 13
+void setup() {
+  pinMode(13, OUTPUT);
+}
+
+void loop() {
+  digitalWrite(13, HIGH);
+  delay(1000);
+  digitalWrite(13, LOW);
+  delay(1000);
+}
+`;
+
+const STARTER: Project = {
+  sketch: STARTER_SKETCH,
   parts: [
     { id: 'uno-1', type: 'uno', x: 80, y: 220 },
     { id: 'led-1', type: 'led', x: 180, y: 90 },
@@ -102,6 +122,8 @@ export const useCircuit = create<CircuitState>()((set) => ({
       if (parts.length === s.parts.length && wires.length === s.wires.length) return s;
       return edit(s, { parts, wires });
     }),
+
+  setSketch: (sketch) => set({ sketch }),
 
   undo: () =>
     set((s) => {

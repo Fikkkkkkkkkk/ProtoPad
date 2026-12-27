@@ -1,14 +1,22 @@
 import { PARTS, type PartType } from '../parts/registry';
-import { type Circuit, type Part, type PinRef, type Point, useCircuit, type Wire } from './circuit';
+import {
+  type Part,
+  type PinRef,
+  type Point,
+  type Project,
+  STARTER_SKETCH,
+  useCircuit,
+  type Wire,
+} from './circuit';
 
 const KEY = 'protopad.circuit';
 const VERSION = 1;
 
-export const serializeCircuit = ({ parts, wires }: Circuit) =>
-  JSON.stringify({ version: VERSION, parts, wires });
+export const serializeCircuit = ({ parts, wires, sketch }: Project) =>
+  JSON.stringify({ version: VERSION, parts, wires, sketch });
 
 /** Parses a saved circuit, throwing if any of it is malformed. */
-export function parseCircuit(json: string): Circuit {
+export function parseCircuit(json: string): Project {
   const doc = record(JSON.parse(json));
   if (doc.version !== VERSION) throw new Error(`Unsupported circuit version: ${doc.version}`);
   const parts = array(doc.parts).map(part);
@@ -22,7 +30,8 @@ export function parseCircuit(json: string): Circuit {
       throw new Error('Wire is attached to a missing part');
     }
   }
-  return { parts, wires };
+  // Circuits saved before the editor existed have no sketch.
+  return { parts, wires, sketch: doc.sketch === undefined ? STARTER_SKETCH : text(doc.sketch) };
 }
 
 /** Loads the saved circuit, if any, then saves every later change. */
@@ -35,7 +44,13 @@ export function startPersistence() {
     return;
   }
   useCircuit.subscribe((state, previous) => {
-    if (state.parts === previous.parts && state.wires === previous.wires) return;
+    if (
+      state.parts === previous.parts &&
+      state.wires === previous.wires &&
+      state.sketch === previous.sketch
+    ) {
+      return;
+    }
     try {
       localStorage.setItem(KEY, serializeCircuit(state));
     } catch (error) {

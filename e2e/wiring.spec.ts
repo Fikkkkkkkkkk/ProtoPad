@@ -33,7 +33,7 @@ test('an Uno, LED and resistor circuit survives a reload', async ({ page }) => {
 
 test('a wire keeps its bends and follows a moved part, as one undo step', async ({ page }) => {
   await pin(page, 'led-1:A').click();
-  await page.mouse.click(700, 300);
+  await page.mouse.click(1000, 600);
   await pin(page, 'uno-1:13').click();
   const before = (await linePoints(page))?.split(' ') ?? [];
   expect(before).toHaveLength(3);
@@ -63,11 +63,11 @@ test('Escape cancels a wire that is being drawn', async ({ page }) => {
 
 test('deletes a selected wire, then a part with its wires, and undoes both', async ({ page }) => {
   await pin(page, 'led-1:A').click();
-  await page.mouse.click(700, 300);
+  await page.mouse.click(1000, 600);
   await pin(page, 'uno-1:13').click();
   await connect(page, 'led-1:C', 'uno-1:GND.1');
 
-  await page.mouse.click(700, 300);
+  await page.mouse.click(1000, 600);
   await page.keyboard.press('Delete');
   await expect(wires(page)).toHaveCount(1);
 
