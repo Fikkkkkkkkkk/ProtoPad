@@ -71,12 +71,14 @@ A part that has a folder in `components/` is described by files instead of code:
 The script opens the original in a browser, as only that knows where shapes end up. It finds the connectors,
 moves and scales the drawing so that each is on a whole grid step, removes what is not needed, and stops if a pin
 does not fit. `src/parts/componentElement.ts` turns the files into a custom element, and `component()` in the
-registry turns the electrical model (`board`, `led` or `switch`) into behaviour.
+registry turns the electrical model (`board`, `led`, `switch` or `holes`) into behaviour.
 
 - The Uno's header from SCL to pin 8 is 1 mm off the 2.54 mm grid in reality. Ours is moved onto it, so that
   every pin follows the same rule.
-- So far these are the Uno, the 5 mm LED and the tactile pushbutton. Other parts still use Wokwi's elements, or our
-  own older drawings of the breadboard, Pico and Raspberry Pi, which Fritzing's are to replace.
+- So far these are the Uno, the 5 mm LED, the tactile pushbutton, the breadboard, the Raspberry Pi 4 and the
+  Pico. Other parts still use Wokwi's elements. The Pico is Raspberry Pi's own drawing, as neither Fritzing's nor
+  Adafruit's library has one. They also lack the Pico W, Pi 5 and Pi Zero 2 W.
+- The holes of the breadboard's rails are also moved by 1 mm, to be in line with the columns.
 - We chose files over code so that adding a part needs little more than data. The registry keeps what data cannot
   say, such as how a joystick springs back.
 - Fritzing's drawings are CC BY-SA 3.0, which also covers our versions. `CREDITS.md` lists them.
@@ -85,9 +87,8 @@ registry turns the electrical model (`board`, `led` or `switch`) into behaviour.
 
 Pins come from each element's `pinInfo`. Names sharing a prefix before the dot, such as `GND.1` and
 `GND.2`, are connected internally. Voltages such as `3.3V` are the exception. The strips of the
-breadboard work the same way: `10t.a` to `10t.e` are one strip. Wokwi has no breadboard, Raspberry Pi or
-Pico, so ours are custom elements of the same shape, in `src/parts/breadboard.ts`,
-`src/parts/raspberryPi.ts` and `src/parts/pico.ts`.
+breadboard work the same way: `10t.f` to `10t.j` are one strip, and the letters are
+those printed on the board.
 
 The parts tray lists the registry by category, so a new entry appears there by itself. Only parts that
 the simulator can run belong in it. Two entries may share an element, as the LED colours do. Saved
@@ -113,7 +114,7 @@ Saved document shape:
 
 ```ts
 interface CircuitDoc {
-  version: 2; // 1 had 9.6 px per 2.54 mm and other drawings; loading converts it
+  version: 4; // `src/store/upgrade.ts` converts older ones, which had other drawings and scales
   parts: { id: string; type: PartType; x: number; y: number }[];
   wires: {
     id: string;

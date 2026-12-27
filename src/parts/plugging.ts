@@ -4,10 +4,10 @@ import { GRID, toGrid } from './grid';
 import { pinsOf } from './pins';
 import { type PartType, partDef } from './registry';
 
-type PinsOf = (type: PartType) => Pick<ElementPin, 'name' | 'x' | 'y'>[];
+export type PinsOf = (type: PartType) => Pick<ElementPin, 'name' | 'x' | 'y'>[];
 
 /** How far a leg may be off its hole, as the pins of Wokwi's drawings are not exactly on the grid. */
-const TOLERANCE = 0.35 * GRID;
+export const TOLERANCE = 0.35 * GRID;
 /** How close a leg must come to a hole to be pulled in. */
 const REACH = 0.7 * GRID;
 
@@ -25,7 +25,8 @@ export function toWorldPoint(part: Omit<Part, 'id'>, point: Point): Point {
   return { x: part.x + turned.x, y: part.y + turned.y };
 }
 
-const hasLegs = ({ type }: Omit<Part, 'id'>) => !partDef(type).holes && !partDef(type).sockets;
+export const hasLegs = ({ type }: Omit<Part, 'id'>) =>
+  !partDef(type).holes && !partDef(type).sockets;
 
 const place = (part: Omit<Part, 'id'>, pinsOf: PinsOf) =>
   pinsOf(part.type).map((pin) => ({ name: pin.name, ...toWorldPoint(part, pin) }));

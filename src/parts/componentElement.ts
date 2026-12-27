@@ -1,12 +1,18 @@
 import unoArt from '../../components/arduino-uno/visual.svg?raw';
+import breadboardArt from '../../components/half-breadboard/visual.svg?raw';
 import ledArt from '../../components/led-5mm/visual.svg?raw';
+import raspberryPiArt from '../../components/raspberry-pi-4b/visual.svg?raw';
+import picoArt from '../../components/raspberry-pi-pico/visual.svg?raw';
 import pushbuttonArt from '../../components/tactile-pushbutton/visual.svg?raw';
 import { COMPONENTS, type ComponentDefinition, type ComponentId, tagOf } from './components';
 import { GRID } from './grid';
 
 const ART: Record<ComponentId, string> = {
   'arduino-uno': unoArt,
+  'half-breadboard': breadboardArt,
   'led-5mm': ledArt,
+  'raspberry-pi-4b': raspberryPiArt,
+  'raspberry-pi-pico': picoArt,
   'tactile-pushbutton': pushbuttonArt,
 };
 
@@ -50,6 +56,7 @@ function createElementClass(id: ComponentId) {
     }));
     readonly #root = this.attachShadow({ mode: 'open' });
     #brightness = 0;
+    #lamps: Record<string, number> = {};
     #pressed = false;
 
     constructor() {
@@ -96,7 +103,12 @@ function createElementClass(id: ComponentId) {
     }
 
     /** The level at the pin of each lamp, by pin. */
+    get lamps() {
+      return this.#lamps;
+    }
+
     set lamps(levels: Record<string, number>) {
+      this.#lamps = levels;
       for (const [pin, level] of Object.entries(levels)) {
         const lamp = this.#root.querySelector<SVGElement>(`[data-pin-lamp="${pin}"]`);
         if (lamp) lamp.style.opacity = String(level);

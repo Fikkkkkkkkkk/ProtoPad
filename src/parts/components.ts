@@ -1,5 +1,8 @@
 import uno from '../../components/arduino-uno/definition.json';
+import breadboard from '../../components/half-breadboard/definition.json';
 import led from '../../components/led-5mm/definition.json';
+import raspberryPi from '../../components/raspberry-pi-4b/definition.json';
+import pico from '../../components/raspberry-pi-pico/definition.json';
 import pushbutton from '../../components/tactile-pushbutton/definition.json';
 
 export const PIN_TYPES = ['digital', 'analog', 'power', 'ground', 'control', 'passive'] as const;
@@ -14,9 +17,12 @@ export interface ComponentPin {
 
 /** What a part does in a circuit. */
 export type Electrical =
-  | { model: 'board'; board: string; supplies: Record<string, number> }
+  /** With sockets it lies beside a breadboard. Otherwise it has legs that plug in. */
+  | { model: 'board'; board: string; sockets: boolean; supplies: Record<string, number> }
   | { model: 'led'; anode: string; cathode: string }
-  | { model: 'switch'; joins: [string, string] };
+  | { model: 'switch'; joins: [string, string] }
+  /** Legs of other parts plug into its pins. */
+  | { model: 'holes' };
 
 /** The contents of a component's `definition.json`. */
 export interface ComponentDefinition {
@@ -26,7 +32,16 @@ export interface ComponentDefinition {
   pins: ComponentPin[];
   electrical: Electrical;
   /** Small lights on a board, each shining along with a pin. */
-  lamps?: { pin: string; x: number; y: number; width: number; height: number; color: string }[];
+  lamps?: {
+    pin: string;
+    /** Whether the pin is not on the outside of the board. */
+    isInternal?: boolean;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    color: string;
+  }[];
   /** Where the light of a lamp comes from. */
   light?: { x: number; y: number; radius: number };
   /** Colours that the part comes in. */
@@ -50,10 +65,11 @@ export function checkDefinition(definition: unknown): ComponentDefinition {
       fail(`pin ${pin.name} is outside the drawing`);
     }
   }
-  const used = lamps.map((lamp) => lamp.pin);
+  const used = lamps.filter((lamp) => !lamp.isInternal).map((lamp) => lamp.pin);
   if (electrical.model === 'led') used.push(electrical.anode, electrical.cathode);
   else if (electrical.model === 'switch') used.push(...electrical.joins);
-  else if (electrical.model !== 'board') fail('unknown electrical model');
+  else if (electrical.model !== 'board' && electrical.model !== 'holes')
+    fail('unknown electrical model');
   for (const pin of used) if (!names.has(pin)) fail(`there is no pin ${pin}`);
   return checked;
 }
@@ -61,7 +77,10 @@ export function checkDefinition(definition: unknown): ComponentDefinition {
 /** By the name of their folder in `components/`. */
 export const COMPONENTS = {
   'arduino-uno': checkDefinition(uno),
+  'half-breadboard': checkDefinition(breadboard),
   'led-5mm': checkDefinition(led),
+  'raspberry-pi-4b': checkDefinition(raspberryPi),
+  'raspberry-pi-pico': checkDefinition(pico),
   'tactile-pushbutton': checkDefinition(pushbutton),
 };
 

@@ -45,7 +45,7 @@ const [wire] = circuit.wires;
 test.each([
   ['invalid JSON', '{'],
   ['null', 'null'],
-  ['another version', JSON.stringify({ version: 3, ...circuit })],
+  ['another version', JSON.stringify({ version: 5, ...circuit })],
   ['no wires', JSON.stringify({ version: 1, parts: [] })],
   [
     'an unknown part',

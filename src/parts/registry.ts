@@ -73,7 +73,7 @@ function component(id: ComponentId, label?: string) {
     case 'board':
       return {
         ...base,
-        sockets: true,
+        sockets: electrical.sockets,
         supplies: electrical.supplies,
         visual: (level) => ({
           lamps: Object.fromEntries(lamps.map(({ pin }) => [pin, level(pin) ?? 0])),
@@ -86,6 +86,8 @@ function component(id: ComponentId, label?: string) {
           brightness: glow(level(electrical.anode), level(electrical.cathode)),
         }),
       } satisfies PartDef;
+    case 'holes':
+      return { ...base, holes: true } satisfies PartDef;
     case 'switch':
       return {
         ...base,
@@ -174,17 +176,13 @@ const DEFINITIONS = {
     board: { kind: 'uno', pins: UNO_PINS },
   },
   pico: {
-    label: 'Raspberry Pi Pico',
-    category: 'Boards',
-    tag: 'protopad-pico',
+    // VBUS and VSYS carry 5V, which counts as 3.3V in its supplies: no more may reach a pin anyway.
+    ...component('raspberry-pi-pico'),
     board: {
       kind: 'pico',
       pins: PICO_PINS,
       compileNote: 'The first time takes about 2 minutes.',
     },
-    // VBUS and VSYS carry 5V, which counts as 3.3V here: no more than that may reach a pin anyway.
-    supplies: { GND: 0, AGND: 0, '3V3': 1, ADC_VREF: 1, VBUS: 1, VSYS: 1 },
-    visual: (level) => ({ led: (level('GP25') ?? 0) > 0 }),
   },
   esp32: {
     label: 'ESP32',
@@ -200,21 +198,11 @@ const DEFINITIONS = {
     visual: (level) => ({ led1: (level('D2') ?? 0) > 0 }),
   },
   raspberryPi: {
-    label: 'Raspberry Pi 4',
-    category: 'Boards',
-    tag: 'protopad-raspberry-pi',
+    // 5V counts as 3.3V in its supplies, as for the Pico.
+    ...component('raspberry-pi-4b'),
     board: { kind: 'pi', pins: PI_PINS, language: 'python', isSlowToStart: true },
-    sockets: true,
-    // 5V counts as 3.3V here, as for the Pico.
-    supplies: { GND: 0, '3V3': 1, '5V': 1 },
-    visual: (level) => ({ power: level('3V3') === 1 }),
   },
-  breadboard: {
-    label: 'Breadboard',
-    category: 'Boards',
-    tag: 'protopad-breadboard',
-    holes: true,
-  },
+  breadboard: component('half-breadboard'),
   led: led('Red LED', 'red'),
   ledYellow: led('Yellow LED', 'yellow'),
   ledGreen: led('Green LED', 'green'),

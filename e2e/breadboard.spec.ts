@@ -32,17 +32,17 @@ test.beforeEach(async ({ page }) => {
   await page
     .getByRole('button', { name: 'Add Breadboard' })
     .dragTo(page.getByRole('main'), { targetPosition: { x: 330, y: 540 } });
-  const part = page.locator('.part', { has: page.locator('protopad-breadboard') });
+  const part = page.locator('.part', { has: page.locator('protopad-half-breadboard') });
   board = (await part.getAttribute('data-testid')) ?? '';
 });
 
 test('an LED plugged into a breadboard lights through its strips', async ({ page }) => {
   test.setTimeout(60_000);
-  await plug(page, page.getByTestId('led-1'), 'led-1:A', `${board}:10t.b`);
-  expect(await distance(page, 'led-1:A', `${board}:10t.b`)).toBeLessThan(1);
-  expect(await distance(page, 'led-1:C', `${board}:9t.b`)).toBeLessThan(1);
+  await plug(page, page.getByTestId('led-1'), 'led-1:A', `${board}:10t.i`);
+  expect(await distance(page, 'led-1:A', `${board}:10t.i`)).toBeLessThan(1);
+  expect(await distance(page, 'led-1:C', `${board}:9t.i`)).toBeLessThan(1);
 
-  for (const ref of ['uno-1:13', `${board}:10t.e`, `${board}:9t.e`, 'uno-1:GND.1']) {
+  for (const ref of ['uno-1:13', `${board}:10t.f`, `${board}:9t.f`, 'uno-1:GND.1']) {
     await pin(page, ref).click();
   }
   await expect(page.getByTestId('wire')).toHaveCount(2);
@@ -80,12 +80,12 @@ test('a turned button fits across the gutter and can still be pressed', async ({
   // It turns around its middle, and then goes to the nearest point of the grid.
   expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(8);
 
-  await plug(page, button, 'button-1:1.l', `${board}:15t.e`);
+  await plug(page, button, 'button-1:1.l', `${board}:15t.f`);
   for (const [leg, hole] of [
-    ['1.l', '15t.e'],
-    ['1.r', '15b.f'],
-    ['2.l', '13t.e'],
-    ['2.r', '13b.f'],
+    ['1.l', '15t.f'],
+    ['1.r', '15b.e'],
+    ['2.l', '13t.f'],
+    ['2.r', '13b.e'],
   ]) {
     expect(await distance(page, `button-1:${leg}`, `${board}:${hole}`)).toBeLessThan(1.5);
   }
@@ -102,11 +102,11 @@ test('a turned button fits across the gutter and can still be pressed', async ({
   expect(await pressed()).toBe(false);
 
   await page.reload();
-  expect(await distance(page, 'button-1:1.r', `${board}:15b.f`)).toBeLessThan(1.5);
+  expect(await distance(page, 'button-1:1.r', `${board}:15b.e`)).toBeLessThan(1.5);
 });
 
 test('moving a breadboard takes its parts along, as one undo step', async ({ page }) => {
-  await plug(page, page.getByTestId('led-1'), 'led-1:A', `${board}:10t.b`);
+  await plug(page, page.getByTestId('led-1'), 'led-1:A', `${board}:10t.i`);
   const led = await middleOf(page.getByTestId('led-1'));
   const uno = await middleOf(page.getByTestId('uno-1'));
   const edge = await page.getByTestId(board).boundingBox();
@@ -119,22 +119,19 @@ test('moving a breadboard takes its parts along, as one undo step', async ({ pag
   expect(moved.x - led.x).toBeCloseTo(50, 0);
   expect(moved.y - led.y).toBeCloseTo(-20, 0);
   expect(await middleOf(page.getByTestId('uno-1'))).toEqual(uno);
-  expect(await distance(page, 'led-1:A', `${board}:10t.b`)).toBeLessThan(1);
+  expect(await distance(page, 'led-1:A', `${board}:10t.i`)).toBeLessThan(1);
   await page.keyboard.press('Control+z');
   expect(await middleOf(page.getByTestId('led-1'))).toEqual(led);
 });
 
 test('a circuit from before the 2.54 mm grid keeps its parts plugged in', async ({ page }) => {
-  await page.locator('main protopad-breadboard').evaluate((el) => {
-    const pins: { name: string; x: number; y: number }[] = Reflect.get(el, 'pinInfo');
-    const hole = pins.find((p) => p.name === '10t.b');
-    if (!hole) throw new Error('No such hole');
-    // The anode of the LED was drawn at (25, 42) then.
-    const led = { id: 'led', type: 'led', x: 100 + hole.x - 25, y: 100 + hole.y - 42 };
+  await page.evaluate(() => {
+    // Holes were 9.6 pixels apart. The anode of the LED, drawn at (25, 42), is in the second row of column 10.
+    const led = { id: 'led', type: 'led', x: 100 + 10 * 9.6 - 25, y: 100 + 5 * 9.6 - 42 };
     const parts = [{ id: 'board', type: 'breadboard', x: 100, y: 100 }, led];
     localStorage.setItem('protopad.circuit', JSON.stringify({ version: 1, parts, wires: [] }));
   });
   await page.reload();
-  expect(await distance(page, 'led:A', 'board:10t.b')).toBeLessThan(2);
-  expect(await distance(page, 'led:C', 'board:9t.b')).toBeLessThan(2);
+  expect(await distance(page, 'led:A', 'board:10t.i')).toBeLessThan(2);
+  expect(await distance(page, 'led:C', 'board:9t.i')).toBeLessThan(2);
 });

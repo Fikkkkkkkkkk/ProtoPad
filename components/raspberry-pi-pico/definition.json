@@ -1,0 +1,74 @@
+{
+  "name": "Raspberry Pi Pico",
+  "category": "Boards",
+  "size": {
+    "width": 9,
+    "height": 22
+  },
+  "pins": [
+    { "name": "GP0", "type": "digital", "x": 1, "y": 2 },
+    { "name": "GP1", "type": "digital", "x": 1, "y": 3 },
+    { "name": "GND.1", "type": "ground", "x": 1, "y": 4 },
+    { "name": "GP2", "type": "digital", "x": 1, "y": 5 },
+    { "name": "GP3", "type": "digital", "x": 1, "y": 6 },
+    { "name": "GP4", "type": "digital", "x": 1, "y": 7 },
+    { "name": "GP5", "type": "digital", "x": 1, "y": 8 },
+    { "name": "GND.2", "type": "ground", "x": 1, "y": 9 },
+    { "name": "GP6", "type": "digital", "x": 1, "y": 10 },
+    { "name": "GP7", "type": "digital", "x": 1, "y": 11 },
+    { "name": "GP8", "type": "digital", "x": 1, "y": 12 },
+    { "name": "GP9", "type": "digital", "x": 1, "y": 13 },
+    { "name": "GND.3", "type": "ground", "x": 1, "y": 14 },
+    { "name": "GP10", "type": "digital", "x": 1, "y": 15 },
+    { "name": "GP11", "type": "digital", "x": 1, "y": 16 },
+    { "name": "GP12", "type": "digital", "x": 1, "y": 17 },
+    { "name": "GP13", "type": "digital", "x": 1, "y": 18 },
+    { "name": "GND.4", "type": "ground", "x": 1, "y": 19 },
+    { "name": "GP14", "type": "digital", "x": 1, "y": 20 },
+    { "name": "GP15", "type": "digital", "x": 1, "y": 21 },
+    { "name": "VBUS", "type": "power", "x": 8, "y": 2 },
+    { "name": "VSYS", "type": "power", "x": 8, "y": 3 },
+    { "name": "GND.5", "type": "ground", "x": 8, "y": 4 },
+    { "name": "3V3_EN", "type": "control", "x": 8, "y": 5 },
+    { "name": "3V3", "type": "power", "x": 8, "y": 6 },
+    { "name": "ADC_VREF", "type": "power", "x": 8, "y": 7 },
+    { "name": "GP28", "type": "analog", "x": 8, "y": 8 },
+    { "name": "AGND", "type": "ground", "x": 8, "y": 9 },
+    { "name": "GP27", "type": "analog", "x": 8, "y": 10 },
+    { "name": "GP26", "type": "analog", "x": 8, "y": 11 },
+    { "name": "RUN", "type": "control", "x": 8, "y": 12 },
+    { "name": "GP22", "type": "digital", "x": 8, "y": 13 },
+    { "name": "GND.6", "type": "ground", "x": 8, "y": 14 },
+    { "name": "GP21", "type": "digital", "x": 8, "y": 15 },
+    { "name": "GP20", "type": "digital", "x": 8, "y": 16 },
+    { "name": "GP19", "type": "digital", "x": 8, "y": 17 },
+    { "name": "GP18", "type": "digital", "x": 8, "y": 18 },
+    { "name": "GND.7", "type": "ground", "x": 8, "y": 19 },
+    { "name": "GP17", "type": "digital", "x": 8, "y": 20 },
+    { "name": "GP16", "type": "digital", "x": 8, "y": 21 }
+  ],
+  "electrical": {
+    "model": "board",
+    "board": "pico",
+    "sockets": false,
+    "supplies": {
+      "GND": 0,
+      "AGND": 0,
+      "3V3": 1,
+      "ADC_VREF": 1,
+      "VBUS": 1,
+      "VSYS": 1
+    }
+  },
+  "lamps": [
+    {
+      "pin": "GP25",
+      "isInternal": true,
+      "x": 1.955,
+      "y": 3.045,
+      "width": 0.593,
+      "height": 0.38,
+      "color": "#5dff5d"
+    }
+  ]
+}

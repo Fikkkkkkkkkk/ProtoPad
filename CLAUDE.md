@@ -45,8 +45,9 @@ The MVP is an Arduino Uno with LEDs, resistors and buttons. Architecture and roa
 
 - Never draw hardware by hand or make up SVG shapes for it. Use the breadboard view from
   [Fritzing's parts](https://github.com/fritzing/fritzing-parts) (`svg/core/breadboard/`), or `@wokwi/elements`.
-- `src/parts/breadboard.ts`, `pico.ts` and `raspberryPi.ts` are older and break this rule. Do not add to them;
-  replace them by components.
+- For Raspberry Pi boards, use `fritzing/fritzing-parts` or `adafruit/Fritzing-Library`, not Wokwi. As of December
+  2026 neither has a Pico, Pico W, Pi 5 or Pi Zero 2 W. Fritzing's `controller_pico` is another product.
+  Our Pico comes from Raspberry Pi's own download, whose terms are in `CREDITS.md`.
 - The canvas has 10 px per 2.54 mm (`GRID` in `src/parts/grid.ts`). Every pin of a component is on a whole step of
   that grid, and `npm run normalize` fails if one is not.
 - To add a component: write `source.json` (file, commit, scale, connector names) and `definition.json` (name,

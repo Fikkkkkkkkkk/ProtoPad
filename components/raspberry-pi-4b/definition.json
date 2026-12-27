@@ -1,0 +1,60 @@
+{
+  "name": "Raspberry Pi 4",
+  "category": "Boards",
+  "size": {
+    "width": 35,
+    "height": 23
+  },
+  "pins": [
+    { "name": "3V3.1", "type": "power", "x": 4, "y": 2 },
+    { "name": "5V.1", "type": "power", "x": 4, "y": 1 },
+    { "name": "GPIO2", "type": "digital", "x": 5, "y": 2 },
+    { "name": "5V.2", "type": "power", "x": 5, "y": 1 },
+    { "name": "GPIO3", "type": "digital", "x": 6, "y": 2 },
+    { "name": "GND.1", "type": "ground", "x": 6, "y": 1 },
+    { "name": "GPIO4", "type": "digital", "x": 7, "y": 2 },
+    { "name": "GPIO14", "type": "digital", "x": 7, "y": 1 },
+    { "name": "GND.6", "type": "ground", "x": 8, "y": 2 },
+    { "name": "GPIO15", "type": "digital", "x": 8, "y": 1 },
+    { "name": "GPIO17", "type": "digital", "x": 9, "y": 2 },
+    { "name": "GPIO18", "type": "digital", "x": 9, "y": 1 },
+    { "name": "GPIO27", "type": "digital", "x": 10, "y": 2 },
+    { "name": "GND.2", "type": "ground", "x": 10, "y": 1 },
+    { "name": "GPIO22", "type": "digital", "x": 11, "y": 2 },
+    { "name": "GPIO23", "type": "digital", "x": 11, "y": 1 },
+    { "name": "3V3.2", "type": "power", "x": 12, "y": 2 },
+    { "name": "GPIO24", "type": "digital", "x": 12, "y": 1 },
+    { "name": "GPIO10", "type": "digital", "x": 13, "y": 2 },
+    { "name": "GND.3", "type": "ground", "x": 13, "y": 1 },
+    { "name": "GPIO9", "type": "digital", "x": 14, "y": 2 },
+    { "name": "GPIO25", "type": "digital", "x": 14, "y": 1 },
+    { "name": "GPIO11", "type": "digital", "x": 15, "y": 2 },
+    { "name": "GPIO8", "type": "digital", "x": 15, "y": 1 },
+    { "name": "GND.7", "type": "ground", "x": 16, "y": 2 },
+    { "name": "GPIO7", "type": "digital", "x": 16, "y": 1 },
+    { "name": "GPIO0", "type": "digital", "x": 17, "y": 2 },
+    { "name": "GPIO1", "type": "digital", "x": 17, "y": 1 },
+    { "name": "GPIO5", "type": "digital", "x": 18, "y": 2 },
+    { "name": "GND.4", "type": "ground", "x": 18, "y": 1 },
+    { "name": "GPIO6", "type": "digital", "x": 19, "y": 2 },
+    { "name": "GPIO12", "type": "digital", "x": 19, "y": 1 },
+    { "name": "GPIO13", "type": "digital", "x": 20, "y": 2 },
+    { "name": "GND.5", "type": "ground", "x": 20, "y": 1 },
+    { "name": "GPIO19", "type": "digital", "x": 21, "y": 2 },
+    { "name": "GPIO16", "type": "digital", "x": 21, "y": 1 },
+    { "name": "GPIO26", "type": "digital", "x": 22, "y": 2 },
+    { "name": "GPIO20", "type": "digital", "x": 22, "y": 1 },
+    { "name": "GND.8", "type": "ground", "x": 23, "y": 2 },
+    { "name": "GPIO21", "type": "digital", "x": 23, "y": 1 }
+  ],
+  "electrical": {
+    "model": "board",
+    "board": "pi",
+    "sockets": true,
+    "supplies": {
+      "GND": 0,
+      "3V3": 1,
+      "5V": 1
+    }
+  }
+}

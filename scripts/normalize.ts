@@ -23,8 +23,9 @@ const FONT = join(ROOT, 'src', 'fonts', 'JetBrainsMono-Regular.woff2');
 
 /** Lengths and positions are in steps of the grid, measured in the original drawing. */
 interface Source {
-  repository: string;
-  commit: string;
+  /** On GitHub. Without it, the file is in the component's own folder. */
+  repository?: string;
+  commit?: string;
   file: string;
   /** How many units of the drawing are 2.54 mm. */
   unitsPerPitch: number;
@@ -46,7 +47,8 @@ type Job = Omit<Source, 'repository' | 'commit' | 'file'> & {
   tolerance: number;
 };
 
-async function download({ repository, commit, file }: Source) {
+async function originalOf({ repository, commit, file }: Source, folder: string) {
+  if (!repository || !commit) return readFileSync(join(folder, file), 'utf8');
   const cached = join(CACHE, `${commit.slice(0, 10)}-${basename(file)}`);
   if (!existsSync(cached)) {
     const url = `https://raw.githubusercontent.com/${repository}/${commit}/${encodeURI(file)}`;
@@ -78,6 +80,13 @@ function normalizeInPage(job: Job) {
   const byId = (id: string) => art.querySelector(`[id="${id}"]`);
 
   for (const el of art.querySelectorAll('desc, title, metadata')) el.remove();
+  // Some drawings have stray characters between their shapes.
+  const texts = document.createTreeWalker(art, NodeFilter.SHOW_TEXT);
+  const stray: Node[] = [];
+  for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+    if (!node.parentElement?.closest('text, style')) stray.push(node);
+  }
+  for (const node of stray) (node as Text).remove();
   for (const text of art.querySelectorAll('text')) {
     text.setAttribute('font-family', 'JetBrains Mono, monospace');
   }
@@ -122,7 +131,7 @@ function normalizeInPage(job: Job) {
   const pinCentres = Object.entries(connectors).map(([connector, name]) => {
     const leg = byId(`${connector}leg`);
     // Where a wire attaches is the end of the leg, or else what Fritzing calls the terminal.
-    const el = leg ?? byId(`${connector}terminal`) ?? byId(`${connector}pin`);
+    const el = leg ?? byId(`${connector}terminal`) ?? byId(`${connector}pin`) ?? byId(connector);
     if (!el) throw new Error(`The drawing has no ${connector}`);
     const box = boxOf(el);
     if (leg instanceof SVGLineElement && legsEndAt !== undefined) {
@@ -198,13 +207,13 @@ async function normalize(page: Page, id: string) {
   const definition = read('definition.json');
   const { markup, pins, size } = await page.evaluate(normalizeInPage, {
     ...source,
-    svg: await download(source),
+    svg: await originalOf(source, folder),
     grid: GRID,
     tolerance: TOLERANCE,
   });
 
   const [width, height] = [size.width * GRID, size.height * GRID];
-  const svg = `<!-- Made from ${source.repository}/${source.file} by scripts/normalize.ts. See CREDITS.md. -->
+  const svg = `<!-- Made from ${source.repository ?? id}/${source.file} by scripts/normalize.ts. See CREDITS.md. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
 ${markup}
 </svg>
@@ -217,7 +226,14 @@ ${markup}
     if (!known.has(pin.name)) throw new Error(`definition.json of ${id} lacks pin ${pin.name}`);
     return { ...(known.get(pin.name) as object), ...pin };
   });
-  writeFileSync(join(folder, 'definition.json'), `${JSON.stringify(definition, null, 2)}\n`);
+  // One pin per line, as a breadboard has 400.
+  const lines = definition.pins.map((pin: Record<string, unknown>) => {
+    const fields = Object.entries(pin).map(([key, value]) => `"${key}": ${JSON.stringify(value)}`);
+    return `    { ${fields.join(', ')} }`;
+  });
+  const json = JSON.stringify({ ...definition, pins: [] }, null, 2);
+  const text = json.replace('"pins": []', () => `"pins": [\n${lines.join(',\n')}\n  ]`);
+  writeFileSync(join(folder, 'definition.json'), `${text}\n`);
   console.log(`${id}: ${size.width} x ${size.height}, ${pins.length} pins, ${svg.length} bytes`);
 }
 

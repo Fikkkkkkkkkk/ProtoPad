@@ -6,196 +6,42 @@
     "height": 21
   },
   "pins": [
-    {
-      "name": "A5.2",
-      "type": "analog",
-      "x": 10,
-      "y": 1
-    },
-    {
-      "name": "A4.2",
-      "type": "analog",
-      "x": 11,
-      "y": 1
-    },
-    {
-      "name": "AREF",
-      "type": "analog",
-      "x": 12,
-      "y": 1
-    },
-    {
-      "name": "GND.1",
-      "type": "ground",
-      "x": 13,
-      "y": 1
-    },
-    {
-      "name": "13",
-      "type": "digital",
-      "x": 14,
-      "y": 1
-    },
-    {
-      "name": "12",
-      "type": "digital",
-      "x": 15,
-      "y": 1
-    },
-    {
-      "name": "11",
-      "type": "digital",
-      "x": 16,
-      "y": 1
-    },
-    {
-      "name": "10",
-      "type": "digital",
-      "x": 17,
-      "y": 1
-    },
-    {
-      "name": "9",
-      "type": "digital",
-      "x": 18,
-      "y": 1
-    },
-    {
-      "name": "8",
-      "type": "digital",
-      "x": 19,
-      "y": 1
-    },
-    {
-      "name": "7",
-      "type": "digital",
-      "x": 21,
-      "y": 1
-    },
-    {
-      "name": "6",
-      "type": "digital",
-      "x": 22,
-      "y": 1
-    },
-    {
-      "name": "5",
-      "type": "digital",
-      "x": 23,
-      "y": 1
-    },
-    {
-      "name": "4",
-      "type": "digital",
-      "x": 24,
-      "y": 1
-    },
-    {
-      "name": "3",
-      "type": "digital",
-      "x": 25,
-      "y": 1
-    },
-    {
-      "name": "2",
-      "type": "digital",
-      "x": 26,
-      "y": 1
-    },
-    {
-      "name": "1",
-      "type": "digital",
-      "x": 27,
-      "y": 1
-    },
-    {
-      "name": "0",
-      "type": "digital",
-      "x": 28,
-      "y": 1
-    },
-    {
-      "name": "IOREF",
-      "type": "power",
-      "x": 15,
-      "y": 20
-    },
-    {
-      "name": "RESET",
-      "type": "control",
-      "x": 16,
-      "y": 20
-    },
-    {
-      "name": "3.3V",
-      "type": "power",
-      "x": 17,
-      "y": 20
-    },
-    {
-      "name": "5V",
-      "type": "power",
-      "x": 18,
-      "y": 20
-    },
-    {
-      "name": "GND.2",
-      "type": "ground",
-      "x": 19,
-      "y": 20
-    },
-    {
-      "name": "GND.3",
-      "type": "ground",
-      "x": 20,
-      "y": 20
-    },
-    {
-      "name": "VIN",
-      "type": "power",
-      "x": 21,
-      "y": 20
-    },
-    {
-      "name": "A0",
-      "type": "analog",
-      "x": 23,
-      "y": 20
-    },
-    {
-      "name": "A1",
-      "type": "analog",
-      "x": 24,
-      "y": 20
-    },
-    {
-      "name": "A2",
-      "type": "analog",
-      "x": 25,
-      "y": 20
-    },
-    {
-      "name": "A3",
-      "type": "analog",
-      "x": 26,
-      "y": 20
-    },
-    {
-      "name": "A4",
-      "type": "analog",
-      "x": 27,
-      "y": 20
-    },
-    {
-      "name": "A5",
-      "type": "analog",
-      "x": 28,
-      "y": 20
-    }
+    { "name": "A5.2", "type": "analog", "x": 10, "y": 1 },
+    { "name": "A4.2", "type": "analog", "x": 11, "y": 1 },
+    { "name": "AREF", "type": "analog", "x": 12, "y": 1 },
+    { "name": "GND.1", "type": "ground", "x": 13, "y": 1 },
+    { "name": "13", "type": "digital", "x": 14, "y": 1 },
+    { "name": "12", "type": "digital", "x": 15, "y": 1 },
+    { "name": "11", "type": "digital", "x": 16, "y": 1 },
+    { "name": "10", "type": "digital", "x": 17, "y": 1 },
+    { "name": "9", "type": "digital", "x": 18, "y": 1 },
+    { "name": "8", "type": "digital", "x": 19, "y": 1 },
+    { "name": "7", "type": "digital", "x": 21, "y": 1 },
+    { "name": "6", "type": "digital", "x": 22, "y": 1 },
+    { "name": "5", "type": "digital", "x": 23, "y": 1 },
+    { "name": "4", "type": "digital", "x": 24, "y": 1 },
+    { "name": "3", "type": "digital", "x": 25, "y": 1 },
+    { "name": "2", "type": "digital", "x": 26, "y": 1 },
+    { "name": "1", "type": "digital", "x": 27, "y": 1 },
+    { "name": "0", "type": "digital", "x": 28, "y": 1 },
+    { "name": "IOREF", "type": "power", "x": 15, "y": 20 },
+    { "name": "RESET", "type": "control", "x": 16, "y": 20 },
+    { "name": "3.3V", "type": "power", "x": 17, "y": 20 },
+    { "name": "5V", "type": "power", "x": 18, "y": 20 },
+    { "name": "GND.2", "type": "ground", "x": 19, "y": 20 },
+    { "name": "GND.3", "type": "ground", "x": 20, "y": 20 },
+    { "name": "VIN", "type": "power", "x": 21, "y": 20 },
+    { "name": "A0", "type": "analog", "x": 23, "y": 20 },
+    { "name": "A1", "type": "analog", "x": 24, "y": 20 },
+    { "name": "A2", "type": "analog", "x": 25, "y": 20 },
+    { "name": "A3", "type": "analog", "x": 26, "y": 20 },
+    { "name": "A4", "type": "analog", "x": 27, "y": 20 },
+    { "name": "A5", "type": "analog", "x": 28, "y": 20 }
   ],
   "electrical": {
     "model": "board",
     "board": "uno",
+    "sockets": true,
     "supplies": {
       "GND": 0,
       "5V": 1,

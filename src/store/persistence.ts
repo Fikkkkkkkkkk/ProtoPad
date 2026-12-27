@@ -1,5 +1,3 @@
-import { ART_SCALE } from '../parts/grid';
-import { toWorldPoint } from '../parts/plugging';
 import { PARTS, type PartType } from '../parts/registry';
 import { pickWireColor, WIRE_COLORS, type WireColor } from '../parts/wireColors';
 import {
@@ -13,9 +11,10 @@ import {
   useCircuit,
   type Wire,
 } from './circuit';
+import { upgrade } from './upgrade';
 
 const KEY = 'protopad.circuit';
-const VERSION = 2;
+const VERSION = 4;
 const ROTATIONS: Rotation[] = [0, 90, 180, 270];
 
 export const serializeCircuit = ({ parts, wires, sketch, python }: Project) =>
@@ -24,16 +23,13 @@ export const serializeCircuit = ({ parts, wires, sketch, python }: Project) =>
 /** Parses a saved circuit, throwing if any of it is malformed. */
 export function parseCircuit(json: string): Project {
   const doc = record(JSON.parse(json));
-  if (doc.version !== VERSION && doc.version !== 1) {
-    throw new Error(`Unsupported circuit version: ${doc.version}`);
+  const { version } = doc;
+  if (version !== 1 && version !== 2 && version !== 3 && version !== VERSION) {
+    throw new Error(`Unsupported circuit version: ${version}`);
   }
-  let parts = array(doc.parts).map(part);
-  let wires: Wire[] = [];
+  const parts = array(doc.parts).map(part);
+  const wires: Wire[] = [];
   for (const value of array(doc.wires)) wires.push(wire(value, parts, wires));
-  if (doc.version === 1) {
-    parts = parts.map(fromVersion1);
-    wires = wires.map((w) => ({ ...w, points: w.points.map(enlarge) }));
-  }
 
   const partIds = new Set(parts.map((p) => p.id));
   const ids = new Set([...partIds, ...wires.map((w) => w.id)]);
@@ -44,36 +40,11 @@ export function parseCircuit(json: string): Project {
     }
   }
   return {
-    parts,
-    wires,
+    ...(version === VERSION ? { parts, wires } : upgrade({ parts, wires }, version)),
     // Circuits saved before the editor or the Raspberry Pi existed have no such program.
     sketch: doc.sketch === undefined ? STARTER_SKETCH : text(doc.sketch),
     python: doc.python === undefined ? STARTER_PYTHON : text(doc.python),
   };
-}
-
-const enlarge = ({ x, y }: Point): Point => ({ x: x * ART_SCALE, y: y * ART_SCALE });
-
-/** Parts that got another drawing after version 1: where one of their pins was, and where it is now. */
-const LED_PIN = { before: { x: 15, y: 42 }, now: { x: 10, y: 50 } };
-const REDRAWN: Partial<Record<PartType, { before: Point; now: Point }>> = {
-  uno: { before: { x: 255.5, y: 9 }, now: { x: 280, y: 10 } },
-  led: LED_PIN,
-  ledYellow: LED_PIN,
-  ledGreen: LED_PIN,
-  ledBlue: LED_PIN,
-  ledWhite: LED_PIN,
-  smallButton: { before: { x: 0, y: 2.2 }, now: { x: 10, y: 10 } },
-};
-
-/** Version 1 had 9.6 pixels per 2.54 mm. Pins stay where they were, so that nothing gets unplugged. */
-function fromVersion1(old: Part): Part {
-  const scaled = { ...old, ...enlarge(old) };
-  const pin = REDRAWN[old.type];
-  if (!pin) return scaled;
-  const before = toWorldPoint(scaled, enlarge(pin.before));
-  const now = toWorldPoint(scaled, pin.now);
-  return { ...scaled, x: scaled.x + before.x - now.x, y: scaled.y + before.y - now.y };
 }
 
 /** Loads the saved circuit, if any, then saves every later change. */

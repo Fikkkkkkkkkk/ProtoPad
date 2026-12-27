@@ -18,7 +18,11 @@ async function open(page: Page, board: keyof typeof PROGRAMS, parts: object[]) {
 }
 
 const read = (page: Page, tag: string, property: string) => () =>
-  page.locator(`main ${tag}`).evaluate((el, name) => Reflect.get(el, name), property);
+  page.locator(`main ${tag}`).evaluate((el, path) => {
+    const value = path.split('.').reduce<unknown>((at, name) => Reflect.get(Object(at), name), el);
+    // Lamps have a level, and other lights are on or off.
+    return typeof value === 'number' ? value > 0 : value;
+  }, property);
 
 async function connect(page: Page, pairs: string[][]) {
   for (const ref of pairs.flat()) await page.locator(`[data-pin="${ref}"]`).dispatchEvent('click');
@@ -26,7 +30,13 @@ async function connect(page: Page, pairs: string[][]) {
 }
 
 const BOARDS = [
-  { name: 'Pico', board: 'pico', tag: 'protopad-pico', led: 'led', pins: ['GP16', 'GP14'] },
+  {
+    name: 'Pico',
+    board: 'pico',
+    tag: 'protopad-raspberry-pi-pico',
+    led: 'lamps.GP25',
+    pins: ['GP16', 'GP14'],
+  },
   { name: 'ESP32', board: 'esp32', tag: 'wokwi-esp32-devkit-v1', led: 'led1', pins: ['RX2', 'D4'] },
 ] as const;
 

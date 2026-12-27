@@ -6,18 +6,8 @@
     "height": 5
   },
   "pins": [
-    {
-      "name": "A",
-      "type": "passive",
-      "x": 2,
-      "y": 5
-    },
-    {
-      "name": "C",
-      "type": "passive",
-      "x": 1,
-      "y": 5
-    }
+    { "name": "A", "type": "passive", "x": 2, "y": 5 },
+    { "name": "C", "type": "passive", "x": 1, "y": 5 }
   ],
   "electrical": {
     "model": "led",
