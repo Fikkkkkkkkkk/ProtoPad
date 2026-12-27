@@ -3,7 +3,7 @@ import type { Board, BoardKind, PinLevels } from './board';
 import { createDevices } from './devices';
 import { loadEsp32 } from './esp32';
 import type { FromWorker, ToWorker } from './messages';
-import { createPico } from './pico';
+import { createNanoRp2040, createPico } from './pico';
 
 type Create = (program: string) => Board | Promise<Board>;
 
@@ -12,6 +12,7 @@ const CREATE: Record<Exclude<BoardKind, 'pi'>, Create> = {
   nano: createNano,
   mega: createMega,
   pico: createPico,
+  nanoRp2040: createNanoRp2040,
   esp32: loadEsp32,
 };
 

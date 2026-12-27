@@ -28,6 +28,7 @@ import {
 } from '../store/circuit';
 import { useSimulation } from '../store/simulation';
 import { startDrag } from './drag';
+import { PART_TYPE, PartCard } from './PartCard';
 import { droppedPart, isPartDrag, PartsTray, partSize } from './PartsTray';
 import { boundsOf, findFreeSpot, quarterTurn, unionOf } from './placement';
 import { Settings } from './Settings';
@@ -266,6 +267,7 @@ export function Canvas() {
       key={part.id}
       className={part.id === selected ? 'part selected' : 'part'}
       data-testid={part.id}
+      {...{ [PART_TYPE]: part.type }}
       onPointerDown={(e) => pressPart(e, part)}
       style={{ transform: `translate(${part.x}px, ${part.y}px) rotate(${part.rotation ?? 0}deg)` }}
     >
@@ -380,6 +382,7 @@ export function Canvas() {
         )}
       </main>
       <PartsTray onAdd={addInFreeSpot} />
+      <PartCard isBlocked={draft !== null || moved !== null} />
     </>
   );
 }
@@ -404,13 +407,18 @@ interface PartArtProps {
 
 function PartArt({ id, type, level, device }: PartArtProps) {
   const setControl = useSimulation((s) => s.setControl);
-  const { tag, onGrid, attrs, visual, controls } = partDef(type);
+  const { tag, onGrid, attrs, visual, draw, controls } = partDef(type);
+  const element = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (element.current) draw?.(element.current, device);
+  }, [draw, device]);
   // React adds a listener on a custom element for any event, named after the "on".
   const listeners = controls?.events.map((event) => [
     `on${event}`,
-    (e: Event) => setControl(id, controls.read(e.currentTarget as HTMLElement)),
+    (e: Event) => setControl(id, controls.read(e.currentTarget as HTMLElement, e)),
   ]);
   return createElement(tag, {
+    ref: element,
     ...attrs,
     style: onGrid ? undefined : { zoom: ART_SCALE },
     ...visual?.(level, device),

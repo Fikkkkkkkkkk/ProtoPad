@@ -37,6 +37,31 @@ export const PICO_GPIOS = [...Array.from({ length: 23 }, (_, i) => i), 25, 26, 2
 export const picoPin = (gpio: number) => `GP${gpio}`;
 export const PICO_PINS = PICO_GPIOS.map(picoPin);
 
+/** Pins of the Nano RP2040 Connect that belong to the RP2040, by GPIO number. A6 and A7 are on its radio chip. */
+export const NANO_RP2040_GPIOS: Record<string, number> = {
+  TX: 0,
+  RX: 1,
+  D2: 25,
+  D3: 15,
+  D4: 16,
+  D5: 17,
+  D6: 18,
+  D7: 19,
+  D8: 20,
+  D9: 21,
+  D10: 5,
+  D11: 7,
+  D12: 4,
+  D13: 6,
+  A0: 26,
+  A1: 27,
+  A2: 28,
+  A3: 29,
+  A4: 12,
+  A5: 13,
+};
+export const NANO_RP2040_PINS = Object.keys(NANO_RP2040_GPIOS);
+
 /** Pins of the ESP32 DevKit V1 that a program can use: their names on the board and GPIO numbers. */
 export const ESP32_GPIOS: Record<string, number> = {
   ...Object.fromEntries(

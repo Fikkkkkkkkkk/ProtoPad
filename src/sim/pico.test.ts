@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { createPico } from './pico';
-import { PICO_PROGRAM } from './pico.fixture';
+import { PICO_PROGRAM, PICO_SLEEPER } from './pico.fixture';
 
 test('drives its pins at the right speed', () => {
   const pico = createPico(PICO_PROGRAM);
@@ -46,4 +46,26 @@ test('explains a program that cannot run', () => {
   crash[0x200] = '\x00';
   crash[0x201] = '\xbe';
   expect(() => createPico(btoa(crash.join(''))).run(1000)).toThrow('crashed');
+});
+
+test('a sleeping program wakes for a signal at the moment it comes', () => {
+  const pico = createPico(PICO_SLEEPER);
+  pico.setSignals({ GP14: true });
+  pico.run(1000);
+  const start = pico.time();
+  const changes: number[] = [];
+  let was = pico.isHigh('GP15');
+  pico.onPinChange(() => {
+    if (pico.isHigh('GP15') !== was) changes.push(Math.round((pico.time() - start) / 1000));
+    was = pico.isHigh('GP15');
+  });
+  const pulse = (at: number) => {
+    pico.at(start + at, () => pico.setSignals({ GP14: false }));
+    pico.at(start + at + 1000, () => pico.setSignals({ GP14: true }));
+  };
+  // The first one is due at once.
+  pulse(0);
+  pulse(5000);
+  pico.run(10_000);
+  expect(changes).toEqual([0, 5]);
 });

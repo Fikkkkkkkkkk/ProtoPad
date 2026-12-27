@@ -17,7 +17,7 @@ sharing and public hosting.
  Editor ──► Compiler ──► program ──────────► Simulation worker (avr8js, rp2040js, esp32sim, Python)
 ```
 
-**Status:** Phases 1 to 4 are built, and phase 5: the Nano, the Mega, the Pico, the ESP32 and the Raspberry Pi.
+**Status:** Phases 1 to 4 are built, and phase 5: both Nanos, the Mega, the Pico, the ESP32 and the Raspberry Pi.
 
 ## Canvas and wiring engine
 
@@ -194,6 +194,9 @@ checker then asks for its emulator in the worker and its compiler in `server/com
 - As on a real Pico, text printed before the USB connection is up, about half a second, is lost, and `Servo`
   sends pulses of 1000 to 2000 microseconds, which turn a servo from 44 to 141 degrees.
 
+The Nano RP2040 Connect is the same chip with other names for its pins. Its Wi-Fi chip, sensors and the RGB LED and
+analog inputs behind them are not simulated.
+
 **ESP32 (`src/sim/esp32.ts`):**
 
 - The emulator is `esp32sim` (MIT), written in Rust and built to WebAssembly. `emulator/` wraps the parts we
@@ -259,6 +262,21 @@ selected. The registry lists them as `settings`. Like the position of a knob, th
 The sensors for light, gas, flame, presence and tilt, and the NTC, are only voltage dividers and switches, so they
 need nothing in the worker. Wokwi's sound and heartbeat sensors are left out, as they put out a wave, not a level.
 The keypad (`src/sim/keypad.ts`) is in the worker, because programs scan it within microseconds.
+
+**Lights, knob, motor and relay:**
+
+- WS2812 lights (`src/sim/pixels.ts`) read the length of every pulse. In a chain, `deviceWiring` connects each part to
+  the pin at the start and tells it how many lights come before, so no light has to send anything on.
+- The ESP32 sends to lights with its RMT, which the program has to refill in time. Our processor is eight times
+  slower than a real one, so `emulator/src/lib.rs` slows each message down as much. The lights then get its bits as a
+  whole through `onMessage`, as its pulses are too long.
+- The knob (`src/sim/encoder.ts`) sends its pulses from the worker, 2 ms apart, so that no notch is lost.
+- The stepper motor (`src/sim/stepper.ts`) takes power straight from the pins, as no driver has a drawing yet.
+- A relay is a part with a `coil`: `solveCircuit` finds the levels, moves the contacts, and repeats until it settles.
+- Real relays and motors need more current than a pin gives. Current is not simulated, so their cards say it.
+
+**Cards:** `src/parts/descriptions.ts` has a text for every part, which the type checker enforces. The card
+(`src/canvas/PartCard.tsx`) appears after half a second, and never while the user presses, drags or wires.
 The DS1307 clock and the MPU6050 motion sensor (`src/sim/registerParts.ts`) are read over I2C. The clock starts at the
 computer's time and then follows simulated time. Of the motion sensor, tilt and rotation are set separately. Its
 FIFO, interrupt pin and motion processor are not simulated.
@@ -315,7 +333,7 @@ WebAssembly compiler could later replace the service through the same interface;
 | 2. Run code          | Worker with a precompiled Blink, then editor and compile service | An edited Blink sketch changes the LED's blink rate |
 | 3. Interaction (MVP) | Button input, serial monitor, PWM brightness                     | A button controls an LED through user code          |
 | 4. More parts        | Breadboard, potentiometer, buzzer, servo, display                | Each part is added through the registry             |
-| 5. More boards       | Nano, Mega; Pico via `rp2040js`; ESP32 via `esp32sim`; Pi        | All run Blink                                       |
+| 5. More boards       | Nanos, Mega; Pico via `rp2040js`; ESP32 via `esp32sim`; Pi       | All run Blink                                       |
 | 6. Real drawings     | `components/` with Fritzing's drawings, 2.54 mm grid, dark look  | Every hand-made drawing is replaced                 |
 
 ## Main risks

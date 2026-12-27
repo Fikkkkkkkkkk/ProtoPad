@@ -8,7 +8,14 @@ export const TOOLS_DIR = join(import.meta.dirname, '..', '.tools');
  * Where arduino-cli finds the compiler for a board. Each has its own folder, because arduino-cli
  * reads every board list in a folder on each run, and the long ones made Uno builds three times slower.
  */
-export const packageDir = (board: BoardKind) => join(TOOLS_DIR, board);
+export const packageDir = (board: BoardKind) => join(TOOLS_DIR, SAME_PACKAGE[board] ?? board);
+
+/** Boards that share the package of another one. */
+const SAME_PACKAGE: Partial<Record<BoardKind, BoardKind>> = {
+  nano: 'uno',
+  mega: 'uno',
+  nanoRp2040: 'pico',
+};
 
 /** Makes arduino-cli keep its files inside ProtoPad. */
 export const cliEnv = (board: BoardKind) => ({

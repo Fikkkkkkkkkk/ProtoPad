@@ -3,7 +3,7 @@ import type { Connect, Plugin } from 'vite';
 import { COMPILE_PATH, type CompileResult } from '../src/compiler/compiler.ts';
 import { BOARD_KINDS, type BoardKind } from '../src/sim/board.ts';
 import { compileSketch, inTurn } from './arduinoCli.ts';
-import { createFastCompiler, ESP32, PICO } from './fastCli.ts';
+import { createFastCompiler, ESP32, NANO_RP2040, PICO } from './fastCli.ts';
 
 const MAX_BODY_BYTES = 256 * 1024;
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
@@ -15,6 +15,7 @@ const COMPILE: Partial<Record<BoardKind, Compile>> = {
   nano: (source) => compileSketch(source, 'nano'),
   mega: (source) => compileSketch(source, 'mega'),
   pico: createFastCompiler(PICO),
+  nanoRp2040: createFastCompiler(NANO_RP2040),
   esp32: createFastCompiler(ESP32),
 };
 

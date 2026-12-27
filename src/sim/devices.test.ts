@@ -468,3 +468,145 @@ test('a keypad joins the row and column of each key that is held', () => {
   operate({});
   expect(signals()).toEqual({});
 });
+
+/** Sends colors as 0xGGRRBB to pin 6, the way WS2812 lights expect them. */
+function sendColors({ set, wait }: ReturnType<typeof setUp>, colors: number[]) {
+  for (const color of colors) {
+    for (let bit = 23; bit >= 0; bit--) {
+      const isOne = (color >> bit) & 1;
+      set('6', true);
+      wait(isOne ? 0.8 : 0.4);
+      set('6', false);
+      wait(isOne ? 0.45 : 0.85);
+    }
+  }
+}
+
+test('lights show their colors after a pause', () => {
+  const lights = setUp('pixels', { VCC: 1, GND: 0, DIN: '6' }, { count: 3, skip: 1 });
+  expect(lights.state()).toEqual({ kind: 'pixels', colors: [] });
+  lights.wait(300);
+  sendColors(lights, [0x111111, 0x00ff00, 0x804020]);
+  lights.wait(300);
+  const colors = [0xff0000, 0x408020, 0];
+  expect(lights.state()).toEqual({ kind: 'pixels', colors });
+  // The next message starts again at the first light, and the others keep their color.
+  sendColors(lights, [0, 0x0000ff]);
+  expect(lights.state()).toEqual({ kind: 'pixels', colors });
+  lights.wait(300);
+  expect(lights.state()).toEqual({ kind: 'pixels', colors: [0x0000ff, 0x408020, 0] });
+});
+
+test('lights without power stay dark', () => {
+  const lights = setUp('pixels', { VDD: null, VSS: 0, DIN: '6' }, { count: 1, skip: 0 });
+  lights.wait(300);
+  sendColors(lights, [0xffffff]);
+  lights.wait(300);
+  expect(lights.state()).toEqual({ kind: 'pixels', colors: [] });
+});
+
+test('a knob sends one pulse per notch, whose order gives the direction', () => {
+  const pins = { CLK: '2', DT: '3', SW: '4', VCC: 1, GND: 0 };
+  const { operate, signals, wait } = setUp('ky040', pins);
+  const levels = () => [signals()['2'], signals()['3'], signals()['4']];
+  const watch = () =>
+    Array.from({ length: 5 }, () => {
+      const now = levels().slice(0, 2);
+      wait(2000);
+      return now.map(Number).join('');
+    }).join(' ');
+  expect(levels()).toEqual([true, true, undefined]);
+  operate({ angle: 18, pressed: 0 });
+  wait(1000);
+  expect(watch()).toBe('01 00 10 11 11');
+  operate({ angle: 0, pressed: 0 });
+  wait(1000);
+  expect(watch()).toBe('10 00 01 11 11');
+  // Past zero, it goes on in the same direction.
+  operate({ angle: 342, pressed: 1 });
+  wait(1000);
+  expect(levels()[2]).toBe(false);
+  expect(watch()).toBe('10 00 01 11 11');
+});
+
+test('a stepper motor follows the order of its coils', () => {
+  const { set, state } = setUp('stepper', { 'A+': '1', 'B+': '2', 'A-': '3', 'B-': '4' });
+  const coils = ['1', '2', '3', '4'];
+  const hold = (...on: string[]) => {
+    for (const coil of coils) if (on.includes(coil)) set(coil, true);
+    for (const coil of coils) if (!on.includes(coil)) set(coil, false);
+  };
+  hold('1');
+  hold('2');
+  hold('3');
+  expect(state()).toEqual({ kind: 'stepper', angle: 3.6 });
+  hold('3', '4');
+  expect(state()).toEqual({ kind: 'stepper', angle: 4.5 });
+  // The last coil that lets go pulls the shaft towards itself, and then it stays there.
+  hold();
+  expect(state()).toEqual({ kind: 'stepper', angle: 5.4 });
+  hold('3');
+  hold('2');
+  hold('1');
+  hold('4');
+  expect(state()).toEqual({ kind: 'stepper', angle: 358.2 });
+});
+
+test('a display with four rows shows the rest of each line two rows further down', () => {
+  const { send, state } = setUp('lcd2004i2c', I2C_LCD);
+  const byte = (value: number, rs = 0) => {
+    for (const half of [value & 0xf0, (value << 4) & 0xf0]) {
+      for (const bits of [0x08, 0x0c, 0x08]) send(0x27, half | rs | bits);
+    }
+  };
+  for (const value of [0x30, 0x30, 0x30, 0x20]) {
+    for (const bits of [0x08, 0x0c, 0x08]) send(0x27, value | bits);
+  }
+  for (const value of [0x28, 0x0e, 0x01, 0x06]) byte(value);
+  // Where Arduino's libraries say that each row starts.
+  [0x00, 0x40, 0x14, 0x54].forEach((start, row) => {
+    byte(0x80 | start);
+    byte(0x41 + row, 1);
+  });
+  const shown = state();
+  if (shown?.kind !== 'lcd1602') throw new Error('Not a display');
+  const text = String.fromCharCode(...shown.characters);
+  expect(text).toBe(['A', 'B', 'C', 'D'].map((row) => row.padEnd(20)).join(''));
+  expect(shown).toMatchObject({ cursorX: 1, cursorY: 3 });
+});
+
+test('lights also take whole messages, and then ignore pulses', () => {
+  let send: (pin: string, bits: boolean[]) => void = () => {};
+  let notify = () => {};
+  let isHigh = false;
+  let now = 0;
+  const devices = createDevices({
+    isHigh: () => isHigh,
+    isLow: () => !isHigh,
+    at: () => {},
+    setI2c: () => {},
+    setSignals: () => {},
+    onPinChange: (listener) => {
+      notify = listener;
+    },
+    onMessage: (listener) => {
+      send = listener;
+    },
+    time: () => now,
+  });
+  const pins = { VCC: 1, GND: 0, DIN: '6' };
+  devices.setWiring([{ id: 'x', kind: 'pixels', pins, settings: { count: 1, skip: 1 } }]);
+  const bits = [0x123456, 0x00ff80].flatMap((color) =>
+    Array.from({ length: 24 }, (_, i) => ((color >> (23 - i)) & 1) === 1),
+  );
+  send('7', bits);
+  expect(devices.read().x).toEqual({ kind: 'pixels', colors: [] });
+  send('6', bits);
+  for (let i = 0; i < 100; i++) {
+    isHigh = !isHigh;
+    now += 6;
+    notify();
+  }
+  now += 100;
+  expect(devices.read().x).toEqual({ kind: 'pixels', colors: [0xff0080] });
+});

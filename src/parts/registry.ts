@@ -3,7 +3,15 @@ import type { BoardKind } from '../sim/board';
 import type { DeviceKind, DeviceState, LcdState } from '../sim/devices';
 import { KEYPAD_KEYS, KEYPAD_PINS } from '../sim/keypad';
 import type { Level } from '../sim/netlist';
-import { ESP32_PINS, MEGA_PINS, NANO_PINS, PI_PINS, PICO_PINS, UNO_PINS } from '../sim/pins';
+import {
+  ESP32_PINS,
+  MEGA_PINS,
+  NANO_PINS,
+  NANO_RP2040_PINS,
+  PI_PINS,
+  PICO_PINS,
+  UNO_PINS,
+} from '../sim/pins';
 import { COMPONENTS, type ComponentDefinition, type ComponentId, tagOf } from './components';
 import { oledImage } from './oledImage';
 
@@ -64,11 +72,20 @@ export interface PartDef {
   /** Whether the part's pins are holes that the legs of other parts plug into. */
   holes?: boolean;
   /** Simulates the part from the exact signals at these pins, instead of only their levels. */
-  device?: { kind: DeviceKind; pins: string[] };
+  device?: {
+    kind: DeviceKind;
+    pins: string[];
+    /** For lights that pass on what they receive: how many there are, and between which pins. */
+    chain?: { input: string; output: string; count: number };
+  };
+  /** Pins of a relay's coil. While it has power, `on` in the part's state is 1. */
+  coil?: [string, string];
   /** Element properties that show the levels at the part's pins, and what its device is doing. */
   visual?: (level: (pin: string) => Level, device?: DeviceState) => Record<string, unknown>;
+  /** Draws what the element has no property for. */
+  draw?: (element: HTMLElement, device?: DeviceState) => void;
   /** Events that the element sends when the user operates it, and how to read its state then. */
-  controls?: { events: string[]; read: (element: HTMLElement) => PartState };
+  controls?: { events: string[]; read: (element: HTMLElement, event: Event) => PartState };
   /** What the user sets while the part is selected, as its element has nothing to operate. */
   settings?: Setting[];
   /** For parts operated by dragging: where that is, as elsewhere a drag moves the part. */
@@ -156,13 +173,13 @@ const potentiometer = (
   grip,
 });
 
-const BLANK = Array<number>(32).fill(0x20);
+const SPACE = 0x20;
 
-function lcdScreen(state: LcdState | null) {
+function lcdScreen(state: LcdState | null, size = 32) {
   // All of them, because leaving one out would remove it from the element, which then fails to draw.
   if (!state)
     return {
-      characters: BLANK,
+      characters: Array<number>(size).fill(SPACE),
       cursor: false,
       blink: false,
       cursorX: 0,
@@ -221,6 +238,34 @@ const yesOrNo = (name: string, label: string): Setting => ({
   initial: 0,
 });
 
+const colorsOf = (device?: DeviceState) => (device?.kind === 'pixels' ? device.colors : []);
+const toRgb = (color: number) => ({
+  r: (color >> 16) / 255,
+  g: ((color >> 8) & 0xff) / 255,
+  b: (color & 0xff) / 255,
+});
+
+const pixelDevice = (count: number): PartDef['device'] => ({
+  kind: 'pixels',
+  pins: ['VCC', 'GND', 'DIN'],
+  chain: { input: 'DIN', output: 'DOUT', count },
+});
+
+/** Wokwi's lights in rows take a row and a column for each color, and those in a ring only a number. */
+const drawPixels =
+  (count: number): PartDef['draw'] =>
+  async (element, device) => {
+    // Its lights do not exist before it has drawn itself for the first time.
+    await Reflect.get(element, 'updateComplete');
+    const setPixel: (...args: unknown[]) => void = Reflect.get(element, 'setPixel');
+    const columns = numberOf(element, 'cols');
+    const colors = colorsOf(device);
+    for (let i = 0; i < count; i++) {
+      const place = columns ? [Math.floor(i / columns), i % columns] : [i];
+      setPixel.call(element, ...place, toRgb(colors[i] ?? 0));
+    }
+  };
+
 /** Saved circuits refer to parts by these keys, so do not rename them. */
 const DEFINITIONS = {
   uno: {
@@ -257,6 +302,22 @@ const DEFINITIONS = {
       pins: PICO_PINS,
       compileNote: 'The first time takes about 2 minutes.',
     },
+  },
+  nanoRp2040: {
+    label: 'Arduino Nano RP2040 Connect',
+    category: 'Boards',
+    tag: 'wokwi-nano-rp2040-connect',
+    board: {
+      kind: 'nanoRp2040',
+      pins: NANO_RP2040_PINS,
+      compileNote: 'The first time takes about 2 minutes.',
+    },
+    // As for the Pico, 5V counts as 3.3V.
+    supplies: { GND: 0, '3.3V': 1, '5V': 1, VIN: 1 },
+    visual: (level) => ({
+      ledPower: level('3.3V') === 1,
+      ledBuiltIn: (level('D13') ?? 0) > 0,
+    }),
   },
   esp32: {
     label: 'ESP32',
@@ -308,6 +369,41 @@ const DEFINITIONS = {
       values: BARS.map((n) => (glow(level(`A${n}`), level(`C${n}`)) > 0 ? 1 : 0)),
     }),
   },
+  pixel: {
+    label: 'Colour LED (WS2812)',
+    category: 'Lights',
+    tag: 'wokwi-neopixel',
+    device: {
+      kind: 'pixels',
+      pins: ['VDD', 'VSS', 'DIN'],
+      chain: { input: 'DIN', output: 'DOUT', count: 1 },
+    },
+    visual: (_, device) => toRgb(colorsOf(device)[0] ?? 0),
+  },
+  pixelStrip: {
+    label: 'Colour LED strip',
+    category: 'Lights',
+    tag: 'wokwi-neopixel-matrix',
+    attrs: { rows: '1', cols: '8' },
+    device: pixelDevice(8),
+    draw: drawPixels(8),
+  },
+  pixelRing: {
+    label: 'Colour LED ring',
+    category: 'Lights',
+    tag: 'wokwi-led-ring',
+    attrs: { pixels: '16' },
+    device: pixelDevice(16),
+    draw: drawPixels(16),
+  },
+  pixelMatrix: {
+    label: 'Colour LED matrix',
+    category: 'Lights',
+    tag: 'wokwi-neopixel-matrix',
+    attrs: { rows: '8', cols: '8' },
+    device: pixelDevice(64),
+    draw: drawPixels(64),
+  },
   smallButton: component('tactile-pushbutton'),
   button: {
     label: 'Button',
@@ -336,6 +432,20 @@ const DEFINITIONS = {
         const values: number[] = Reflect.get(el, 'values');
         return Object.fromEntries(DIP_SWITCHES.map((n) => [n, values[n - 1] ?? 0]));
       },
+    },
+  },
+  encoder: {
+    label: 'Rotary knob',
+    category: 'Controls',
+    tag: 'wokwi-ky-040',
+    device: { kind: 'ky040', pins: ['CLK', 'DT', 'SW', 'VCC', 'GND'] },
+    controls: {
+      events: ['rotate-cw', 'rotate-ccw', 'button-press', 'button-release'],
+      // The element only updates `pressed` after its event.
+      read: (el, { type }) => ({
+        angle: numberOf(el, 'angle'),
+        pressed: Number(type === 'button-press'),
+      }),
     },
   },
   keypad: {
@@ -544,6 +654,35 @@ const DEFINITIONS = {
       const state = device?.kind === 'lcd1602' ? device : null;
       return { backlight: state?.backlight === true, ...lcdScreen(state?.on ? state : null) };
     },
+  },
+  lcd2004: {
+    label: 'LCD 20×4 (I2C)',
+    category: 'Outputs',
+    tag: 'wokwi-lcd2004',
+    attrs: { pins: 'i2c' },
+    device: { kind: 'lcd2004i2c', pins: ['GND', 'VCC', 'SDA', 'SCL'] },
+    visual: (_, device) => {
+      const state = device?.kind === 'lcd1602' ? device : null;
+      return { backlight: state?.backlight === true, ...lcdScreen(state?.on ? state : null, 80) };
+    },
+  },
+  stepper: {
+    label: 'Stepper motor',
+    category: 'Outputs',
+    tag: 'wokwi-stepper-motor',
+    attrs: { arrow: '#d8dee9' },
+    device: { kind: 'stepper', pins: ['A-', 'A+', 'B+', 'B-'] },
+    visual: (_, device) => ({ angle: device?.kind === 'stepper' ? device.angle : 0 }),
+  },
+  relay: {
+    label: 'Relay',
+    category: 'Outputs',
+    tag: 'wokwi-ks2e-m-dc5',
+    coil: ['COIL1', 'COIL2'],
+    contacts: ({ on }) => [
+      ['P1', on ? 'NO1' : 'NC1'],
+      ['P2', on ? 'NO2' : 'NC2'],
+    ],
   },
   oled: {
     label: 'OLED display',

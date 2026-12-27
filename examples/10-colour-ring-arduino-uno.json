@@ -1,0 +1,240 @@
+{
+  "version": 4,
+  "name": "Colour ring with a knob: Arduino Uno",
+  "parts": [
+    {
+      "id": "board",
+      "type": "uno",
+      "x": 0,
+      "y": 200
+    },
+    {
+      "id": "ring",
+      "type": "pixelRing",
+      "x": 120,
+      "y": -40
+    },
+    {
+      "id": "knob",
+      "type": "encoder",
+      "x": -160,
+      "y": 20
+    }
+  ],
+  "wires": [
+    {
+      "id": "ring:DIN board:6",
+      "from": {
+        "partId": "ring",
+        "pin": "DIN"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "6"
+      },
+      "points": [
+        {
+          "x": 200,
+          "y": 190
+        },
+        {
+          "x": 220,
+          "y": 190
+        }
+      ],
+      "color": "green"
+    },
+    {
+      "id": "ring:GND board:GND.1",
+      "from": {
+        "partId": "ring",
+        "pin": "GND"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "GND.1"
+      },
+      "points": [
+        {
+          "x": 178,
+          "y": 160
+        },
+        {
+          "x": 130,
+          "y": 160
+        }
+      ],
+      "color": "black"
+    },
+    {
+      "id": "ring:VCC board:5V",
+      "from": {
+        "partId": "ring",
+        "pin": "VCC"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "5V"
+      },
+      "points": [
+        {
+          "x": 188,
+          "y": 170
+        },
+        {
+          "x": 310,
+          "y": 170
+        },
+        {
+          "x": 310,
+          "y": 430
+        },
+        {
+          "x": 180,
+          "y": 430
+        }
+      ],
+      "color": "red"
+    },
+    {
+      "id": "knob:CLK board:2",
+      "from": {
+        "partId": "knob",
+        "pin": "CLK"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "2"
+      },
+      "points": [
+        {
+          "x": 90,
+          "y": 28
+        },
+        {
+          "x": 90,
+          "y": 130
+        },
+        {
+          "x": 260,
+          "y": 130
+        }
+      ],
+      "color": "yellow"
+    },
+    {
+      "id": "knob:DT board:3",
+      "from": {
+        "partId": "knob",
+        "pin": "DT"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "3"
+      },
+      "points": [
+        {
+          "x": 80,
+          "y": 38
+        },
+        {
+          "x": 80,
+          "y": 140
+        },
+        {
+          "x": 250,
+          "y": 140
+        }
+      ],
+      "color": "blue"
+    },
+    {
+      "id": "knob:SW board:4",
+      "from": {
+        "partId": "knob",
+        "pin": "SW"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "4"
+      },
+      "points": [
+        {
+          "x": 70,
+          "y": 48
+        },
+        {
+          "x": 70,
+          "y": 150
+        },
+        {
+          "x": 240,
+          "y": 150
+        }
+      ],
+      "color": "orange"
+    },
+    {
+      "id": "knob:VCC board:5V",
+      "from": {
+        "partId": "knob",
+        "pin": "VCC"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "5V"
+      },
+      "points": [
+        {
+          "x": -10,
+          "y": 58
+        },
+        {
+          "x": -10,
+          "y": 150
+        },
+        {
+          "x": -50,
+          "y": 150
+        },
+        {
+          "x": -50,
+          "y": 430
+        },
+        {
+          "x": 180,
+          "y": 430
+        }
+      ],
+      "color": "red"
+    },
+    {
+      "id": "knob:GND board:GND.1",
+      "from": {
+        "partId": "knob",
+        "pin": "GND"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "GND.1"
+      },
+      "points": [
+        {
+          "x": 30,
+          "y": 67
+        },
+        {
+          "x": 30,
+          "y": 180
+        },
+        {
+          "x": 130,
+          "y": 180
+        }
+      ],
+      "color": "black"
+    }
+  ],
+  "sketch": "// Turn the knob to choose a colour, and press it to switch the ring on or off.\n#include <Adafruit_NeoPixel.h>\n\nconst byte CLK = 2;\nconst byte DT = 3;\nconst byte SW = 4;\n\nAdafruit_NeoPixel ring(16, 6, NEO_GRB + NEO_KHZ800);\nvolatile int turns = 0;\nbool isOn = true;\nbool wasPressed = false;\n\nvoid onTurn() {\n  turns += digitalRead(DT) ? 1 : -1;\n}\n\nvoid setup() {\n  pinMode(SW, INPUT_PULLUP);\n  attachInterrupt(digitalPinToInterrupt(CLK), onTurn, FALLING);\n  ring.begin();\n}\n\nvoid loop() {\n  bool isPressed = digitalRead(SW) == LOW;\n  if (isPressed && !wasPressed) isOn = !isOn;\n  wasPressed = isPressed;\n\n  for (int i = 0; i < 16; i++) {\n    unsigned int hue = turns * 3000 + i * 1000;\n    ring.setPixelColor(i, isOn ? ring.ColorHSV(hue) : 0);\n  }\n  ring.show();\n  delay(20);\n}\n",
+  "python": ""
+}

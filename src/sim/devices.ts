@@ -1,10 +1,13 @@
 import type { Board } from './board';
-import { createI2cLcd, createLcd, createOled } from './displays';
+import { createI2cLcd, createLcd, createOled, LCD_2004 } from './displays';
+import { createEncoder } from './encoder';
 import { createI2cWires } from './i2cWires';
 import { createKeypad } from './keypad';
 import type { Level } from './netlist';
+import { createPixels } from './pixels';
 import { createClock, createMotionSensor } from './registerParts';
 import { createDht, createSonar } from './sensors';
+import { createStepper } from './stepper';
 
 /** What a device pin is connected to: a pin that the program controls, by name, or a fixed level. */
 export type PinSource = string | Level;
@@ -19,7 +22,11 @@ export type DeviceKind =
   | 'hcsr04'
   | 'ds1307'
   | 'mpu6050'
-  | 'keypad';
+  | 'keypad'
+  | 'lcd2004i2c'
+  | 'pixels'
+  | 'ky040'
+  | 'stepper';
 
 /** A part that reacts to the timing of signals, which levels averaged for the screen do not show. */
 export interface DeviceWiring {
@@ -34,6 +41,10 @@ export type DeviceState =
   | { kind: 'servo'; angle: number }
   /** In hertz, or null when silent. */
   | { kind: 'buzzer'; frequency: number | null }
+  /** In degrees. */
+  | { kind: 'stepper'; angle: number }
+  /** As 0xRRGGBB. Empty while they have no power. */
+  | { kind: 'pixels'; colors: number[] }
   | LcdState
   | OledState;
 
@@ -51,7 +62,7 @@ export interface OledState {
 export interface LcdState {
   kind: 'lcd1602';
   on: boolean;
-  /** Character codes of both lines, 32 in total. */
+  /** Character codes of all rows, one after the other. */
   characters: number[];
   /** Pixel rows of the eight characters that a program can define, with the leftmost pixel in bit 4. */
   custom: number[];
@@ -101,6 +112,8 @@ export interface Device {
   i2c?: I2cPart;
   /** Whether it works without power. */
   isPassive?: boolean;
+  /** Called with a whole message at one of its pins, on boards that do not send it bit by bit. */
+  message?: { pin: string; receive: (bits: boolean[]) => void };
   /** Called after its wires or settings changed. */
   onRewire?: () => void;
   /** Called after any pin of the board changed, at a time in microseconds. */
@@ -112,7 +125,15 @@ export interface Device {
 export function createDevices(
   board: Pick<
     Board,
-    'isHigh' | 'isLow' | 'onPinChange' | 'time' | 'at' | 'setSignals' | 'setI2c' | 'slack'
+    | 'isHigh'
+    | 'isLow'
+    | 'onPinChange'
+    | 'onMessage'
+    | 'time'
+    | 'at'
+    | 'setSignals'
+    | 'setI2c'
+    | 'slack'
   >,
 ) {
   interface Entry {
@@ -188,6 +209,13 @@ export function createDevices(
     }
   });
 
+  board.onMessage?.((pin, bits) => {
+    for (const { wiring, device } of devices.values()) {
+      const { message } = device;
+      if (message && wiring.pins[message.pin] === pin) message.receive(bits);
+    }
+  });
+
   /** The parts that take part in the current transfer. Several can have the same address. */
   let addressed: I2cPart[] = [];
   board.setI2c({
@@ -236,14 +264,18 @@ export function createDevices(
 const CREATE: Record<DeviceKind, (io: DeviceIo) => Device> = {
   servo: createServo,
   buzzer: createBuzzer,
-  lcd1602: createLcd,
-  lcd1602i2c: createI2cLcd,
+  lcd1602: () => createLcd(),
+  lcd1602i2c: (io) => createI2cLcd(io),
+  lcd2004i2c: (io) => createI2cLcd(io, LCD_2004),
   ssd1306: createOled,
   dht22: createDht,
   hcsr04: createSonar,
   ds1307: createClock,
   mpu6050: createMotionSensor,
   keypad: createKeypad,
+  pixels: createPixels,
+  ky040: createEncoder,
+  stepper: createStepper,
 };
 
 /** Pulse lengths in microseconds at 0 and 180 degrees, as Arduino's Servo library sends them. */

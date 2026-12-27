@@ -47,7 +47,10 @@ export function inTurn<T>(task: () => Promise<T>): Promise<T> {
 }
 
 /** Compiles a sketch for a board of the package `arduino:avr` in its own temporary directory. */
-export async function compileSketch(source: string, board = 'uno'): Promise<CompileResult> {
+export async function compileSketch(
+  source: string,
+  board: 'uno' | 'nano' | 'mega' = 'uno',
+): Promise<CompileResult> {
   const dir = await mkdtemp(join(tmpdir(), 'protopad-'));
   try {
     const sketchDir = join(dir, 'sketch');
@@ -55,8 +58,7 @@ export async function compileSketch(source: string, board = 'uno'): Promise<Comp
     const out = join(dir, 'out');
     await mkdir(sketchDir);
     await writeFile(sketch, source);
-    // The Uno's folder has the package.
-    const report = await runCli('uno', [
+    const report = await runCli(board, [
       'compile',
       '--fqbn',
       `arduino:avr:${board}`,

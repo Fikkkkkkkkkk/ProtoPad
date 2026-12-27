@@ -29,6 +29,12 @@ export const PICO: LargeBoard = {
   readProgram: (build) => readFile(join(build, 'sketch.ino.bin')),
 };
 
+export const NANO_RP2040: LargeBoard = {
+  ...PICO,
+  kind: 'nanoRp2040',
+  fqbn: 'rp2040:rp2040:arduino_nano_connect',
+};
+
 /** The parts of the ESP32's flash, by address. The first finds and starts the last. */
 const ESP32_FLASH = [
   [0x1000, 'sketch.ino.bootloader.bin'],

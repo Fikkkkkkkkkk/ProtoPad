@@ -1,6 +1,7 @@
 import { createElement, type DragEvent, useLayoutEffect, useRef, useState } from 'react';
 import { ART_SCALE } from '../parts/grid';
 import { CATEGORIES, PART_TYPES, PARTS, type PartType, partDef } from '../parts/registry';
+import { PART_TYPE } from './PartCard';
 import type { Size } from './placement';
 
 const DRAG_TYPE = 'application/x-protopad-part';
@@ -43,6 +44,7 @@ export function PartsTray({ onAdd }: { onAdd: (type: PartType) => void }) {
                   key={type}
                   type="button"
                   className="tray-item"
+                  {...{ [PART_TYPE]: type }}
                   aria-label={`Add ${partDef(type).label}`}
                   draggable
                   onDragStart={(e) => {

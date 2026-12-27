@@ -30,6 +30,7 @@ interface Emulator {
   cycles: () => number;
   changes: () => number;
   pins: () => number;
+  messages: () => number;
   set_input: (pin: number, level: number) => void;
   read_serial: () => number;
   serial_room: () => number;
@@ -118,6 +119,18 @@ export function createEsp32(program: string, files: Esp32Files): Board {
     }
   };
 
+  const listeners: ((pin: string, bits: boolean[]) => void)[] = [];
+  const readMessages = () => {
+    const messages = list(emulator.messages()).slice();
+    for (let i = 0; i < messages.length; ) {
+      const [gpio = 0, length = 0] = messages.subarray(i, i + 2);
+      const from = i + 2;
+      const bits = Array.from(messages.subarray(from, from + length), (bit) => bit === 1);
+      for (const listener of listeners) listener(pinOf(gpio), bits);
+      i = from + length;
+    }
+  };
+
   const timers = createTimers();
   let inputs: PinInputs = {};
   let signals: Record<string, boolean> = {};
@@ -168,6 +181,7 @@ export function createEsp32(program: string, files: Esp32Files): Board {
     }
     outputs.reportTurned();
     outputs.advanceTo(end);
+    readMessages();
     sent += decoder.decode(Uint8Array.from(list(emulator.read_serial())), { stream: true });
   };
 
@@ -217,6 +231,7 @@ export function createEsp32(program: string, files: Esp32Files): Board {
     isHigh: outputs.isHigh,
     isLow: outputs.isLow,
     onPinChange: outputs.onPinChange,
+    onMessage: (listener) => listeners.push(listener),
     time: outputs.time,
   };
 }

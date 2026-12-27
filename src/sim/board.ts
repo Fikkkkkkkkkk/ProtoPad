@@ -1,5 +1,5 @@
 /** Boards that a program can run on. */
-export const BOARD_KINDS = ['uno', 'nano', 'mega', 'pico', 'esp32', 'pi'] as const;
+export const BOARD_KINDS = ['uno', 'nano', 'mega', 'pico', 'nanoRp2040', 'esp32', 'pi'] as const;
 export type BoardKind = (typeof BOARD_KINDS)[number];
 
 /** Share of the time each output pin was high, 0 to 1. Input pins are left out. */
@@ -44,6 +44,11 @@ export interface Board {
   isHigh: (pin: string) => boolean;
   /** Connects the parts that the program reaches over I2C. */
   setI2c: (bus: I2cBus) => void;
+  /**
+   * Calls back with the bits of each message for color lights, on boards whose emulator sends these
+   * as a whole. The pulses of such a message do not have the right length.
+   */
+  onMessage?: (listener: (pin: string, bits: boolean[]) => void) => void;
   /** Whether the program drives a pin low at this moment. */
   isLow: (pin: string) => boolean;
   /** Replaces what sensors apply to input pins, which goes before `setInputs`. */

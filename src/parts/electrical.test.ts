@@ -300,3 +300,49 @@ test('sensors are told what they measure, also before the user sets it', () => {
     },
   ]);
 });
+
+test('a relay connects its other contact while its coil has power', () => {
+  const connections = [
+    ...['uno:8 relay:COIL1', 'relay:COIL2 uno:GND.1', 'relay:P1 uno:5V'],
+    ...['relay:NO1 resistor:1', 'resistor:2 led:A', 'led:C uno:GND.1'],
+  ];
+  const ids = [...PARTS, 'relay'];
+  expect(brightness(ids, connections, { 8: 1 })).toBe(1);
+  expect(brightness(ids, connections, { 8: 0 })).toBe(0);
+  expect(brightness(ids, connections, {})).toBe(0);
+  const closed = connections.map((wire) => wire.replace('NO1', 'NC1'));
+  expect(brightness(ids, closed, { 8: 1 })).toBe(0);
+  expect(brightness(ids, closed, { 8: 0 })).toBe(1);
+});
+
+test('a relay can switch another, and one that switches itself off does not hang', () => {
+  const chain = [
+    ...['uno:8 relay1:COIL1', 'relay1:COIL2 uno:GND.1', 'relay1:P1 uno:5V'],
+    ...['relay1:NO1 relay2:COIL1', 'relay2:COIL2 uno:GND.1', 'relay2:P1 uno:5V'],
+    ...['relay2:NO1 resistor:1', 'resistor:2 led:A', 'led:C uno:GND.1'],
+  ];
+  // The second comes first in the circuit, so that one round is not enough.
+  expect(brightness(['relay2', 'relay1', ...PARTS], chain, { 8: 1 })).toBe(1);
+  const buzzing = ['relay:P1 uno:5V', 'relay:NC1 relay:COIL1', 'relay:COIL2 uno:GND.1'];
+  expect(brightness(['relay', ...PARTS], buzzing, {})).toBe(0);
+});
+
+test('chained lights share the pin of the first, and know how many come before', () => {
+  const connections = [
+    ...['uno:6 resistor:1', 'resistor:2 pixelStrip:DIN', 'pixelStrip:DOUT pixel1:DIN'],
+    'pixel1:DOUT pixel2:DIN',
+  ];
+  const ids = ['uno', 'pixel2', 'resistor', 'pixel1', 'pixelStrip'];
+  const wiring = (wires: string[]) =>
+    deviceWiring(circuit(ids, wires), { id: 'uno', levels: {} }, {}).map(
+      ({ id, pins, settings }) => [id, pins.DIN, settings?.skip],
+    );
+  expect(wiring(connections)).toEqual([
+    ['pixel2', '6', 9],
+    ['pixel1', '6', 8],
+    ['pixelStrip', '6', 0],
+  ]);
+  // A loop has no start.
+  const loop = ['pixel1:DOUT pixel2:DIN', 'pixel2:DOUT pixel1:DIN'];
+  expect(wiring(loop).map(([, pin]) => pin)).toEqual([null, null, null]);
+});

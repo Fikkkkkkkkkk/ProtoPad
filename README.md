@@ -1,6 +1,6 @@
 # ProtoPad
 
-A browser-based circuit simulator: wire an Arduino Uno, Nano or Mega, Raspberry Pi Pico, ESP32 or Raspberry Pi 4 to virtual parts, write a sketch or a Python program, and run it live.
+A browser-based circuit simulator: wire an Arduino Uno, Nano or Mega, Nano RP2040 Connect, Raspberry Pi Pico, ESP32 or Raspberry Pi 4 to virtual parts, write a sketch or a Python program, and run it live.
 
 Credits and licences of the drawings, font and libraries are in [CREDITS.md](CREDITS.md).
 
@@ -18,7 +18,7 @@ a copy in `.tools\bin`.
 The compilers go into `.tools` in this folder, which Git ignores. Each board has its own folder there. Run
 the commands below in a new terminal in this folder, and close it afterwards, as they change where
 `arduino-cli` keeps its files. The first ones are for the Uno, Nano and Mega, and for the
-libraries for servos, displays and the DHT22:
+libraries for servos, displays, lights and sensors:
 
 ```powershell
 $env:ARDUINO_DIRECTORIES_USER = "$PWD\.tools"
@@ -26,6 +26,7 @@ $env:ARDUINO_DIRECTORIES_DATA = "$PWD\.tools\uno"
 arduino-cli core install arduino:avr
 arduino-cli lib install Servo LiquidCrystal "DHT sensor library" "Adafruit Unified Sensor"
 arduino-cli lib install "Adafruit SSD1306" "Adafruit GFX Library" "Adafruit BusIO" "LiquidCrystal I2C"
+arduino-cli lib install --no-deps "Adafruit NeoPixel" RTClib "Adafruit MPU6050"
 ```
 
 Then start ProtoPad:
@@ -40,8 +41,8 @@ npm run dev
 ProtoPad keeps the open project in the browser, which forgets it if you clear the site's data. **Save** (Ctrl+S)
 writes it to a file ending in `.protopad.json` among your downloads, and **Open** reads one back. Before **New**,
 **Open** or an example replaces a project with changes that are in no file, ProtoPad asks. **Examples** has a blinking
-LED for each board, a button that controls an LED, and four circuits
-with sensors, one of them with a display. To change what a sensor measures, click it and move its slider.
+LED for each board, a button that controls an LED, four circuits with sensors, one of them with a
+display, and a ring of colour lights with a knob. To change what a sensor measures, click it and move its slider.
 
 ## Parts with I2C
 
@@ -49,7 +50,7 @@ All of them can share the same two pins, as each has its own address:
 
 | Board          | SDA (`Data` on the OLED) | SCL (`Clk` on the OLED) |
 | -------------- | ------------------------ | ----------------------- |
-| Uno, Nano      | A4                       | A5                      |
+| Uno, Nanos     | A4                       | A5                      |
 | Mega           | 20                       | 21                      |
 | Pico           | GP4                      | GP5                     |
 | ESP32          | D21                      | D22                     |
@@ -58,13 +59,15 @@ All of them can share the same two pins, as each has its own address:
 | Part                                                 | Address |
 | ---------------------------------------------------- | ------- |
 | OLED display                                         | `0x3C`  |
-| LCD 16×2 (I2C)                                       | `0x27`  |
+| LCD 16×2 (I2C) and LCD 20×4 (I2C)                    | `0x27`  |
 | Clock (DS1307), which starts at the computer's time  | `0x68`  |
 | Motion sensor (MPU6050)                              | `0x68`  |
 | Motion sensor with its AD0 pin at the supply voltage | `0x69`  |
 
-Sketches can use `Adafruit_SSD1306` and `LiquidCrystal_I2C`. Python has `smbus2` and `smbus`, but no libraries for
-displays.
+Sketches can use `Adafruit_SSD1306`, `LiquidCrystal_I2C`, `RTClib` and `Adafruit_MPU6050`. Python has `smbus2` and `smbus`, but no libraries for
+displays. It has none for the colour lights either, whose signal is too fast for Python on its own.
+
+Rest the pointer on a part for a moment to read what it does and how to wire it.
 
 ## Other boards
 

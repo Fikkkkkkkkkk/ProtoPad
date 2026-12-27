@@ -1,7 +1,14 @@
 import type { Device, DeviceIo, LcdState } from './devices';
 
-const LCD_COLUMNS = 16;
-const LCD_ROWS = 2;
+export interface LcdSize {
+  columns: number;
+  rows: number;
+}
+export const LCD_1602: LcdSize = { columns: 16, rows: 2 };
+export const LCD_2004: LcdSize = { columns: 20, rows: 4 };
+
+/** The controller has two lines in memory. Displays with four rows show the rest of each further down. */
+const LCD_LINES = 2;
 /** The memory holds more characters per line than are visible, for scrolling. */
 const LCD_LINE = 40;
 const LCD_SECOND_LINE = 0x40;
@@ -9,7 +16,7 @@ const SPACE = 0x20;
 const DATA_PINS = ['D0', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7'];
 
 /** The HD44780 controller of character displays. It is always ready, unlike a real one. */
-export function createLcd() {
+export function createLcd({ columns, rows } = LCD_1602) {
   const text = new Uint8Array(0x80).fill(SPACE);
   const custom = new Uint8Array(64);
   let address = 0;
@@ -33,7 +40,7 @@ export function createLcd() {
       return;
     }
     const line = address >= LCD_SECOND_LINE ? 1 : 0;
-    const total = LCD_LINE * LCD_ROWS;
+    const total = LCD_LINE * LCD_LINES;
     const position = (line * LCD_LINE + (address % LCD_SECOND_LINE) + by + total) % total;
     address = Math.floor(position / LCD_LINE) * LCD_SECOND_LINE + (position % LCD_LINE);
   };
@@ -98,13 +105,17 @@ export function createLcd() {
     },
     read: (isPowered: DeviceIo['isPowered']): LcdState => {
       const characters: number[] = [];
-      for (let row = 0; row < LCD_ROWS; row++) {
-        for (let column = 0; column < LCD_COLUMNS; column++) {
-          const at = row * LCD_SECOND_LINE + ((column + shift) % LCD_LINE);
+      for (let row = 0; row < rows; row++) {
+        const from = row < LCD_LINES ? 0 : columns;
+        for (let column = 0; column < columns; column++) {
+          const at = (row % LCD_LINES) * LCD_SECOND_LINE + ((from + column + shift) % LCD_LINE);
           characters.push(text[at] ?? SPACE);
         }
       }
       const position = writesCustom ? 0 : address;
+      const line = position >= LCD_SECOND_LINE ? 1 : 0;
+      const inLine = ((position % LCD_SECOND_LINE) - shift + LCD_LINE) % LCD_LINE;
+      const isBelow = rows > LCD_LINES && inLine >= columns;
       return {
         kind: 'lcd1602',
         on: on && isPowered('VDD', 'VSS'),
@@ -112,8 +123,8 @@ export function createLcd() {
         custom: [...custom],
         cursor,
         blink,
-        cursorX: ((position % LCD_SECOND_LINE) - shift + LCD_LINE) % LCD_LINE,
-        cursorY: position >= LCD_SECOND_LINE ? 1 : 0,
+        cursorX: isBelow ? inLine - columns : inLine,
+        cursorY: isBelow ? line + LCD_LINES : line,
       };
     },
   };
@@ -132,8 +143,8 @@ const ADAPTER_PINS: Record<string, number> = {
 const ADAPTER_BACKLIGHT = 0x08;
 
 /** The same display behind an adapter, which sets its pins to each byte that it receives. */
-export function createI2cLcd({ isPowered }: DeviceIo): Device {
-  const lcd = createLcd();
+export function createI2cLcd({ isPowered }: DeviceIo, size?: LcdSize): Device {
+  const lcd = createLcd(size);
   let pins = 0;
   let backlight = true;
   return {

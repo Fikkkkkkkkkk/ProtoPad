@@ -6,8 +6,8 @@
 use std::cell::RefCell;
 
 use esp32::Machine;
-use esp_periph::i2c::I2cDevice;
-use esp_soc::{LoadKind, SocBus, Stop};
+use esp_periph::{i2c::I2cDevice, Device};
+use esp_soc::{BoardModel, LoadKind, SocBus, Stop, StopRequest};
 use xtensa_lx7::Core;
 
 const PINS: usize = 40;
@@ -84,8 +84,37 @@ fn attach_i2c(machine: &mut Machine) {
     }
 }
 
+/// Channels of the RMT, the part of the chip that sends precise pulses, mostly to color lights.
+const RMT_CHANNELS: usize = 8;
+/// Where its registers with the clock divider and the state of each channel start.
+const RMT_CONF0: u32 = 0x20;
+const RMT_STATUS: u32 = 0x60;
+const RMT_IS_RUNNING: u32 = 1 << 24;
+
+/// Notices when the RMT starts, and keeps what it has sent.
+struct RmtWatcher(StopRequest);
+
+impl BoardModel for RmtWatcher {
+    fn name(&self) -> &'static str {
+        "protopad"
+    }
+    fn gpio_output_at(&mut self, _: u64, changes: &[(u8, bool)], _: u64, _: u64) {
+        // The start of a message changes a pin. `run` then looks whether it was one.
+        if !changes.is_empty() {
+            self.0.request();
+        }
+    }
+    fn rmt_frame(&mut self, pin: u8, bits: &[bool]) {
+        MESSAGES.with_borrow_mut(|messages| messages.push((pin, bits.to_vec())));
+    }
+}
+
 struct Emulator {
     machine: Machine,
+    /// How much slower than on a real chip the processor is.
+    slowdown: u32,
+    /// The clock divider that `slow_rmt` gave each channel of the RMT.
+    rmt_dividers: [u32; RMT_CHANNELS],
     /// What the circuit applies to each pin, from 0 to 1.
     inputs: [Option<f64>; PINS],
     /// The level that `apply_inputs` gave each pin, to pass on changes only.
@@ -94,6 +123,7 @@ struct Emulator {
 
 thread_local! {
     static EMULATOR: RefCell<Option<Emulator>> = const { RefCell::new(None) };
+    static MESSAGES: RefCell<Vec<(u8, Vec<bool>)>> = const { RefCell::new(Vec::new()) };
     static RESULT: RefCell<Vec<f64>> = const { RefCell::new(Vec::new()) };
     static MESSAGE: RefCell<String> = const { RefCell::new(String::new()) };
 }
@@ -170,9 +200,17 @@ pub extern "C" fn start(
         return fail(reason);
     }
     machine.bus.gpio_events = Some(Vec::new());
+    machine.bus.board = Box::new(RmtWatcher(machine.stop_request()));
+    machine.bus.attach_board_devices();
     machine.boot_rom();
     attach_i2c(&mut machine);
-    EMULATOR.set(Some(Emulator { machine, inputs: [None; PINS], applied: [None; PINS] }));
+    EMULATOR.set(Some(Emulator {
+        machine,
+        slowdown: cycles_per_instruction,
+        rmt_dividers: [0; RMT_CHANNELS],
+        inputs: [None; PINS],
+        applied: [None; PINS],
+    }));
     0
 }
 
@@ -181,9 +219,9 @@ pub extern "C" fn start(
 pub extern "C" fn run(cycles: u32) -> u32 {
     with(|emulator| {
         emulator.apply_inputs();
-        let machine = &mut emulator.machine;
-        machine.max_cycles = machine.bus.cycles + u64::from(cycles);
+        emulator.machine.max_cycles = emulator.machine.bus.cycles + u64::from(cycles);
         loop {
+            let machine = &mut emulator.machine;
             match machine.run(u64::MAX) {
                 Stop::Halted | Stop::MaxInsns => return 0,
                 Stop::SwReset => {
@@ -194,7 +232,7 @@ pub extern "C" fn run(cycles: u32) -> u32 {
                     emulator.apply_inputs();
                     return 0;
                 }
-                Stop::Requested => {}
+                Stop::Requested => emulator.slow_rmt(),
                 Stop::Unimplemented(pc, _) => {
                     return fail(format!("instruction at {pc:#x} is not supported"));
                 }
@@ -250,7 +288,42 @@ pub extern "C" fn set_input(pin: usize, level: f64) {
     });
 }
 
+/// Lists the messages that the RMT finished since the previous call. Each is its pin, the number of
+/// bits, and the bits.
+#[no_mangle]
+pub extern "C" fn messages() -> usize {
+    let messages = MESSAGES.take();
+    give(messages.into_iter().flat_map(|(pin, bits)| {
+        let head = [f64::from(pin), bits.len() as f64];
+        head.into_iter().chain(bits.into_iter().map(|bit| f64::from(u8::from(bit))))
+    }))
+}
+
 impl Emulator {
+    /// Slows a message down as much as the processor. The program has to fill the RMT's memory again
+    /// while it sends, and would be too late otherwise.
+    fn slow_rmt(&mut self) {
+        let rmt = &mut self.machine.bus.periph.rmt;
+        for (channel, slowed) in self.rmt_dividers.iter_mut().enumerate() {
+            let channel = channel as u32;
+            if rmt.read(RMT_STATUS + 4 * channel) & RMT_IS_RUNNING == 0 {
+                continue;
+            }
+            let register = RMT_CONF0 + 8 * channel;
+            let config = rmt.read(register);
+            let divider = config & 0xff;
+            // The program has not set another one since the last message.
+            if divider == *slowed {
+                continue;
+            }
+            // Zero stands for 256, the slowest.
+            if divider != 0 {
+                *slowed = (divider * self.slowdown).min(0xff);
+                rmt.write(register, config & !0xff | *slowed);
+            }
+        }
+    }
+
     fn apply_inputs(&mut self) {
         let bus = &mut self.machine.bus;
         for (pin, input) in self.inputs.iter().enumerate() {

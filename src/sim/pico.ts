@@ -2,7 +2,7 @@ import { GPIOPinState, I2CMode, Simulator, USBCDC } from 'rp2040js';
 import type { Board, I2cBus, PinInputs, PinLevels } from './board';
 import { BOOTROM, callBootrom } from './bootrom';
 import { createMeter } from './meter';
-import { PICO_GPIOS, picoPin } from './pins';
+import { NANO_RP2040_GPIOS, PICO_GPIOS, picoPin } from './pins';
 import { pacePio } from './pioPacer';
 
 /**
@@ -30,16 +30,24 @@ const I2C_BYTE_BEATS = 9;
 const isHigh = (state: GPIOPinState) => state === GPIOPinState.High;
 const isOutput = (state: GPIOPinState) => isHigh(state) || state === GPIOPinState.Low;
 
-/** Emulates a Raspberry Pi Pico. The program is the contents of its flash, in base64. */
-export function createPico(program: string): Board {
+export const createPico = (program: string) =>
+  createRp2040(new Map(PICO_GPIOS.map((gpio) => [gpio, picoPin(gpio)])), program);
+export const createNanoRp2040 = (program: string) =>
+  createRp2040(
+    new Map(Object.entries(NANO_RP2040_GPIOS).map(([name, gpio]) => [gpio, name])),
+    program,
+  );
+
+/** Emulates a board with an RP2040, given its pins by GPIO number. The program is its flash, in base64. */
+function createRp2040(names: Map<number, string>, program: string): Board {
   const { rp2040: mcu, clock } = new Simulator();
   // Reports every use of hardware that is not emulated, which says nothing to the user.
   mcu.logger = { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} };
   mcu.loadBootrom(BOOTROM);
   mcu.onBreak = () => callBootrom(mcu);
   const flash = Uint8Array.from(atob(program), (character) => character.charCodeAt(0));
-  if (flash.length <= VECTOR_TABLE + 8) throw new Error('The program for the Pico is empty');
-  if (flash.length > FLASH_BYTES) throw new Error('The program does not fit on the Pico');
+  if (flash.length <= VECTOR_TABLE + 8) throw new Error('The program for the board is empty');
+  if (flash.length > FLASH_BYTES) throw new Error('The program does not fit on the board');
   mcu.flash.set(flash);
   const { core } = mcu;
   core.VTOR = FLASH_START + VECTOR_TABLE;
@@ -59,10 +67,10 @@ export function createPico(program: string): Board {
     /** Pins come in fours: data and clock of the first controller, then of the second. */
     const pinOf = (isClock: boolean) => {
       const role = index * 2 + Number(isClock);
-      const gpio = PICO_GPIOS.find(
-        (n) => n % 4 === role && mcu.gpio[n]?.functionSelect === I2C_FUNCTION,
+      const used = [...names].find(
+        ([gpio]) => gpio % 4 === role && mcu.gpio[gpio]?.functionSelect === I2C_FUNCTION,
       );
-      return gpio === undefined ? '' : picoPin(gpio);
+      return used?.[1] ?? '';
     };
     /** A byte and its acknowledgement take nine beats of the clock that the program has set. */
     const afterByte = (callback: () => void) => {
@@ -88,10 +96,9 @@ export function createPico(program: string): Board {
   const listeners: (() => void)[] = [];
   let inputs: PinInputs = {};
   let signals: Record<string, boolean> = {};
-  const pins = PICO_GPIOS.flatMap((index) => {
+  const pins = [...names].flatMap(([index, name]) => {
     const gpio = mcu.gpio[index];
     if (!gpio) return [];
-    const name = picoPin(index);
     const meter = createMeter(
       () => clock.nanos,
       () => (isOutput(gpio.value) ? isHigh(gpio.value) : null),
@@ -137,6 +144,9 @@ export function createPico(program: string): Board {
         if (core.waiting && core.pendingInterrupts & core.enabledInterrupts) core.waiting = false;
         if (core.waiting) {
           // Asleep until something happens, which is at the next alarm of a timer or other hardware.
+          // First those due at this very moment, which the clock cannot tell from having none.
+          clock.tick(0);
+          if (!core.waiting) continue;
           const next = clock.nanosToNextAlarm;
           const left = end - clock.nanos;
           clock.tick(next > 0 ? Math.min(next, left) : left);
