@@ -1,5 +1,5 @@
+import type { Board } from './board';
 import type { Level } from './netlist';
-import { CLOCK_HZ, type Uno } from './uno';
 
 /** What a device pin is connected to: a pin that the program controls, by name, or a fixed level. */
 export type PinSource = string | Level;
@@ -35,16 +35,15 @@ export interface LcdState {
 
 export type DeviceStates = Record<string, DeviceState>;
 
-type Board = Pick<Uno, 'isHigh' | 'onPinChange' | 'cycles'>;
 type IsHigh = (pin: string) => boolean;
 
 interface Device {
-  /** Called after any pin of the board changed, at a time in clock cycles. */
+  /** Called after any pin of the board changed, at a time in microseconds. */
   update: (isHigh: IsHigh, at: number) => void;
   read: (isPowered: (plus: string, ground: string) => boolean, at: number) => DeviceState;
 }
 
-export function createDevices(board: Board) {
+export function createDevices(board: Pick<Board, 'isHigh' | 'onPinChange' | 'time'>) {
   const devices = new Map<string, { wiring: DeviceWiring; device: Device }>();
 
   const isHighAt =
@@ -59,7 +58,7 @@ export function createDevices(board: Board) {
   };
 
   board.onPinChange(() => {
-    const at = board.cycles();
+    const at = board.time();
     for (const { wiring, device } of devices.values()) device.update(isHighAt(wiring), at);
   });
 
@@ -77,7 +76,7 @@ export function createDevices(board: Board) {
       Object.fromEntries(
         [...devices].map(([id, { wiring, device }]) => [
           id,
-          device.read(isPowered(wiring), board.cycles()),
+          device.read(isPowered(wiring), board.time()),
         ]),
       ),
   };
@@ -107,7 +106,7 @@ function createServo(): Device {
       wasHigh = high;
       if (high) rise = at;
       else if (rise !== null) {
-        const length = ((at - rise) / CLOCK_HZ) * 1e6;
+        const length = at - rise;
         if (length <= SERVO_LIMIT) pulse = length;
       }
     },
@@ -122,8 +121,8 @@ function createServo(): Device {
   };
 }
 
-/** A buzzer is silent once its signal has not risen for this long. The lowest tone() is 31 Hz. */
-const SILENCE_CYCLES = 0.06 * CLOCK_HZ;
+/** A buzzer is silent once its signal has not risen for this many microseconds. The lowest tone() is 31 Hz. */
+const SILENCE = 60_000;
 
 function createBuzzer(): Device {
   let wasHigh = false;
@@ -146,10 +145,10 @@ function createBuzzer(): Device {
       wasHigh = high;
     },
     read: (_, at) => {
-      if (last === null || at - last > SILENCE_CYCLES) frequency = null;
-      else if (rises > 1) frequency = Math.round((CLOCK_HZ * (rises - 1)) / (last - first));
-      else if (rises === 1 && previous !== null && last - previous <= SILENCE_CYCLES) {
-        frequency = Math.round(CLOCK_HZ / (last - previous));
+      if (last === null || at - last > SILENCE) frequency = null;
+      else if (rises > 1) frequency = Math.round((1e6 * (rises - 1)) / (last - first));
+      else if (rises === 1 && previous !== null && last - previous <= SILENCE) {
+        frequency = Math.round(1e6 / (last - previous));
       }
       rises = 0;
       return { kind: 'buzzer', frequency };

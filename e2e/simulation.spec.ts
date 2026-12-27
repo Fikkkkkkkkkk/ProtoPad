@@ -11,7 +11,7 @@ async function connect(page: Page, from: string, to: string) {
 
 test.beforeEach(async ({ page }) => {
   await page.route('/api/compile', (route) =>
-    route.fulfill({ json: { ok: true, hex: BLINK_HEX } }),
+    route.fulfill({ json: { ok: true, program: BLINK_HEX } }),
   );
   await page.goto('/');
 });

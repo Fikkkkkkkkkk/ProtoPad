@@ -20,6 +20,7 @@ export interface CliReport {
   success: boolean;
   compiler_err?: string;
   error?: string;
+  compiler_out?: string;
   builder_result?: {
     diagnostics?: {
       severity: string;
@@ -65,7 +66,7 @@ export async function compileSketch(source: string): Promise<CompileResult> {
       sketchDir,
     ]);
     if (!report.success) return { ok: false, diagnostics: toDiagnostics(report, sketch) };
-    return { ok: true, hex: await readFile(join(out, 'sketch.ino.hex'), 'utf8') };
+    return { ok: true, program: await readFile(join(out, 'sketch.ino.hex'), 'utf8') };
   } finally {
     // Virus scanners can briefly lock fresh files on Windows, hence the retries.
     await rm(dir, { recursive: true, force: true, maxRetries: 5 });
@@ -112,21 +113,35 @@ function explain(message: string) {
   return `${found} was not found. Its library may not be installed. To look for it, run: arduino-cli lib search ${header}`;
 }
 
-async function runCli(args: string[]): Promise<CliReport> {
+interface RunOptions {
+  timeout?: number;
+  /** Added to the environment. */
+  env?: Record<string, string>;
+}
+
+export async function runCli(
+  args: string[],
+  { timeout = TIMEOUT_MS, env = {} }: RunOptions = {},
+): Promise<CliReport> {
   for (const command of COMMANDS) {
-    const stdout = await run(command, args);
+    const stdout = await run(command, args, timeout, env);
     if (stdout !== null) return JSON.parse(stdout) as CliReport;
   }
   throw new Error('arduino-cli is not installed. See "Setup" in README.md.');
 }
 
 /** Resolves to the command's output, even if it reports failure, or null if it does not exist. */
-function run(command: string, args: string[]): Promise<string | null> {
+function run(
+  command: string,
+  args: string[],
+  timeout: number,
+  env: Record<string, string>,
+): Promise<string | null> {
   return new Promise((resolve, reject) => {
     execFile(
       command,
       args,
-      { timeout: TIMEOUT_MS, maxBuffer: MAX_OUTPUT_BYTES, windowsHide: true },
+      { timeout, env: { ...process.env, ...env }, maxBuffer: MAX_OUTPUT_BYTES, windowsHide: true },
       (error, stdout) => {
         if (error?.code === 'ENOENT') resolve(null);
         else if (error?.killed) reject(new Error('Compiling took too long and was stopped'));

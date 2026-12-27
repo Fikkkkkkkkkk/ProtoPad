@@ -1,9 +1,10 @@
+import type { BoardKind, PinInputs, PinLevels } from './board';
 import type { DeviceStates, DeviceWiring } from './devices';
-import type { PinInputs, PinLevels } from './uno';
 
 /** To stop the program, terminate the worker. */
 export type ToWorker =
-  | { type: 'start'; hex: string; devices: DeviceWiring[] }
+  /** The program is in the format that the board's compiler gives. */
+  | { type: 'start'; board: BoardKind; program: string; devices: DeviceWiring[] }
   | { type: 'inputs'; inputs: PinInputs }
   | { type: 'serial'; text: string }
   | { type: 'devices'; devices: DeviceWiring[] };

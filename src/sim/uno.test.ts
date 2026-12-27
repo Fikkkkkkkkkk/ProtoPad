@@ -1,14 +1,17 @@
 import { expect, test } from 'vitest';
 import { BLINK_HEX } from './blink.fixture';
 import { parseHex } from './hex';
-import { CLOCK_HZ, createUno } from './uno';
+import { createUno } from './uno';
+
+/** For tests whose timing matters to the clock cycle. */
+const CYCLES_PER_MICROSECOND = 16;
 
 test('Blink toggles pin 13 every second', () => {
   const uno = createUno(BLINK_HEX);
   const levelAfter = (seconds: number) => {
-    uno.run(seconds * CLOCK_HZ);
+    uno.run(seconds * 1e6);
     uno.readLevels();
-    uno.run(1000);
+    uno.run(1000 / CYCLES_PER_MICROSECOND);
     return uno.readLevels();
   };
   expect(levelAfter(0.9)).toEqual({ '13': 1 });
@@ -19,7 +22,7 @@ test('Blink toggles pin 13 every second', () => {
 
 test('readLevels averages the level since the previous read', () => {
   const uno = createUno(BLINK_HEX);
-  uno.run(2.001 * CLOCK_HZ);
+  uno.run(2.001 * 1e6);
   expect(uno.readLevels()['13']).toBeCloseTo(0.5, 2);
 });
 
@@ -73,9 +76,9 @@ test('inputs follow the circuit, and an undriven pin follows its pull-up', () =>
     const uno = copyPin2(setup);
     const outputWith = (inputs: Record<string, number>) => {
       uno.setInputs(inputs);
-      uno.run(100);
+      uno.run(100 / CYCLES_PER_MICROSECOND);
       uno.readLevels();
-      uno.run(100);
+      uno.run(100 / CYCLES_PER_MICROSECOND);
       return uno.readLevels()['13'];
     };
     expect(outputWith({})).toBe(undriven);
@@ -98,10 +101,10 @@ test('PWM gives a steady level, however the reads line up with its cycles', () =
       0xcfff, // rjmp .
     ),
   );
-  uno.run(100_000);
+  uno.run(100_000 / CYCLES_PER_MICROSECOND);
   uno.readLevels();
   for (const cycles of [256_000, 250_001, 261_234, 299_999, 40_000]) {
-    uno.run(cycles);
+    uno.run(cycles / CYCLES_PER_MICROSECOND);
     expect(uno.readLevels()['6']).toBeCloseTo(0.25, 2);
   }
 });
@@ -121,7 +124,7 @@ test('serial output is read once', () => {
       0xcfff, // rjmp .
     ),
   );
-  uno.run(10_000);
+  uno.run(10_000 / CYCLES_PER_MICROSECOND);
   expect(uno.readSerial()).toBe('Hi');
   expect(uno.readSerial()).toBe('');
 });
@@ -148,9 +151,9 @@ test('analog inputs are converted against 5V', () => {
   );
   for (const level of [0.75, 0.25, 0.5]) {
     uno.setInputs({ A0: level });
-    uno.run(100_000);
+    uno.run(100_000 / CYCLES_PER_MICROSECOND);
     uno.readLevels();
-    uno.run(100_000);
+    uno.run(100_000 / CYCLES_PER_MICROSECOND);
     expect(uno.readLevels()['6']).toBeCloseTo(level, 2);
   }
 });
@@ -173,6 +176,6 @@ test('a program receives all serial text, also what was sent before it opened th
   uno.sendSerial('Hi ');
   uno.sendSerial('→ there\n');
   // In slices, like the worker: waiting text is handed over at the start of each.
-  for (let i = 0; i < 10; i++) uno.run(0.01 * CLOCK_HZ);
+  for (let i = 0; i < 10; i++) uno.run(0.01 * 1e6);
   expect(uno.readSerial()).toBe('Hi → there\n');
 });

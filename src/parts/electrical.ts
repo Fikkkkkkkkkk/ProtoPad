@@ -1,6 +1,6 @@
+import type { PinInputs, PinLevels } from '../sim/board';
 import type { DeviceWiring, PinSource } from '../sim/devices';
 import { connect, type Divider, type Level, type Pin, solve } from '../sim/netlist';
-import type { PinInputs, PinLevels } from '../sim/uno';
 import type { Circuit } from '../store/circuit';
 import { plugsOf } from './plugging';
 import { type PartState, partDef } from './registry';
@@ -68,7 +68,7 @@ export function boardInputs(
   if (!board) return {};
   const levelAt = solveCircuit(circuit, running, controls);
   const inputs: PinInputs = {};
-  for (const pin of partDef(board.type).programPins ?? []) {
+  for (const pin of partDef(board.type).board?.pins ?? []) {
     if (pin in running.levels) continue;
     const level = levelAt({ partId: board.id, pin });
     if (level !== null) inputs[pin] = level;
@@ -84,13 +84,13 @@ export function deviceWiring(
 ): DeviceWiring[] {
   const board = circuit.parts.find((p) => p.id === running.id);
   if (!board) return [];
-  const { programPins = [], supplies = {} } = partDef(board.type);
+  const { board: programmable, supplies = {} } = partDef(board.type);
   const { wires, resistors } = connectionsOf(circuit, controls);
   const { netOf, reach } = connect(wires, resistors);
   const levelAt = solveCircuit(circuit, running, controls);
   const netAt = (pin: string) => netOf({ partId: board.id, pin });
   const fixed = new Set(Object.keys(supplies).map(netAt));
-  const programmed = new Map(programPins.map((pin) => [netAt(pin), pin]));
+  const programmed = new Map(programmable?.pins.map((pin) => [netAt(pin), pin]));
 
   const sourceOf = (at: Pin): PinSource => {
     for (const net of reach(netOf(at), (net) => fixed.has(net) || programmed.has(net))) {

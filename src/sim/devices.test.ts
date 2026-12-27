@@ -1,6 +1,5 @@
 import { expect, test } from 'vitest';
 import { createDevices, type DeviceWiring, type PinSource } from './devices';
-import { CLOCK_HZ } from './uno';
 
 function setUp(kind: DeviceWiring['kind'], pins: Record<string, PinSource>) {
   const high = new Set<string>();
@@ -11,14 +10,14 @@ function setUp(kind: DeviceWiring['kind'], pins: Record<string, PinSource>) {
     onPinChange: (listener) => {
       notify = listener;
     },
-    cycles: () => now,
+    time: () => now,
   });
   devices.setWiring([{ id: 'x', kind, pins }]);
   return {
     devices,
     state: () => devices.read().x,
     wait: (microseconds: number) => {
-      now += (microseconds / 1e6) * CLOCK_HZ;
+      now += microseconds;
     },
     set: (pin: string, value: boolean) => {
       if (value) high.add(pin);

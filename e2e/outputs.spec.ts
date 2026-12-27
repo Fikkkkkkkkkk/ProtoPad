@@ -72,7 +72,8 @@ test('a servo turns and a buzzer sounds until stopped', async ({ page }) => {
   await run(page, SERVO_AND_BUZZER);
   await expect.poll(read(page, 'wokwi-buzzer', 'hasSignal')).toBe(true);
   await expect.poll(read(page, 'wokwi-servo', 'angle')).toBeGreaterThan(87);
-  expect(await read(page, 'wokwi-servo', 'angle')()).toBeLessThan(93);
+  // The buzzer's interrupts lengthen this hand-timed pulse, as on a real Uno: 91 becomes 92 or 93.
+  expect(await read(page, 'wokwi-servo', 'angle')()).toBeLessThan(95);
   const pitch = Number(await page.locator('body').getAttribute('data-pitch'));
   expect(pitch).toBeGreaterThan(430);
   expect(pitch).toBeLessThan(450);

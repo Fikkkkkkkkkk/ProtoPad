@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import { type Diagnostic, localCompiler } from '../compiler/compiler';
 import { boardInputs, type Controls, deviceWiring, type RunningBoard } from '../parts/electrical';
-import type { PartState } from '../parts/registry';
+import { type PartState, partDef } from '../parts/registry';
+import type { BoardKind } from '../sim/board';
 import type { DeviceStates } from '../sim/devices';
 import type { FromWorker, ToWorker } from '../sim/messages';
 import { useCircuit } from './circuit';
@@ -47,7 +48,7 @@ export const useSimulation = create<SimulationState>()((set, get) => {
     set({ error });
   };
 
-  const start = (boardId: string, hex: string) => {
+  const start = (boardId: string, board: BoardKind, program: string) => {
     worker = new Worker(new URL('../sim/worker.ts', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {
       if (data.type === 'pins') set({ running: { id: boardId, levels: data.levels } });
@@ -61,7 +62,7 @@ export const useSimulation = create<SimulationState>()((set, get) => {
     worker.onerror = (e) => fail(e.message || 'The simulator could not start');
     const running = { id: boardId, levels: {} };
     const devices = deviceWiring(useCircuit.getState(), running, get().controls);
-    worker.postMessage({ type: 'start', hex, devices } satisfies ToWorker);
+    worker.postMessage({ type: 'start', board, program, devices } satisfies ToWorker);
     sentInputs = '';
     sentDevices = JSON.stringify(devices);
     set({ compilingFor: null, running });
@@ -76,13 +77,16 @@ export const useSimulation = create<SimulationState>()((set, get) => {
 
     run: async (boardId, sketch) => {
       get().stop();
+      const part = useCircuit.getState().parts.find((p) => p.id === boardId);
+      const board = part && partDef(part.type).board;
+      if (!board) throw new Error(`Part ${boardId} is not a board`);
       const attempt = new AbortController();
       compiling = attempt;
       set({ compilingFor: boardId, diagnostics: [], error: null, serial: '' });
       try {
-        const result = await localCompiler.compile(sketch, attempt.signal);
+        const result = await localCompiler.compile(sketch, board.kind, attempt.signal);
         if (attempt.signal.aborted) return;
-        if (result.ok) start(boardId, result.hex);
+        if (result.ok) start(boardId, board.kind, result.program);
         else set({ compilingFor: null, diagnostics: result.diagnostics });
       } catch (error) {
         if (!attempt.signal.aborted) fail(error instanceof Error ? error.message : String(error));

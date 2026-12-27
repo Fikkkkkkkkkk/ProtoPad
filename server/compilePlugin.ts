@@ -1,10 +1,15 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Connect, Plugin } from 'vite';
 import { COMPILE_PATH, type CompileResult } from '../src/compiler/compiler.ts';
+import { BOARD_KINDS, type BoardKind } from '../src/sim/board.ts';
 import { compileSketch, inTurn } from './arduinoCli.ts';
 
 const MAX_BODY_BYTES = 256 * 1024;
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+
+const COMPILE: Record<BoardKind, (source: string) => Promise<CompileResult>> = {
+  uno: compileSketch,
+};
 
 class RequestError extends Error {
   readonly status: number;
@@ -30,10 +35,10 @@ export async function handleCompile(req: IncomingMessage, res: ServerResponse) {
   };
   try {
     checkCaller(req);
-    const source = await readSource(req);
+    const { source, board } = await readRequest(req);
     await inTurn(async () => {
       // The user may have cancelled while an earlier sketch was compiling.
-      if (!res.destroyed) reply(200, await compileSketch(source));
+      if (!res.destroyed) reply(200, await COMPILE[board](source));
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -50,7 +55,7 @@ function checkCaller({ method, headers, socket }: IncomingMessage) {
   }
 }
 
-async function readSource(req: IncomingMessage): Promise<string> {
+async function readRequest(req: IncomingMessage): Promise<{ source: string; board: BoardKind }> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req as AsyncIterable<Buffer>) {
@@ -68,5 +73,8 @@ async function readSource(req: IncomingMessage): Promise<string> {
     throw new RequestError(400, 'The request has no source');
   }
   if (typeof body.source !== 'string') throw new RequestError(400, 'The source must be text');
-  return body.source;
+  const kind = 'board' in body ? body.board : undefined;
+  const board = BOARD_KINDS.find((known) => known === kind);
+  if (!board) throw new RequestError(400, 'The board is not supported');
+  return { source: body.source, board };
 }

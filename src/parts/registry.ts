@@ -1,4 +1,5 @@
 import { fontA00 } from '@wokwi/elements/dist/esm/lcd1602-font-a00';
+import type { BoardKind } from '../sim/board';
 import type { DeviceKind, DeviceState, LcdState } from '../sim/devices';
 import type { Level } from '../sim/netlist';
 import { UNO_PINS } from '../sim/pins';
@@ -15,8 +16,8 @@ export interface PartDef {
   tag: string;
   /** Attributes passed to the element. */
   attrs?: Record<string, string>;
-  /** Pins that the user's program controls. Only boards have them. */
-  programPins?: string[];
+  /** For boards that run the user's program: which one it is, and the pins that the program controls. */
+  board?: { kind: BoardKind; pins: string[] };
   /** Pins that the part holds at a fixed level while the simulation runs, where 1 is 5V. */
   supplies?: Record<string, number>;
   /** Pins joined through a resistance. */
@@ -130,7 +131,7 @@ const DEFINITIONS = {
     label: 'Arduino Uno',
     category: 'Boards',
     tag: 'wokwi-arduino-uno',
-    programPins: UNO_PINS,
+    board: { kind: 'uno', pins: UNO_PINS },
     supplies: { GND: 0, '5V': 1, '3.3V': 3.3 / 5, IOREF: 1 },
     visual: (level) => ({ ledPower: level('5V') === 1, led13: (level('13') ?? 0) > 0 }),
   },

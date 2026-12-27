@@ -14,7 +14,7 @@ sharing and public hosting.
  Component registry ──► Canvas ◄──► Circuit store ──► Netlist
                           ▲                              │
                           │ part states                  ▼
- Editor ──► Compiler ──► HEX ──────────────► Simulation worker (avr8js)
+ Editor ──► Compiler ──► program ──────────► Simulation worker (avr8js)
 ```
 
 **Status:** Phases 1 to 4 are built. Phase 5, more boards, is next.
@@ -51,7 +51,7 @@ attributes, and to its electrical behaviour:
 - pins that it joins, such as while pressed (`contacts`), and taps that slide along a resistance
   (`dividers`), both depending on how the user has set the part
 - how the user operates it (`controls`), and where, if the rest of it is for dragging (`grip`)
-- on boards, the pins that the program controls (`programPins`)
+- on boards, which one it is and the pins that the program controls (`board`)
 - on breadboards, that its pins are holes for the legs of other parts (`holes`)
 - for parts that react to the timing of signals, which simulation they need (`device`)
 
@@ -101,7 +101,7 @@ circuit, but has its own undo history in the editor.
 
 ## Simulation loop
 
-1. The worker loads the HEX into `avr8js` and runs it in short slices, paced to the Uno's 16 MHz.
+1. The worker creates the board's emulator, `avr8js` for the Uno, and runs the program in short slices.
    Slices keep the worker free to receive input.
 2. When output pins change, the worker sends one update per slice, about 60 a second.
 3. The main thread groups connected pins into nets with union-find, resolves their levels and updates
@@ -117,7 +117,11 @@ circuit, but has its own undo history in the editor.
 
 A duty cycle is measured over whole PWM cycles, so that a dimmed LED does not flicker.
 
-Only one Uno can run at a time. An output wired to an input of the same Uno arrives there a slice
+Every emulated board implements `Board` in `src/sim/board.ts`. Its time is in microseconds, so that the
+worker and the devices do not depend on a clock speed. To add a board, list it in `BOARD_KINDS`; the type
+checker then asks for its emulator in the worker and its compiler in `server/compilePlugin.ts`.
+
+Only one board can run at a time. An output wired to an input of the same Uno arrives there a slice
 later, about 16 ms, so sketches cannot measure their own fast signals. `analogRead` returns 0 on a
 pin that floats, where a real one gives noise.
 
@@ -126,7 +130,7 @@ cycles. Messages:
 
 ```ts
 type ToWorker =
-  | { type: 'start'; hex: string; devices: DeviceWiring[] }
+  | { type: 'start'; board: BoardKind; program: string; devices: DeviceWiring[] }
   | { type: 'inputs'; inputs: Record<string, number> } // 1 is 5V; undriven pins are left out
   | { type: 'devices'; devices: DeviceWiring[] } // after rewiring
   | { type: 'serial'; text: string };
@@ -152,9 +156,9 @@ CodeMirror 6 with C++ highlighting. Compile errors appear at their line.
 
 ```ts
 interface Compiler {
-  compile(source: string, signal?: AbortSignal): Promise<CompileResult>;
+  compile(source: string, board: BoardKind, signal?: AbortSignal): Promise<CompileResult>;
 }
-type CompileResult = { ok: true; hex: string } | { ok: false; diagnostics: Diagnostic[] };
+type CompileResult = { ok: true; program: string } | { ok: false; diagnostics: Diagnostic[] };
 interface Diagnostic {
   message: string;
   line: number | null;
@@ -169,6 +173,13 @@ Vite plugin, so `npm run dev` starts it and it shares the app's origin. It must:
 - start `arduino-cli` with an argument list, never through a shell
 - use a fresh temporary directory per build, with source size and time limits
 - compile one sketch at a time, because simultaneous first builds corrupt `arduino-cli`'s core cache
+
+**Pico (`server/picoCli.ts`, not connected to the app yet):** `arduino-cli` needs about 35 s per build,
+mostly to read the Pico package, and about 2 minutes for the first. So it does the first build, and
+later builds with the same includes repeat only its final compiler commands, in about 3 s. When the
+result could differ, `arduino-cli` builds again. The package lives in its own data folder,
+`~/.protopad/pico`, because `arduino-cli` reads every installed board list on each run, and this one
+made Uno builds three times slower.
 
 This is for local use. Compiling strangers' code publicly needs real sandboxing. An in-browser
 WebAssembly compiler could later replace the service through the same interface; the one we found,

@@ -1,3 +1,5 @@
+import type { BoardKind } from '../sim/board';
+
 export interface Diagnostic {
   message: string;
   /** One-based position in the sketch, or null when the problem has no place in it. */
@@ -5,24 +7,26 @@ export interface Diagnostic {
   column: number | null;
 }
 
-export type CompileResult = { ok: true; hex: string } | { ok: false; diagnostics: Diagnostic[] };
+/** The program is in the format that the board's emulator reads: a HEX file for the Uno. */
+export type CompileResult =
+  { ok: true; program: string } | { ok: false; diagnostics: Diagnostic[] };
 
 export interface Compiler {
   /** Rejects when compiling was not possible at all. Errors in the sketch are a normal result. */
-  compile: (source: string, signal?: AbortSignal) => Promise<CompileResult>;
+  compile: (source: string, board: BoardKind, signal?: AbortSignal) => Promise<CompileResult>;
 }
 
 export const COMPILE_PATH = '/api/compile';
 
 /** Compiles with the local service in `server/`. */
 export const localCompiler: Compiler = {
-  compile: async (source, signal) => {
+  compile: async (source, board, signal) => {
     let response: Response;
     try {
       response = await fetch(COMPILE_PATH, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ source }),
+        body: JSON.stringify({ source, board }),
         signal,
       });
     } catch (cause) {
@@ -41,6 +45,6 @@ const hasError = (body: unknown): body is { error: string } =>
 
 function isCompileResult(body: unknown): body is CompileResult {
   if (typeof body !== 'object' || body === null || !('ok' in body)) return false;
-  if (body.ok === true) return 'hex' in body && typeof body.hex === 'string';
+  if (body.ok === true) return 'program' in body && typeof body.program === 'string';
   return body.ok === false && 'diagnostics' in body && Array.isArray(body.diagnostics);
 }

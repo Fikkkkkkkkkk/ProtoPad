@@ -25,7 +25,7 @@ export function toWorldPoint(part: Omit<Part, 'id'>, point: Point): Point {
 }
 
 /** Boards have sockets rather than legs, so they do not plug into anything. */
-const hasLegs = ({ type }: Omit<Part, 'id'>) => !partDef(type).holes && !partDef(type).programPins;
+const hasLegs = ({ type }: Omit<Part, 'id'>) => !partDef(type).holes && !partDef(type).board;
 
 const place = (part: Omit<Part, 'id'>, pinsOf: PinsOf) =>
   pinsOf(part.type).map((pin) => ({ name: pin.name, ...toWorldPoint(part, pin) }));

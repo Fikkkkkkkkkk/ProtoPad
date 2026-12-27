@@ -16,41 +16,19 @@ import {
   timer2Config,
   usart0Config,
 } from 'avr8js';
+import type { Board, PinInputs, PinLevels } from './board';
 import { parseHex } from './hex';
 import { UNO_PORTS } from './pins';
 
-export const CLOCK_HZ = 16_000_000;
+const CLOCK_HZ = 16_000_000;
+const CYCLES_PER_MICROSECOND = CLOCK_HZ / 1e6;
 const FLASH_BYTES = 32 * 1024;
 const SUPPLY_VOLTS = 5;
 /** Share of the supply from which a digital input reads high. */
 const HIGH_THRESHOLD = 0.5;
 
-/** Share of the time each output pin was high, 0 to 1. Input pins are left out. */
-export type PinLevels = Record<string, number>;
-
-/** What the circuit applies to input pins, where 1 is 5V. Pins that nothing drives are left out. */
-export type PinInputs = Record<string, number>;
-
-export interface Uno {
-  /** Runs for at least this many clock cycles and returns how many it ran. */
-  run: (cycles: number) => number;
-  /** Pin levels, averaged over the time since the previous call. */
-  readLevels: () => PinLevels;
-  /** Text sent over the serial port since the previous call. */
-  readSerial: () => string;
-  /** Sends text to the serial port, at the speed that the program has set. */
-  sendSerial: (text: string) => void;
-  /** Replaces everything that the circuit applies to the input pins. */
-  setInputs: (inputs: PinInputs) => void;
-  /** Whether the program drives a pin high at this moment. */
-  isHigh: (pin: string) => boolean;
-  /** Calls back whenever output pins may have changed. */
-  onPinChange: (listener: () => void) => void;
-  /** Clock cycles since the start. */
-  cycles: () => number;
-}
-
-export function createUno(hex: string): Uno {
+/** Emulates an Arduino Uno. The program is the compiler's HEX file. */
+export function createUno(hex: string): Board {
   const cpu = new CPU(parseHex(hex, FLASH_BYTES));
   for (const config of [timer0Config, timer1Config, timer2Config]) new AVRTimer(cpu, config);
   const adc = new AVRADC(cpu, adcConfig);
@@ -80,15 +58,15 @@ export function createUno(hex: string): Uno {
   ];
 
   return {
-    run: (cycles) => {
+    run: (microseconds) => {
       receiveNext();
       const start = cpu.cycles;
-      const end = start + cycles;
+      const end = start + microseconds * CYCLES_PER_MICROSECOND;
       while (cpu.cycles < end) {
         avrInstruction(cpu);
         cpu.tick();
       }
-      return cpu.cycles - start;
+      return (cpu.cycles - start) / CYCLES_PER_MICROSECOND;
     },
     readLevels: () => Object.assign({}, ...ports.map((port) => port.readLevels())),
     readSerial: () => {
@@ -105,7 +83,7 @@ export function createUno(hex: string): Uno {
     },
     isHigh: (pin) => ports.some((port) => port.isHigh(pin)),
     onPinChange: (listener) => listeners.push(listener),
-    cycles: () => cpu.cycles,
+    time: () => cpu.cycles / CYCLES_PER_MICROSECOND,
   };
 }
 

@@ -20,6 +20,8 @@ test.each([
   ['broken JSON', 400, null, '{'],
   ['a missing source', 400, null, '{}'],
   ['a source that is not text', 400, null, '{"source":1}'],
+  ['a missing board', 400, null, '{"source":""}'],
+  ['an unknown board', 400, null, '{"source":"","board":"toString"}'],
   ['a huge sketch', 413, null, JSON.stringify({ source: 'x'.repeat(300_000) })],
 ])('refuses %s', async (_, status, headers, body) => {
   const response = await fetch(origin, {
