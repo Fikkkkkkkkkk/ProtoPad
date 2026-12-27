@@ -39,6 +39,7 @@ dependencies = [
 name = "protopad-esp32"
 version = "0.0.0"
 dependencies = [
+ "esp-periph",
  "esp-soc",
  "esp32",
  "xtensa-lx7",

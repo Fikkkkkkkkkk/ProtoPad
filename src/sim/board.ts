@@ -16,6 +16,16 @@ export interface ProgramEnd {
   column: number | null;
 }
 
+/** The parts on a board's I2C pins, as a program finds them. Pins are the board's. */
+export interface I2cBus {
+  /** Begins a transfer. Returns whether a part has this address. */
+  start: (sda: string, scl: string, address: number, isRead: boolean) => boolean;
+  /** Returns whether a part accepts the byte. */
+  write: (byte: number) => boolean;
+  read: () => number;
+  stop: () => void;
+}
+
 /** An emulated board running a program. Time is in microseconds, because clock speeds differ. */
 export interface Board {
   /** Runs for at least this long and returns how long it ran. */
@@ -32,6 +42,8 @@ export interface Board {
   setInputs: (inputs: PinInputs) => void;
   /** Whether the program drives a pin high at this moment. */
   isHigh: (pin: string) => boolean;
+  /** Connects the parts that the program reaches over I2C. */
+  setI2c: (bus: I2cBus) => void;
   /** Whether the program drives a pin low at this moment. */
   isLow: (pin: string) => boolean;
   /** Replaces what sensors apply to input pins, which goes before `setInputs`. */

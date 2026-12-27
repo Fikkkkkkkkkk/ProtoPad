@@ -6,6 +6,7 @@
 use std::cell::RefCell;
 
 use esp32::Machine;
+use esp_periph::i2c::I2cDevice;
 use esp_soc::{LoadKind, SocBus, Stop};
 use xtensa_lx7::Core;
 
@@ -34,6 +35,54 @@ const DEEP_SLEEP_PULL_DOWNS: [(usize, u32, u32); 12] = [
     (32, 0x3ff4_848c, 23),
     (33, 0x3ff4_848c, 28),
 ];
+
+// Parts on an I2C bus are simulated in JavaScript. Pins are the ones that the program has chosen.
+#[link(wasm_import_module = "env")]
+extern "C" {
+    /// Returns 1 if a part has this address.
+    fn host_i2c_start(sda: u32, scl: u32, address: u32, is_read: u32) -> u32;
+    /// Returns 1 if a part accepts the byte.
+    fn host_i2c_write(byte: u32) -> u32;
+    fn host_i2c_read() -> u32;
+    fn host_i2c_stop();
+}
+
+/// Passes on what happens on one pair of pins. The emulator tells a device of its own pins only.
+struct HostI2c {
+    sda: u8,
+    scl: u8,
+}
+
+// SAFETY, for all calls: `esp32.ts` provides these functions, and they do not call back.
+impl I2cDevice for HostI2c {
+    fn pins(&self) -> Option<(u8, u8)> {
+        Some((self.sda, self.scl))
+    }
+    fn start_address(&mut self, _: u8, address: u8, read: bool) -> bool {
+        unsafe { host_i2c_start(self.sda.into(), self.scl.into(), address.into(), read.into()) != 0 }
+    }
+    fn write(&mut self, byte: u8) -> bool {
+        unsafe { host_i2c_write(byte.into()) != 0 }
+    }
+    fn read(&mut self) -> u8 {
+        unsafe { host_i2c_read() as u8 }
+    }
+    fn stop(&mut self) {
+        unsafe { host_i2c_stop() }
+    }
+}
+
+/// Lets a program use any two pins for I2C, as on the real chip.
+fn attach_i2c(machine: &mut Machine) {
+    for i2c in &mut machine.bus.periph.i2c {
+        i2c.clear_devices();
+        for sda in 0..FIRST_INPUT_ONLY as u8 {
+            for scl in (0..FIRST_INPUT_ONLY as u8).filter(|scl| *scl != sda) {
+                i2c.attach(0, Box::new(HostI2c { sda, scl }));
+            }
+        }
+    }
+}
 
 struct Emulator {
     machine: Machine,
@@ -122,6 +171,7 @@ pub extern "C" fn start(
     }
     machine.bus.gpio_events = Some(Vec::new());
     machine.boot_rom();
+    attach_i2c(&mut machine);
     EMULATOR.set(Some(Emulator { machine, inputs: [None; PINS], applied: [None; PINS] }));
     0
 }
@@ -138,6 +188,7 @@ pub extern "C" fn run(cycles: u32) -> u32 {
                 Stop::Halted | Stop::MaxInsns => return 0,
                 Stop::SwReset => {
                     machine.reboot();
+                    attach_i2c(machine);
                     machine.bus.gpio_events.get_or_insert_default();
                     emulator.applied = [None; PINS];
                     emulator.apply_inputs();

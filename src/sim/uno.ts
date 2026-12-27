@@ -3,6 +3,7 @@ import {
   AVRIOPort,
   type AVRPortConfig,
   AVRTimer,
+  AVRTWI,
   AVRUSART,
   adcConfig,
   avrInstruction,
@@ -14,9 +15,10 @@ import {
   timer0Config,
   timer1Config,
   timer2Config,
+  twiConfig,
   usart0Config,
 } from 'avr8js';
-import type { Board, PinInputs, PinLevels } from './board';
+import type { Board, I2cBus, PinInputs, PinLevels } from './board';
 import { parseHex } from './hex';
 import { createMeter } from './meter';
 import { UNO_PORTS } from './pins';
@@ -28,11 +30,32 @@ const SUPPLY_VOLTS = 5;
 /** Share of the supply from which a digital input reads high. */
 const HIGH_THRESHOLD = 0.5;
 
+const I2C_BYTE_BEATS = 9;
+const SDA = 'A4';
+const SCL = 'A5';
+
 /** Emulates an Arduino Uno. The program is the compiler's HEX file. */
 export function createUno(hex: string): Board {
   const cpu = new CPU(parseHex(hex, FLASH_BYTES));
   for (const config of [timer0Config, timer1Config, timer2Config]) new AVRTimer(cpu, config);
   const adc = new AVRADC(cpu, adcConfig);
+
+  let i2c: I2cBus | null = null;
+  const twi = new AVRTWI(cpu, twiConfig, CLOCK_HZ);
+  /** A byte and its acknowledgement take nine beats of the clock that the program has set. */
+  const afterByte = (callback: () => void) =>
+    cpu.addClockEvent(callback, Math.round((I2C_BYTE_BEATS * CLOCK_HZ) / twi.sclFrequency));
+  twi.eventHandler = {
+    start: () => twi.completeStart(),
+    stop: () => {
+      i2c?.stop();
+      twi.completeStop();
+    },
+    connectToSlave: (address, isWrite) =>
+      afterByte(() => twi.completeConnect(i2c?.start(SDA, SCL, address, !isWrite) ?? false)),
+    writeByte: (byte) => afterByte(() => twi.completeWrite(i2c?.write(byte) ?? false)),
+    readByte: () => afterByte(() => twi.completeRead(i2c?.read() ?? 0xff)),
+  };
 
   let sent: number[] = [];
   const decoder = new TextDecoder();
@@ -86,6 +109,9 @@ export function createUno(hex: string): Board {
     isLow: (pin) => ports.some((port) => port.isLow(pin)),
     setSignals: (signals) => {
       for (const port of ports) port.setSignals(signals);
+    },
+    setI2c: (bus) => {
+      i2c = bus;
     },
     at: (time, callback) => {
       cpu.addClockEvent(callback, Math.round(time * CYCLES_PER_MICROSECOND) - cpu.cycles);

@@ -1,11 +1,14 @@
 import type { Board } from './board';
+import { createI2cLcd, createLcd, createOled } from './displays';
+import { createI2cWires } from './i2cWires';
 import type { Level } from './netlist';
 import { createDht, createSonar } from './sensors';
 
 /** What a device pin is connected to: a pin that the program controls, by name, or a fixed level. */
 export type PinSource = string | Level;
 
-export type DeviceKind = 'servo' | 'buzzer' | 'lcd1602' | 'dht22' | 'hcsr04';
+export type DeviceKind =
+  'servo' | 'buzzer' | 'lcd1602' | 'lcd1602i2c' | 'ssd1306' | 'dht22' | 'hcsr04';
 
 /** A part that reacts to the timing of signals, which levels averaged for the screen do not show. */
 export interface DeviceWiring {
@@ -20,7 +23,19 @@ export type DeviceState =
   | { kind: 'servo'; angle: number }
   /** In hertz, or null when silent. */
   | { kind: 'buzzer'; frequency: number | null }
-  | LcdState;
+  | LcdState
+  | OledState;
+
+export interface OledState {
+  kind: 'ssd1306';
+  /**
+   * In base64, or null while it is dark. Each byte is a column of eight pixels, with the top one in the
+   * lowest bit, and goes from left to right through each of the eight lines.
+   */
+  pixels: string | null;
+  /** Brightness, up to 255. */
+  contrast: number;
+}
 
 export interface LcdState {
   kind: 'lcd1602';
@@ -34,6 +49,8 @@ export interface LcdState {
   /** Column and row of the cursor, which can be outside the screen. */
   cursorX: number;
   cursorY: number;
+  /** Whether the program has it on, if it can control it. */
+  backlight?: boolean;
 }
 
 export type DeviceStates = Record<string, DeviceState>;
@@ -55,7 +72,20 @@ export interface DeviceIo {
   at: (time: number, callback: () => void) => void;
 }
 
+/** How a program reaches a part over I2C. Pins are the part's own. */
+export interface I2cPart {
+  address: number;
+  sda: string;
+  scl: string;
+  isOn: () => boolean;
+  /** Called at the start of each transfer. */
+  start: () => void;
+  write: (byte: number) => void;
+  read: () => number;
+}
+
 export interface Device {
+  i2c?: I2cPart;
   /** Called after any pin of the board changed, at a time in microseconds. */
   update: (isHigh: IsHigh, at: number) => void;
   /** What to show, or null if the part looks the same. */
@@ -63,13 +93,18 @@ export interface Device {
 }
 
 export function createDevices(
-  board: Pick<Board, 'isHigh' | 'isLow' | 'onPinChange' | 'time' | 'at' | 'setSignals' | 'slack'>,
+  board: Pick<
+    Board,
+    'isHigh' | 'isLow' | 'onPinChange' | 'time' | 'at' | 'setSignals' | 'setI2c' | 'slack'
+  >,
 ) {
   interface Entry {
     wiring: DeviceWiring;
     device: Device;
     /** What it puts on its pins. */
     driven: Map<string, boolean>;
+    /** Follows the wires of an I2C part. */
+    listen: (() => void) | null;
   }
   let devices = new Map<string, Entry>();
 
@@ -87,8 +122,9 @@ export function createDevices(
   /** Tells the board about every pin that a sensor drives. */
   const sendSignals = () => {
     const signals: Record<string, boolean> = {};
-    for (const { wiring, driven } of devices.values()) {
-      if (driven.size === 0 || !isPowered(wiring)('VCC', 'GND')) continue;
+    for (const { wiring, device, driven } of devices.values()) {
+      if (driven.size === 0) continue;
+      if (!(device.i2c?.isOn() ?? isPowered(wiring)('VCC', 'GND'))) continue;
       for (const [pin, level] of driven) {
         const source = wiring.pins[pin];
         if (typeof source === 'string') signals[source] = level;
@@ -102,7 +138,7 @@ export function createDevices(
     const driven: Entry['driven'] = new Map();
     // It keeps answering after rewiring, but not once it is gone.
     const wiring = () => devices.get(id)?.wiring ?? first;
-    const device = CREATE[first.kind]({
+    const io: DeviceIo = {
       slack: board.slack ?? 0,
       isLow: (pin) => {
         const source = wiring().pins[pin];
@@ -119,13 +155,41 @@ export function createDevices(
         board.at(time, () => {
           if (devices.get(id)?.driven === driven) callback();
         }),
-    });
-    return { wiring: first, device, driven };
+    };
+    const device = CREATE[first.kind](io);
+    const listen = device.i2c ? createI2cWires(device.i2c, io) : null;
+    return { wiring: first, device, driven, listen };
   };
 
   board.onPinChange(() => {
     const at = board.time();
-    for (const { wiring, device } of devices.values()) device.update(isHighAt(wiring), at);
+    for (const { wiring, device, listen } of devices.values()) {
+      device.update(isHighAt(wiring), at);
+      listen?.();
+    }
+  });
+
+  /** The parts that take part in the current transfer. Several can have the same address. */
+  let addressed: I2cPart[] = [];
+  board.setI2c({
+    start: (sda, scl, address) => {
+      addressed = [...devices.values()].flatMap(({ wiring: { pins }, device: { i2c } }) =>
+        i2c?.address === address && pins[i2c.sda] === sda && pins[i2c.scl] === scl && i2c.isOn()
+          ? [i2c]
+          : [],
+      );
+      for (const part of addressed) part.start();
+      return addressed.length > 0;
+    },
+    write: (byte) => {
+      for (const part of addressed) part.write(byte);
+      return addressed.length > 0;
+    },
+    // Without an answer, the wires stay high.
+    read: () => addressed[0]?.read() ?? 0xff,
+    stop: () => {
+      addressed = [];
+    },
   });
 
   return {
@@ -153,6 +217,8 @@ const CREATE: Record<DeviceKind, (io: DeviceIo) => Device> = {
   servo: createServo,
   buzzer: createBuzzer,
   lcd1602: createLcd,
+  lcd1602i2c: createI2cLcd,
+  ssd1306: createOled,
   dht22: createDht,
   hcsr04: createSonar,
 };
@@ -221,125 +287,6 @@ function createBuzzer(): Device {
       }
       rises = 0;
       return { kind: 'buzzer', frequency };
-    },
-  };
-}
-
-const LCD_COLUMNS = 16;
-const LCD_ROWS = 2;
-/** The memory holds more characters per line than are visible, for scrolling. */
-const LCD_LINE = 40;
-const LCD_SECOND_LINE = 0x40;
-const SPACE = 0x20;
-const DATA_PINS = ['D0', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7'];
-
-/** The HD44780 controller of character displays. It is always ready, unlike a real one. */
-function createLcd(): Device {
-  const text = new Uint8Array(0x80).fill(SPACE);
-  const custom = new Uint8Array(64);
-  let address = 0;
-  let writesCustom = false;
-  let isFourBit = false;
-  let firstHalf: number | null = null;
-  let step = 1;
-  let shiftsOnWrite = false;
-  let shift = 0;
-  let on = false;
-  let cursor = false;
-  let blink = false;
-  let wasEnabled = false;
-
-  const scroll = (by: number) => {
-    shift = (shift + by + LCD_LINE) % LCD_LINE;
-  };
-  const advance = (by: number) => {
-    if (writesCustom) {
-      address = (address + by) & 0x3f;
-      return;
-    }
-    const line = address >= LCD_SECOND_LINE ? 1 : 0;
-    const total = LCD_LINE * LCD_ROWS;
-    const position = (line * LCD_LINE + (address % LCD_SECOND_LINE) + by + total) % total;
-    address = Math.floor(position / LCD_LINE) * LCD_SECOND_LINE + (position % LCD_LINE);
-  };
-
-  const write = (value: number) => {
-    if (writesCustom) custom[address] = value & 0x1f;
-    else text[address] = value;
-    advance(step);
-    if (shiftsOnWrite && !writesCustom) scroll(step);
-  };
-
-  // The highest bit that is set says which command it is.
-  const command = (value: number) => {
-    if (value & 0x80) {
-      address = value & 0x7f;
-      writesCustom = false;
-    } else if (value & 0x40) {
-      address = value & 0x3f;
-      writesCustom = true;
-    } else if (value & 0x20) {
-      isFourBit = (value & 0x10) === 0;
-    } else if (value & 0x10) {
-      const by = value & 0x04 ? 1 : -1;
-      if (value & 0x08) scroll(-by);
-      else advance(by);
-    } else if (value & 0x08) {
-      on = (value & 0x04) !== 0;
-      cursor = (value & 0x02) !== 0;
-      blink = (value & 0x01) !== 0;
-    } else if (value & 0x04) {
-      step = value & 0x02 ? 1 : -1;
-      shiftsOnWrite = (value & 0x01) !== 0;
-    } else if (value !== 0) {
-      if (value === 1) {
-        text.fill(SPACE);
-        step = 1;
-      }
-      address = 0;
-      shift = 0;
-      writesCustom = false;
-    }
-  };
-
-  return {
-    update: (isHigh) => {
-      const enabled = isHigh('E');
-      const latches = wasEnabled && !enabled;
-      wasEnabled = enabled;
-      if (!latches || isHigh('RW')) return;
-      const data = DATA_PINS.reduce((sum, pin, bit) => sum + (isHigh(pin) ? 1 << bit : 0), 0);
-      let value = data;
-      if (isFourBit) {
-        if (firstHalf === null) {
-          firstHalf = data & 0xf0;
-          return;
-        }
-        value = firstHalf | (data >> 4);
-        firstHalf = null;
-      }
-      if (isHigh('RS')) write(value);
-      else command(value);
-    },
-    read: (isPowered) => {
-      const characters: number[] = [];
-      for (let row = 0; row < LCD_ROWS; row++) {
-        for (let column = 0; column < LCD_COLUMNS; column++) {
-          const at = row * LCD_SECOND_LINE + ((column + shift) % LCD_LINE);
-          characters.push(text[at] ?? SPACE);
-        }
-      }
-      const position = writesCustom ? 0 : address;
-      return {
-        kind: 'lcd1602',
-        on: on && isPowered('VDD', 'VSS'),
-        characters,
-        custom: [...custom],
-        cursor,
-        blink,
-        cursorX: ((position % LCD_SECOND_LINE) - shift + LCD_LINE) % LCD_LINE,
-        cursorY: position >= LCD_SECOND_LINE ? 1 : 0,
-      };
     },
   };
 }

@@ -26,7 +26,7 @@ void setup() {
 void loop() {}`;
 
 async function add(page: Page, name: string, tag: string) {
-  await page.getByRole('button', { name: `Add ${name}` }).click();
+  await page.getByRole('button', { name: `Add ${name}`, exact: true }).click();
   const part = page.locator('main .part', { has: page.locator(tag) });
   return (await part.getAttribute('data-testid')) ?? '';
 }
@@ -83,7 +83,7 @@ test('a servo turns and a buzzer sounds until stopped', async ({ page }) => {
 });
 
 test('a display shows what a sketch prints', async ({ page }) => {
-  const lcd = await add(page, 'LCD', 'wokwi-lcd1602');
+  const lcd = await add(page, 'LCD 16×2', 'wokwi-lcd1602');
   await connect(page, [
     [`${lcd}:VSS`, 'uno-1:GND.1'],
     [`${lcd}:VDD`, 'uno-1:5V'],

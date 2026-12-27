@@ -4,6 +4,7 @@ import type { DeviceKind, DeviceState, LcdState } from '../sim/devices';
 import type { Level } from '../sim/netlist';
 import { ESP32_PINS, PI_PINS, PICO_PINS, UNO_PINS } from '../sim/pins';
 import { COMPONENTS, type ComponentDefinition, type ComponentId, tagOf } from './components';
+import { oledImage } from './oledImage';
 
 /** How the user has set a part, such as a knob's position. Empty until it is first touched. */
 export type PartState = Record<string, number>;
@@ -387,6 +388,26 @@ const DEFINITIONS = {
     visual: (level, device) => ({
       backlight: glow(level('A'), level('K')) > 0,
       ...lcdScreen(device?.kind === 'lcd1602' && device.on ? device : null),
+    }),
+  },
+  lcdI2c: {
+    label: 'LCD 16×2 (I2C)',
+    category: 'Outputs',
+    tag: 'wokwi-lcd1602',
+    attrs: { pins: 'i2c' },
+    device: { kind: 'lcd1602i2c', pins: ['GND', 'VCC', 'SDA', 'SCL'] },
+    visual: (_, device) => {
+      const state = device?.kind === 'lcd1602' ? device : null;
+      return { backlight: state?.backlight === true, ...lcdScreen(state?.on ? state : null) };
+    },
+  },
+  oled: {
+    label: 'OLED display',
+    category: 'Outputs',
+    tag: 'wokwi-ssd1306',
+    device: { kind: 'ssd1306', pins: ['GND', 'VIN', '3V3', 'DATA', 'CLK'] },
+    visual: (_, device) => ({
+      imageData: oledImage(device?.kind === 'ssd1306' ? device : null),
     }),
   },
   resistor: resistor('220 Ω resistor', 220),

@@ -27,6 +27,8 @@ PROGRAM = "main.py"
 PIN_ACCESS = 25
 LOOP_STEP = 2
 PRINT = 500
+# A byte and its acknowledgement at 100 kHz.
+I2C_BYTE = 90
 # How long a thread runs before others get a turn.
 TURN = 1000
 
@@ -289,6 +291,23 @@ lgpio.gpio_read = read_pin
 lgpio.gpio_write = write_pin
 lgpio.tx_pwm = set_pwm
 lgpio.callback = Callback
+
+def i2c_transfer(address, sent=None, length=0):
+    """Sends bytes to a part, or reads some if there are none to send."""
+    try:
+        if not host.i2cStart(address, sent is None, now()):
+            raise OSError(121, "Remote I/O error")
+        spend(I2C_BYTE)
+        if sent is None:
+            return [host.i2cRead() for _ in range(length)]
+        for byte in sent:
+            host.i2cWrite(byte)
+    finally:
+        host.i2cStop()
+        spend(I2C_BYTE * (length or len(sent)))
+
+
+lgpio.i2c_transfer = i2c_transfer
 sys.modules["lgpio"] = lgpio
 
 

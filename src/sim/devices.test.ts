@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
-import { createDevices, type DeviceWiring, type PinSource } from './devices';
+import type { I2cBus } from './board';
+import { createDevices, type DeviceState, type DeviceWiring, type PinSource } from './devices';
 import { createTimers } from './timers';
 
 function setUp(
@@ -10,6 +11,7 @@ function setUp(
   const low = new Set<string>();
   const timers = createTimers();
   let signals: Record<string, boolean> = {};
+  let i2c: I2cBus | null = null;
   const high = new Set<string>();
   let now = 0;
   let notify = () => {};
@@ -17,6 +19,9 @@ function setUp(
     isHigh: (pin) => high.has(pin),
     isLow: (pin) => low.has(pin),
     at: timers.add,
+    setI2c: (bus) => {
+      i2c = bus;
+    },
     setSignals: (next) => {
       signals = next;
     },
@@ -38,6 +43,13 @@ function setUp(
       now = until;
     },
     signals: () => signals,
+    /** Sends bytes over I2C at pins 1 and 2. Returns whether a part accepted them. */
+    send: (address: number, ...bytes: number[]) => {
+      const isThere = i2c?.start('1', '2', address, false) ?? false;
+      for (const byte of bytes) i2c?.write(byte);
+      i2c?.stop();
+      return isThere;
+    },
     /** Holds a pin low, or lets go of it. */
     hold: (pin: string, isHeld: boolean) => {
       if (isHeld) low.add(pin);
@@ -248,5 +260,104 @@ test('a sensor that is removed while it answers lets go of its pin', () => {
   devices.setWiring([]);
   expect(signals()).toEqual({});
   wait(6000);
+  expect(signals()).toEqual({});
+});
+
+const I2C_LCD = { GND: 0, VCC: 1, SDA: '1', SCL: '2' };
+const OLED = { GND: 0, VIN: 1, '3V3': null, DATA: '1', CLK: '2' };
+
+test('an LCD shows what its I2C adapter receives, one half of a byte at a time', () => {
+  const { send, state } = setUp('lcd1602i2c', I2C_LCD);
+  const half = (value: number) => {
+    for (const byte of [value | 0x08, value | 0x0c, value | 0x08]) send(0x27, byte);
+  };
+  const byte = (value: number, rs = 0) => {
+    half((value & 0xf0) | rs);
+    half(((value << 4) & 0xf0) | rs);
+  };
+  for (const value of [0x30, 0x30, 0x30, 0x20]) half(value);
+  for (const value of [0x28, 0x0c, 0x01, 0x06]) byte(value);
+  for (const character of 'Hi') byte(character.charCodeAt(0), 1);
+  expect(state()).toMatchObject({ on: true, backlight: true, cursorX: 2 });
+  expect(state()).toHaveProperty('characters.0', 72);
+  expect(state()).toHaveProperty('characters.1', 105);
+  send(0x27, 0);
+  expect(state()).toMatchObject({ on: true, backlight: false });
+});
+
+/** The pixels of an OLED display that are lit, as 'x,y'. */
+function litPixels(state: DeviceState | undefined) {
+  if (state?.kind !== 'ssd1306' || state.pixels === null) return null;
+  const columns = atob(state.pixels);
+  return Array.from({ length: 128 * 64 }, (_, i) => [i % 128, Math.floor(i / 128)] as const)
+    .filter(([x, y]) => (columns.charCodeAt((y >> 3) * 128 + x) >> (y & 7)) & 1)
+    .map(([x, y]) => `${x},${y}`);
+}
+
+test('an OLED display shows its memory once it is on', () => {
+  const { send, state } = setUp('ssd1306', OLED);
+  send(0x3c, 0x00, 0x20, 0x00, 0xa1, 0xc8, 0x21, 10, 11, 0x22, 1, 2);
+  // Four bytes fill the window of two columns and two lines, and the fifth starts again.
+  send(0x3c, 0x40, 0x00, 0x01, 0x80, 0x00, 0x02);
+  expect(litPixels(state())).toBeNull();
+  // A command can also arrive in parts, each after its own control byte.
+  send(0x3c, 0x80, 0x8d, 0x80, 0x14);
+  send(0x3c, 0x00, 0xaf);
+  expect(litPixels(state())).toEqual(['11,8', '10,9', '10,23']);
+  send(0x3c, 0x00, 0xc0);
+  expect(litPixels(state())).toEqual(['10,40', '10,54', '11,55']);
+  send(0x3c, 0x00, 0xa7);
+  expect(litPixels(state())).toHaveLength(128 * 64 - 3);
+});
+
+test('a part answers only at its address, on its pins and with power', () => {
+  expect(setUp('ssd1306', OLED).send(0x3c)).toBe(true);
+  expect(setUp('ssd1306', OLED).send(0x3d)).toBe(false);
+  expect(setUp('ssd1306', { ...OLED, VIN: null }).send(0x3c)).toBe(false);
+  expect(setUp('ssd1306', { ...OLED, VIN: null, '3V3': 1 }).send(0x3c)).toBe(true);
+  expect(setUp('ssd1306', { ...OLED, DATA: '2', CLK: '1' }).send(0x3c)).toBe(false);
+});
+
+test('a part also follows a program that sets the I2C pins itself', () => {
+  const { hold, signals, state } = setUp('lcd1602i2c', I2C_LCD);
+  const isDataLow = () => signals()['1'] === false;
+  const clock = () => {
+    hold('2', false);
+    const isLow = isDataLow();
+    hold('2', true);
+    return isLow;
+  };
+  const start = () => {
+    hold('1', false);
+    hold('2', false);
+    hold('1', true);
+    hold('2', true);
+  };
+  /** Sends a byte, and returns whether it was acknowledged. */
+  const send = (byte: number) => {
+    for (let bit = 7; bit >= 0; bit--) {
+      hold('1', ((byte >> bit) & 1) === 0);
+      clock();
+    }
+    hold('1', false);
+    return clock();
+  };
+  const stop = () => {
+    hold('1', true);
+    hold('2', false);
+    hold('1', false);
+  };
+  start();
+  expect(send(0x27 << 1)).toBe(true);
+  expect(send(0x05)).toBe(true);
+  expect(state()).toMatchObject({ backlight: false });
+  start();
+  expect(send((0x27 << 1) | 1)).toBe(true);
+  expect(Array.from({ length: 8 }, () => (clock() ? 0 : 1)).join('')).toBe('00000101');
+  clock();
+  stop();
+  start();
+  expect(send(0x26 << 1)).toBe(false);
+  stop();
   expect(signals()).toEqual({});
 });

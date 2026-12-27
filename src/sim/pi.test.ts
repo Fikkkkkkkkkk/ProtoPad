@@ -227,3 +227,21 @@ adafruit_dht.DHT22(board.D4).measure()
   expect(pi.readSerial()).toMatch(/^-7.5 83.0\n/);
   expect(pi.end?.()?.message).toContain('DHT sensor not found');
 });
+
+test('reaches parts over I2C, and reports an address without one', async () => {
+  const pi = start(`
+from smbus2 import SMBus, i2c_msg
+with SMBus(1) as bus:
+    bus.write_byte(0x27, 0x05)
+    print(bus.read_byte(0x27))
+    bus.i2c_rdwr(i2c_msg.write(0x27, [0x08, 0x0B]))
+    bus.write_byte(0x30, 0)
+`);
+  const pins = { VCC: 1, GND: 0, SDA: 'GPIO2', SCL: 'GPIO3' };
+  const devices = createDevices(pi);
+  devices.setWiring([{ id: 'lcd', kind: 'lcd1602i2c', pins }]);
+  await run(pi, 200);
+  expect(pi.readSerial()).toMatch(/^5\n/);
+  expect(pi.end?.()?.message).toContain('Remote I/O error');
+  expect(devices.read().lcd).toMatchObject({ backlight: true });
+});

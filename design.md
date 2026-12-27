@@ -157,6 +157,9 @@ circuit, but has its own undo history in the editor.
    connected to and reports an angle, a pitch or the text. `src/sound.ts` plays the pitch.
    Sensors (`src/sim/sensors.ts`) also answer: they drive a pin at exact moments, for which each board
    offers `at` and `setSignals`. This is how the DHT22 sends its bits and the HC-SR04 its echo.
+   Displays with I2C (`src/sim/displays.ts`) get whole bytes from the board's I2C hardware through `setI2c`.
+   Only parts on the pins that the program uses, with power and the right address, answer. Some programs set
+   the pins themselves, as the Pico's `Wire` does to look for parts. `src/sim/i2cWires.ts` follows those.
 5. Stop terminates the worker.
 6. Pressing a button or rewiring changes the netlist. The levels at the board's input pins go back to
    the worker, which also applies the internal pull-ups that `avr8js` lacks.
@@ -186,7 +189,7 @@ checker then asks for its emulator in the worker and its compiler in `server/com
 **ESP32 (`src/sim/esp32.ts`):**
 
 - The emulator is `esp32sim` (MIT), written in Rust and built to WebAssembly. `emulator/` wraps the parts we
-  need of one tested version: pins, PWM, analog inputs and the serial port. The result and the chip's own
+  need of one tested version: pins, PWM, analog inputs, I2C and the serial port. The result and the chip's own
   start-up code (Apache 2.0) are in `src/sim/esp32/`, so that only changing it needs Rust.
 - Each instruction counts as 8 clock cycles, and sketches are compiled for 80 MHz. Otherwise a sketch that
   never pauses ran at a tenth of real time. Timers, PWM and serial keep their real speed.
@@ -214,7 +217,8 @@ checker then asks for its emulator in the worker and its compiler in `server/com
 - A program can end, unlike a sketch. The simulation then stops, and an error is shown at its line.
 - With `lgpio`, `gpiozero` rounds PWM to whole percents. So servos move in steps of about 18 degrees.
 - `adafruit_dht.py` and `board.py` are our own versions of Adafruit's library for the DHT22, on the same virtual pins.
-- Pins outside programs' reach, such as I2C, SPI and the serial pins, only work as plain GPIO.
+- `smbus2.py` is our own version of `smbus2` and `smbus`, for I2C at GPIO 2 and 3. SPI and the serial pins only
+  work as plain GPIO.
 
 `src/sim/outputs.ts` carries out PWM signals for this board and the ESP32.
 

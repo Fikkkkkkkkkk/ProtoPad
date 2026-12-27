@@ -1,0 +1,221 @@
+{
+  "version": 4,
+  "name": "Thermometer with a display: Arduino Uno",
+  "parts": [
+    {
+      "id": "board",
+      "type": "uno",
+      "x": 0,
+      "y": 100
+    },
+    {
+      "id": "sensor",
+      "type": "dht22",
+      "x": 160,
+      "y": -60
+    },
+    {
+      "id": "display",
+      "type": "oled",
+      "x": 380,
+      "y": 130
+    }
+  ],
+  "wires": [
+    {
+      "id": "sensor:SDA board:2",
+      "from": {
+        "partId": "sensor",
+        "pin": "SDA"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "2"
+      },
+      "points": [
+        {
+          "x": 186,
+          "y": 80
+        },
+        {
+          "x": 260,
+          "y": 80
+        }
+      ],
+      "color": "blue"
+    },
+    {
+      "id": "sensor:GND board:GND.1",
+      "from": {
+        "partId": "sensor",
+        "pin": "GND"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "GND.1"
+      },
+      "points": [
+        {
+          "x": 206,
+          "y": 90
+        },
+        {
+          "x": 130,
+          "y": 90
+        }
+      ],
+      "color": "black"
+    },
+    {
+      "id": "sensor:VCC board:5V",
+      "from": {
+        "partId": "sensor",
+        "pin": "VCC"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "5V"
+      },
+      "points": [
+        {
+          "x": 176,
+          "y": 70
+        },
+        {
+          "x": -50,
+          "y": 70
+        },
+        {
+          "x": -50,
+          "y": 330
+        },
+        {
+          "x": 180,
+          "y": 330
+        }
+      ],
+      "color": "red"
+    },
+    {
+      "id": "display:DATA board:A4",
+      "from": {
+        "partId": "display",
+        "pin": "DATA"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "A4"
+      },
+      "points": [
+        {
+          "x": 418,
+          "y": 110
+        },
+        {
+          "x": 350,
+          "y": 110
+        },
+        {
+          "x": 350,
+          "y": 330
+        },
+        {
+          "x": 270,
+          "y": 330
+        }
+      ],
+      "color": "yellow"
+    },
+    {
+      "id": "display:CLK board:A5",
+      "from": {
+        "partId": "display",
+        "pin": "CLK"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "A5"
+      },
+      "points": [
+        {
+          "x": 427.4,
+          "y": 100
+        },
+        {
+          "x": 340,
+          "y": 100
+        },
+        {
+          "x": 340,
+          "y": 320
+        },
+        {
+          "x": 280,
+          "y": 320
+        }
+      ],
+      "color": "green"
+    },
+    {
+      "id": "display:VIN board:5V",
+      "from": {
+        "partId": "display",
+        "pin": "VIN"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "5V"
+      },
+      "points": [
+        {
+          "x": 477.4,
+          "y": 90
+        },
+        {
+          "x": 360,
+          "y": 90
+        },
+        {
+          "x": 360,
+          "y": 340
+        },
+        {
+          "x": 180,
+          "y": 340
+        }
+      ],
+      "color": "red"
+    },
+    {
+      "id": "display:GND board:GND.2",
+      "from": {
+        "partId": "display",
+        "pin": "GND"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "GND.2"
+      },
+      "points": [
+        {
+          "x": 487.8,
+          "y": 80
+        },
+        {
+          "x": 370,
+          "y": 80
+        },
+        {
+          "x": 370,
+          "y": 350
+        },
+        {
+          "x": 190,
+          "y": 350
+        }
+      ],
+      "color": "black"
+    }
+  ],
+  "sketch": "// Shows the temperature and humidity. To change them, click the sensor and move its sliders.\n#include <Adafruit_GFX.h>\n#include <Adafruit_SSD1306.h>\n#include <DHT.h>\n#include <Wire.h>\n\nconst int SENSOR = 2;\nDHT dht(SENSOR, DHT22);\nAdafruit_SSD1306 display(128, 64, &Wire, -1);\n\nvoid setup() {\n  Serial.begin(9600);\n  dht.begin();\n  if (!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) {\n    Serial.println(\"The display cannot start.\");\n  }\n  display.setTextColor(SSD1306_WHITE);\n  display.clearDisplay();\n  display.print(\"Measuring...\");\n  display.display();\n}\n\nvoid loop() {\n  // The sensor needs two seconds between measurements.\n  delay(2000);\n  float temperature = dht.readTemperature();\n  float humidity = dht.readHumidity();\n\n  display.clearDisplay();\n  display.setCursor(0, 0);\n  if (isnan(temperature) || isnan(humidity)) {\n    display.setTextSize(1);\n    display.print(\"No sensor\");\n  } else {\n    display.setTextSize(3);\n    display.print(temperature, 1);\n    display.setTextSize(2);\n    display.println(\" C\");\n    display.setCursor(0, 32);\n    display.print(humidity, 0);\n    display.print(\" %\");\n    // A bar that is full at 100 %.\n    display.drawRect(0, 54, 128, 10, SSD1306_WHITE);\n    display.fillRect(2, 56, humidity * 1.24, 6, SSD1306_WHITE);\n  }\n  display.display();\n}\n"
+}

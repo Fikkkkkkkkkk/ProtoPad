@@ -1,5 +1,5 @@
-import { GPIOPinState, Simulator, USBCDC } from 'rp2040js';
-import type { Board, PinInputs, PinLevels } from './board';
+import { GPIOPinState, I2CMode, Simulator, USBCDC } from 'rp2040js';
+import type { Board, I2cBus, PinInputs, PinLevels } from './board';
 import { BOOTROM, callBootrom } from './bootrom';
 import { createMeter } from './meter';
 import { PICO_GPIOS, picoPin } from './pins';
@@ -22,6 +22,10 @@ const ANALOG_MAX = 4095;
 const TEMPERATURE_READING = Math.round((0.706 / 3.3) * ANALOG_MAX);
 /** Keeps text back until the program has read what came before. */
 const RECEIVE_LIMIT = 256;
+
+/** The function of a pin that is connected to I2C. */
+const I2C_FUNCTION = 3;
+const I2C_BYTE_BEATS = 9;
 
 const isHigh = (state: GPIOPinState) => state === GPIOPinState.High;
 const isOutput = (state: GPIOPinState) => isHigh(state) || state === GPIOPinState.Low;
@@ -49,6 +53,37 @@ export function createPico(program: string): Board {
   const decoder = new TextDecoder();
   const usb = new USBCDC(mcu.usbCtrl);
   usb.onSerialData = (bytes) => sent.push(...bytes);
+
+  let i2c: I2cBus | null = null;
+  mcu.i2c.forEach((controller, index) => {
+    /** Pins come in fours: data and clock of the first controller, then of the second. */
+    const pinOf = (isClock: boolean) => {
+      const role = index * 2 + Number(isClock);
+      const gpio = PICO_GPIOS.find(
+        (n) => n % 4 === role && mcu.gpio[n]?.functionSelect === I2C_FUNCTION,
+      );
+      return gpio === undefined ? '' : picoPin(gpio);
+    };
+    /** A byte and its acknowledgement take nine beats of the clock that the program has set. */
+    const afterByte = (callback: () => void) => {
+      const beat = (controller.sclLowPeriod + controller.sclHighPeriod) / mcu.clkSys;
+      clock.createAlarm(callback).schedule(I2C_BYTE_BEATS * beat * 1e9);
+    };
+    controller.onStart = () => controller.completeStart();
+    controller.onConnect = (address, mode) =>
+      afterByte(() => {
+        const isRead = mode === I2CMode.Read;
+        const answers = i2c?.start(pinOf(false), pinOf(true), address, isRead);
+        controller.completeConnect(answers ?? false);
+      });
+    controller.onWriteByte = (byte) =>
+      afterByte(() => controller.completeWrite(i2c?.write(byte) ?? false));
+    controller.onReadByte = () => afterByte(() => controller.completeRead(i2c?.read() ?? 0xff));
+    controller.onStop = () => {
+      i2c?.stop();
+      controller.completeStop();
+    };
+  });
 
   const listeners: (() => void)[] = [];
   let inputs: PinInputs = {};
@@ -134,6 +169,9 @@ export function createPico(program: string): Board {
     setSignals: (next) => {
       signals = next;
       applyAll();
+    },
+    setI2c: (bus) => {
+      i2c = bus;
     },
     at: (time, callback) => {
       clock.createAlarm(callback).schedule(Math.max(0, time * 1000 - clock.nanos));

@@ -1,10 +1,11 @@
 import { loadPyodide } from 'pyodide';
-import type { Board, PinInputs, ProgramEnd } from './board';
+import type { Board, I2cBus, PinInputs, ProgramEnd } from './board';
 import { createOutputs } from './outputs';
 import adafruitDht from './pi/adafruit_dht.py?raw';
 import boardPins from './pi/board.py?raw';
 import kernel from './pi/kernel.py?raw';
 import rpiGpio from './pi/rpi_gpio.py?raw';
+import smbus from './pi/smbus2.py?raw';
 import { PI_GPIOS, piPin } from './pins';
 import { createTimers } from './timers';
 
@@ -29,6 +30,8 @@ interface Task {
   destroy: () => void;
 }
 
+const SDA = piPin(2);
+const SCL = piPin(3);
 /** Where `server/pyodidePlugin.ts` puts Python. */
 const PYTHON_PATH = '/pyodide/';
 /** Where Raspberry Pi OS keeps Python libraries, which shows in error messages. */
@@ -89,6 +92,8 @@ export async function preparePi(files: PiFiles): Promise<(program: string) => Bo
     outputs.advanceTo(time);
   };
 
+  let i2c: I2cBus | null = null;
+
   const host = {
     now: () => now,
     token: (): Token => ({ resolve: null, wasWoken: false, deadline: Number.POSITIVE_INFINITY }),
@@ -142,6 +147,13 @@ export async function preparePi(files: PiFiles): Promise<(program: string) => Bo
       advance(at);
       return read(gpio);
     },
+    i2cStart: (address: number, isRead: boolean, at: number) => {
+      advance(at);
+      return i2c?.start(SDA, SCL, address, isRead) ?? false;
+    },
+    i2cWrite: (byte: number) => i2c?.write(byte) ?? false,
+    i2cRead: () => i2c?.read() ?? 0xff,
+    i2cStop: () => i2c?.stop(),
     write: (text: string) => {
       printed += text;
     },
@@ -160,6 +172,8 @@ export async function preparePi(files: PiFiles): Promise<(program: string) => Bo
   python.FS.writeFile(`${LIBRARIES}/RPi/GPIO.py`, rpiGpio);
   python.FS.writeFile(`${LIBRARIES}/adafruit_dht.py`, adafruitDht);
   python.FS.writeFile(`${LIBRARIES}/board.py`, boardPins);
+  // The older library has the same functions.
+  for (const name of ['smbus', 'smbus2']) python.FS.writeFile(`${LIBRARIES}/${name}.py`, smbus);
   python.registerJsModule('host', host);
   await python.runPythonAsync(kernel);
   const pinChanged = python.globals.get('pin_changed') as (
@@ -247,6 +261,9 @@ export async function preparePi(files: PiFiles): Promise<(program: string) => Bo
             if (level !== undefined) signals.set(gpio, level);
           }
         });
+      },
+      setI2c: (bus) => {
+        i2c = bus;
       },
       at: timers.add,
       isHigh: outputs.isHigh,

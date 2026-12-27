@@ -18,13 +18,14 @@ a copy in `.tools\bin`.
 The compilers go into `.tools` in this folder, which Git ignores. Each board has its own folder there. Run
 the commands below in a new terminal in this folder, and close it afterwards, as they change where
 `arduino-cli` keeps its files. The first ones are for the Uno, and for the
-libraries `Servo`, `LiquidCrystal` and `DHT`:
+libraries for servos, displays and the DHT22:
 
 ```powershell
 $env:ARDUINO_DIRECTORIES_USER = "$PWD\.tools"
 $env:ARDUINO_DIRECTORIES_DATA = "$PWD\.tools\uno"
 arduino-cli core install arduino:avr
 arduino-cli lib install Servo LiquidCrystal "DHT sensor library" "Adafruit Unified Sensor"
+arduino-cli lib install "Adafruit SSD1306" "Adafruit GFX Library" "Adafruit BusIO" "LiquidCrystal I2C"
 ```
 
 Then start ProtoPad:
@@ -39,8 +40,22 @@ npm run dev
 ProtoPad keeps the open project in the browser, which forgets it if you clear the site's data. **Save** (Ctrl+S)
 writes it to a file ending in `.protopad.json` among your downloads, and **Open** reads one back. Before **New**,
 **Open** or an example replaces a project with changes that are in no file, ProtoPad asks. **Examples** has a blinking
-LED for each board, a button that controls an LED, and three circuits
-with sensors. To change what a sensor measures, click it and move its slider.
+LED for each board, a button that controls an LED, and four circuits
+with sensors, one of them with a display. To change what a sensor measures, click it and move its slider.
+
+## Displays over I2C
+
+The OLED display answers at address `0x3C` and the LCD at `0x27`. Both can share the same two pins:
+
+| Board          | SDA (`Data` on the OLED) | SCL (`Clk` on the OLED) |
+| -------------- | ------------------------ | ----------------------- |
+| Uno            | A4                       | A5                      |
+| Pico           | GP4                      | GP5                     |
+| ESP32          | D21                      | D22                     |
+| Raspberry Pi 4 | GPIO2                    | GPIO3                   |
+
+Sketches can use `Adafruit_SSD1306` and `LiquidCrystal_I2C`. Python has `smbus2` and `smbus`, but no libraries for
+displays.
 
 ## Other boards
 

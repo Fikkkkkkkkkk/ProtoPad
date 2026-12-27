@@ -1,4 +1,4 @@
-import type { Board, PinInputs } from './board';
+import type { Board, I2cBus, PinInputs } from './board';
 import { createOutputs } from './outputs';
 import { ESP32_GPIOS } from './pins';
 import { createTimers } from './timers';
@@ -36,6 +36,15 @@ interface Emulator {
   send_serial: (text: number, length: number) => void;
 }
 
+/** What `emulator/src/lib.rs` calls when the program uses I2C. Pins are GPIO numbers. */
+interface I2cImports {
+  [name: string]: WebAssembly.ImportValue;
+  host_i2c_start: (sda: number, scl: number, address: number, isRead: number) => number;
+  host_i2c_write: (byte: number) => number;
+  host_i2c_read: () => number;
+  host_i2c_stop: () => void;
+}
+
 /** The emulator counts time in these cycles, also for programs that run the chip at a lower speed. */
 const CYCLES_PER_MICROSECOND = 240;
 /**
@@ -68,7 +77,17 @@ export async function loadEsp32(program: string): Promise<Board> {
 
 /** Emulates an ESP32. The program is the contents of its flash, in base64. */
 export function createEsp32(program: string, files: Esp32Files): Board {
-  const emulator = instantiate(files.emulator);
+  const pins = Object.entries(ESP32_GPIOS);
+  const names = new Map(pins.map(([name, gpio]) => [gpio, name]));
+  let i2c: I2cBus | null = null;
+  const pinOf = (gpio: number) => names.get(gpio) ?? '';
+  const emulator = instantiate(files.emulator, {
+    host_i2c_start: (sda, scl, address, isRead) =>
+      Number(i2c?.start(pinOf(sda), pinOf(scl), address, isRead === 1) ?? false),
+    host_i2c_write: (byte) => Number(i2c?.write(byte) ?? false),
+    host_i2c_read: () => i2c?.read() ?? 0xff,
+    host_i2c_stop: () => i2c?.stop(),
+  });
   const { memory } = emulator;
   /** Copies data into the emulator's memory, which it frees after use. */
   const put = (data: Uint8Array) => {
@@ -87,8 +106,6 @@ export function createEsp32(program: string, files: Esp32Files): Board {
   if (flash.length > FLASH_BYTES) throw new Error('The program does not fit on the ESP32');
   if (emulator.start(...put(files.rom), ...put(flash), CYCLES_PER_INSTRUCTION)) throw fail();
 
-  const pins = Object.entries(ESP32_GPIOS);
-  const names = new Map(pins.map(([name, gpio]) => [gpio, name]));
   const outputs = createOutputs(Object.keys(ESP32_GPIOS));
 
   /** Learns which pins are outputs, and which of them have a PWM signal. */
@@ -183,6 +200,9 @@ export function createEsp32(program: string, files: Esp32Files): Board {
       signals = next;
       applyInputs();
     },
+    setI2c: (bus) => {
+      i2c = bus;
+    },
     at: timers.add,
     slack: SLACK,
     isHigh: outputs.isHigh,
@@ -196,9 +216,10 @@ export function createEsp32(program: string, files: Esp32Files): Board {
  * Prepares the emulator. It turns busy parts of a program into small WebAssembly modules, which it
  * asks JavaScript to add to its table of functions.
  */
-function instantiate(module: WebAssembly.Module): Emulator {
+function instantiate(module: WebAssembly.Module, i2c: I2cImports): Emulator {
   const free: number[] = [];
   const imports = {
+    ...i2c,
     host_jit_compile: (at: number, length: number) => {
       const code = new Uint8Array(emulator.memory.buffer, at, length).slice();
       const table = emulator.__indirect_function_table;
