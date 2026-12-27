@@ -120,6 +120,7 @@ export function createOutputs(names: string[]) {
       }
       return levels;
     },
+    isPwm: (name: string) => Boolean(byName.get(name)?.pwm),
     isOutput: (name: string) => byName.get(name)?.isOutput === true,
     isHigh: (name: string) => {
       const pin = byName.get(name);

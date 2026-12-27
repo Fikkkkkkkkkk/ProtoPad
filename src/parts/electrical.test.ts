@@ -346,3 +346,14 @@ test('chained lights share the pin of the first, and know how many come before',
   const loop = ['pixel1:DOUT pixel2:DIN', 'pixel2:DOUT pixel1:DIN'];
   expect(wiring(loop).map(([, pin]) => pin)).toEqual([null, null, null]);
 });
+
+test('a remote reaches receivers without wires', () => {
+  const wired = circuit(['uno', 'irRemote', 'irReceiver'], ['uno:2 irReceiver:DAT']);
+  const heard = (controls: Controls) =>
+    deviceWiring(wired, { id: 'uno', levels: {} }, controls).map(({ kind, settings }) => [
+      kind,
+      settings,
+    ]);
+  expect(heard({})).toEqual([['irReceiver', { code: 0 }]]);
+  expect(heard({ irRemote: { code: 0xa2 } })).toEqual([['irReceiver', { code: 0xa2 }]]);
+});

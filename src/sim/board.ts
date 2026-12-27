@@ -26,6 +26,16 @@ export interface I2cBus {
   stop: () => void;
 }
 
+/** Pins of a board that its SPI hardware uses. Empty for those that it does not. */
+export interface SpiWires {
+  sck: string;
+  mosi: string;
+  miso: string;
+}
+
+/** Sends a byte to the parts on these pins, and returns what they answer. */
+export type SpiTransfer = (wires: SpiWires, byte: number) => number;
+
 /** An emulated board running a program. Time is in microseconds, because clock speeds differ. */
 export interface Board {
   /** Runs for at least this long and returns how long it ran. */
@@ -44,6 +54,8 @@ export interface Board {
   isHigh: (pin: string) => boolean;
   /** Connects the parts that the program reaches over I2C. */
   setI2c: (bus: I2cBus) => void;
+  /** Connects the parts that the program reaches over SPI. */
+  setSpi: (transfer: SpiTransfer) => void;
   /**
    * Calls back with the bits of each message for color lights, on boards whose emulator sends these
    * as a whole. The pulses of such a message do not have the right length.

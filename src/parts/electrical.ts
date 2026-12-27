@@ -157,6 +157,11 @@ export function deviceWiring(
     }
   };
 
+  const sent = circuit.parts.map(({ id, type }) =>
+    partDef(type).isRemote ? (controls[id]?.code ?? 0) : 0,
+  );
+  const heard = { code: sent.find((code) => code !== 0) ?? 0 };
+
   return circuit.parts.flatMap(({ id, type }) => {
     const { device, settings, controls: operated } = partDef(type);
     if (!device) return [];
@@ -168,6 +173,7 @@ export function deviceWiring(
       const source = { ...wiring.pins, [input]: sourceOf(at) };
       return { ...wiring, pins: source, settings: { count, skip } };
     }
+    if (device.hearsRemote) return { ...wiring, settings: heard };
     if (!settings && !operated) return wiring;
     return { ...wiring, settings: { ...controls[id], ...settingsOf(type, controls[id]) } };
   });

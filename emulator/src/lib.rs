@@ -3,10 +3,11 @@
 //! JavaScript passes data in through `alloc`. Functions with a list as result keep it here and return
 //! its length in numbers. It starts at `result`, and stays there until the next call.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 
 use esp32::Machine;
 use esp_periph::{i2c::I2cDevice, Device};
+use esp_soc::board::{BoardEdge, SpiPins};
 use esp_soc::{BoardModel, LoadKind, SocBus, Stop, StopRequest};
 use xtensa_lx7::Core;
 
@@ -36,7 +37,7 @@ const DEEP_SLEEP_PULL_DOWNS: [(usize, u32, u32); 12] = [
     (33, 0x3ff4_848c, 28),
 ];
 
-// Parts on an I2C bus are simulated in JavaScript. Pins are the ones that the program has chosen.
+// Parts are simulated in JavaScript. Pins are the ones that the program has chosen.
 #[link(wasm_import_module = "env")]
 extern "C" {
     /// Returns 1 if a part has this address.
@@ -45,6 +46,21 @@ extern "C" {
     fn host_i2c_write(byte: u32) -> u32;
     fn host_i2c_read() -> u32;
     fn host_i2c_stop();
+    /// The program made a pin an output or an input. Always followed by `host_pins_changed`.
+    fn host_output(pin: u32, is_output: u32);
+    /// An output pin changed, at a clock cycle.
+    fn host_level(cycle: f64, pin: u32, level: u32);
+    /// All changes of a moment have been told.
+    fn host_pins_changed();
+    /// Sends a byte over SPI and returns the answer. Pins that it does not use are `NO_PIN`.
+    fn host_spi(sck: u32, mosi: u32, miso: u32, byte: u32) -> u32;
+}
+
+const NO_PIN: u32 = u32::MAX;
+
+/// The first pin of a mask.
+fn first_pin(pins: u64) -> u32 {
+    if pins == 0 { NO_PIN } else { pins.trailing_zeros() }
 }
 
 /// Passes on what happens on one pair of pins. The emulator tells a device of its own pins only.
@@ -53,7 +69,8 @@ struct HostI2c {
     scl: u8,
 }
 
-// SAFETY, for all calls: `esp32.ts` provides these functions, and they do not call back.
+// SAFETY, for all calls: `esp32.ts` provides these functions. All they may call back is `drive`, which
+// does not touch the emulator.
 impl I2cDevice for HostI2c {
     fn pins(&self) -> Option<(u8, u8)> {
         Some((self.sda, self.scl))
@@ -91,18 +108,56 @@ const RMT_CONF0: u32 = 0x20;
 const RMT_STATUS: u32 = 0x60;
 const RMT_IS_RUNNING: u32 = 1 << 24;
 
-/// Notices when the RMT starts, and keeps what it has sent.
-struct RmtWatcher(StopRequest);
+/// Passes on what happens at the pins while the program runs, so that parts react before it goes on.
+/// It also notices when the RMT starts, and keeps what that has sent.
+struct HostBoard {
+    stop: StopRequest,
+    /// The pins that are outputs.
+    enabled: u64,
+    cycle: u64,
+}
 
-impl BoardModel for RmtWatcher {
+impl BoardModel for HostBoard {
     fn name(&self) -> &'static str {
         "protopad"
     }
-    fn gpio_output_at(&mut self, _: u64, changes: &[(u8, bool)], _: u64, _: u64) {
+    fn gpio_output_at(&mut self, cycle: u64, changes: &[(u8, bool)], enabled: u64, _: u64) {
+        self.cycle = cycle;
+        let turned = self.enabled ^ enabled;
+        self.enabled = enabled;
+        for pin in (0..PINS as u32).filter(|pin| turned & (1 << pin) != 0) {
+            unsafe { host_output(pin, (enabled >> pin & 1) as u32) }
+        }
+        for &(pin, level) in changes {
+            unsafe { host_level(cycle as f64, pin.into(), level.into()) }
+        }
+        unsafe { host_pins_changed() }
         // The start of a message changes a pin. `run` then looks whether it was one.
         if !changes.is_empty() {
-            self.0.request();
+            self.stop.request();
         }
+    }
+    fn take_edges(&mut self) -> Vec<BoardEdge> {
+        let cycle = self.cycle;
+        let driven = DRIVEN.take().into_iter();
+        driven.map(|(pin, level)| BoardEdge { cycle, pin, level }).collect()
+    }
+    fn released_inputs(&mut self) -> Vec<u8> {
+        RELEASED.take()
+    }
+    fn uses_spi_pins(&self) -> bool {
+        true
+    }
+    fn spi_transfer_pins(&mut self, _: u8, pins: SpiPins, tx: &[u8], rx_len: usize) -> Vec<u8> {
+        let (sck, mosi) = (first_pin(pins.sclk), first_pin(pins.mosi));
+        let miso = pins.miso.map_or(NO_PIN, u32::from);
+        let mut answers: Vec<u8> = (0..tx.len().max(rx_len))
+            .map(|i| unsafe {
+                host_spi(sck, mosi, miso, tx.get(i).copied().unwrap_or(0xff).into()) as u8
+            })
+            .collect();
+        answers.truncate(rx_len);
+        answers
     }
     fn rmt_frame(&mut self, pin: u8, bits: &[bool]) {
         MESSAGES.with_borrow_mut(|messages| messages.push((pin, bits.to_vec())));
@@ -124,6 +179,11 @@ struct Emulator {
 thread_local! {
     static EMULATOR: RefCell<Option<Emulator>> = const { RefCell::new(None) };
     static MESSAGES: RefCell<Vec<(u8, Vec<bool>)>> = const { RefCell::new(Vec::new()) };
+    /// What parts did to pins while the program ran, which the emulator has not taken yet.
+    static DRIVEN: RefCell<Vec<(u8, bool)>> = const { RefCell::new(Vec::new()) };
+    static RELEASED: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    /// Pins that `drive` changed, so that `Emulator::applied` is not right for them. One bit each.
+    static TOUCHED: Cell<u64> = const { Cell::new(0) };
     static RESULT: RefCell<Vec<f64>> = const { RefCell::new(Vec::new()) };
     static MESSAGE: RefCell<String> = const { RefCell::new(String::new()) };
 }
@@ -199,8 +259,7 @@ pub extern "C" fn start(
     if let Err(reason) = prepared {
         return fail(reason);
     }
-    machine.bus.gpio_events = Some(Vec::new());
-    machine.bus.board = Box::new(RmtWatcher(machine.stop_request()));
+    machine.bus.board = Box::new(HostBoard { stop: machine.stop_request(), enabled: 0, cycle: 0 });
     machine.bus.attach_board_devices();
     machine.boot_rom();
     attach_i2c(&mut machine);
@@ -227,7 +286,6 @@ pub extern "C" fn run(cycles: u32) -> u32 {
                 Stop::SwReset => {
                     machine.reboot();
                     attach_i2c(machine);
-                    machine.bus.gpio_events.get_or_insert_default();
                     emulator.applied = [None; PINS];
                     emulator.apply_inputs();
                     return 0;
@@ -248,17 +306,23 @@ pub extern "C" fn cycles() -> f64 {
     with(|emulator| emulator.machine.bus.cycles as f64)
 }
 
-/// Lists the changes of output pins since the previous call: clock cycle, pin, and 1 for high. The
-/// emulator does not list those of PWM signals, which `pins` describes.
+/// Puts a level on a pin at once, or lets go of it if that is less than 0. This is for parts that react
+/// while `run` works. Afterwards, `set_input` has to give the same level.
 #[no_mangle]
-pub extern "C" fn changes() -> usize {
-    let events = with(|emulator| {
-        let events = emulator.machine.bus.gpio_events.as_mut();
-        events.map(std::mem::take).unwrap_or_default()
+pub extern "C" fn drive(pin: u8, level: f64) {
+    TOUCHED.set(TOUCHED.get() | 1 << pin);
+    DRIVEN.with_borrow_mut(|driven| {
+        driven.retain(|(other, _)| *other != pin);
+        if level >= 0.0 {
+            driven.push((pin, level >= 0.5));
+        }
     });
-    give(events.into_iter().flat_map(|(cycle, pin, level)| {
-        [cycle as f64, f64::from(pin), f64::from(u8::from(level))]
-    }))
+    RELEASED.with_borrow_mut(|released| {
+        released.retain(|other| *other != pin);
+        if level < 0.0 {
+            released.push(pin);
+        }
+    });
 }
 
 /// Lists three numbers for each pin: whether it is an output, the frequency of its PWM signal or 0
@@ -325,6 +389,10 @@ impl Emulator {
     }
 
     fn apply_inputs(&mut self) {
+        // What these say is in the inputs too.
+        DRIVEN.take();
+        RELEASED.take();
+        let touched = TOUCHED.take();
         let bus = &mut self.machine.bus;
         for (pin, input) in self.inputs.iter().enumerate() {
             // Pins without an analog input refuse this.
@@ -336,7 +404,7 @@ impl Emulator {
                     .find(|(deep_sleep_pin, ..)| *deep_sleep_pin == pin)
                     .map(|&(_, register, bit)| bus.periph.read32(register) & (1 << bit) == 0),
             };
-            if level == self.applied[pin] {
+            if level == self.applied[pin] && touched & (1 << pin) == 0 {
                 continue;
             }
             self.applied[pin] = level;

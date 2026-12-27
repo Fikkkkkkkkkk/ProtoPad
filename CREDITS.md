@@ -12,6 +12,7 @@ They are licensed under
 [Creative Commons Attribution-ShareAlike 3.0 Unported](https://creativecommons.org/licenses/by-sa/3.0/),
 and so are our changed versions, the `visual.svg` files in the table. Whoever shares them must credit Fritzing and keep
 this licence. It covers the drawings, not the rest of ProtoPad's code.
+The pictures in `docs/images/` show these drawings, so they are under the same licence.
 
 | Component                        | Original in `svg/core/breadboard/` | Part, by                                                | Changes beyond scale and clean-up                                                                                                     |
 | -------------------------------- | ---------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |

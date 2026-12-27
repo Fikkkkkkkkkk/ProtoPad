@@ -1,5 +1,5 @@
 import { GPIOPinState, I2CMode, Simulator, USBCDC } from 'rp2040js';
-import type { Board, I2cBus, PinInputs, PinLevels } from './board';
+import type { Board, I2cBus, PinInputs, PinLevels, SpiTransfer } from './board';
 import { BOOTROM, callBootrom } from './bootrom';
 import { createMeter } from './meter';
 import { NANO_RP2040_GPIOS, PICO_GPIOS, picoPin } from './pins';
@@ -26,6 +26,8 @@ const RECEIVE_LIMIT = 256;
 /** The function of a pin that is connected to I2C. */
 const I2C_FUNCTION = 3;
 const I2C_BYTE_BEATS = 9;
+/** The function of a pin that is connected to SPI. */
+const SPI_FUNCTION = 1;
 
 const isHigh = (state: GPIOPinState) => state === GPIOPinState.High;
 const isOutput = (state: GPIOPinState) => isHigh(state) || state === GPIOPinState.Low;
@@ -90,6 +92,30 @@ function createRp2040(names: Map<number, string>, program: string): Board {
     controller.onStop = () => {
       i2c?.stop();
       controller.completeStop();
+    };
+  });
+
+  let transfer: SpiTransfer | null = null;
+  mcu.spi.forEach((controller, index) => {
+    /** Pins come in fours: input, select, clock and output. Every second group of eight is the other controller's. */
+    const pinOf = (role: number) => {
+      const used = [...names].find(
+        ([gpio]) =>
+          gpio % 4 === role &&
+          (gpio >> 3) % 2 === index &&
+          mcu.gpio[gpio]?.functionSelect === SPI_FUNCTION,
+      );
+      return used?.[1] ?? '';
+    };
+    let answer = 0;
+    const done = clock.createAlarm(() => controller.completeTransmit(answer));
+    controller.onTransmit = (value) => {
+      const { dataBits, clockFrequency } = controller;
+      const wires = { miso: pinOf(0), sck: pinOf(2), mosi: pinOf(3) };
+      // Some programs send two bytes at once.
+      answer = dataBits > 8 ? (transfer?.(wires, value >> 8) ?? 0xff) << 8 : 0;
+      answer |= transfer?.(wires, value & 0xff) ?? 0xff;
+      done.schedule(clockFrequency > 0 ? (dataBits * 1e9) / clockFrequency : 0);
     };
   });
 
@@ -182,6 +208,9 @@ function createRp2040(names: Map<number, string>, program: string): Board {
     },
     setI2c: (bus) => {
       i2c = bus;
+    },
+    setSpi: (next) => {
+      transfer = next;
     },
     at: (time, callback) => {
       clock.createAlarm(callback).schedule(Math.max(0, time * 1000 - clock.nanos));

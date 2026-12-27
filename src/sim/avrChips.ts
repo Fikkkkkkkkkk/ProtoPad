@@ -16,12 +16,14 @@ import {
   portJConfig,
   portKConfig,
   portLConfig,
+  spiConfig,
   timer0Config,
   timer1Config,
   timer2Config,
   twiConfig,
   usart0Config,
 } from 'avr8js';
+import type { SpiWires } from './board';
 import { MEGA_PORTS, UNO_PORTS } from './pins';
 
 export interface AvrPort {
@@ -45,6 +47,8 @@ export interface AvrBoard {
   twi: typeof twiConfig;
   sda: string;
   scl: string;
+  spi: typeof spiConfig;
+  spiWires: SpiWires;
 }
 
 const KB = 1024;
@@ -64,6 +68,8 @@ export const UNO: AvrBoard = {
   twi: twiConfig,
   sda: 'A4',
   scl: 'A5',
+  spi: spiConfig,
+  spiWires: { sck: '13', mosi: '11', miso: '12' },
 };
 
 /** The same chip as the Uno's, in a package with two more analog inputs. */
@@ -222,4 +228,6 @@ export const MEGA: AvrBoard = {
   twi: { ...twiConfig, twiInterrupt: vector(39) },
   sda: '20',
   scl: '21',
+  spi: { ...spiConfig, spiInterrupt: vector(24) },
+  spiWires: { sck: '52', mosi: '51', miso: '50' },
 };

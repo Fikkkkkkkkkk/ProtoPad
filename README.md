@@ -1,12 +1,70 @@
 # ProtoPad
 
-A browser-based circuit simulator: wire an Arduino Uno, Nano or Mega, Nano RP2040 Connect, Raspberry Pi Pico, ESP32 or Raspberry Pi 4 to virtual parts, write a sketch or a Python program, and run it live.
+A circuit simulator in your browser. Put a board and parts on a canvas, wire them pin to pin, write an Arduino sketch
+or a Python program, and watch it run, without any hardware.
 
-Credits and licences of the drawings, font and libraries are in [CREDITS.md](CREDITS.md).
+![A kitchen scale running in ProtoPad: an Arduino Uno with a weight sensor, a remote and a colour screen that shows 1230 g](docs/images/scale.png)
+
+Your compiled sketch really runs, on an emulator of the board's chip. So the libraries that you would use with
+real parts, such as `Servo`, `Adafruit_NeoPixel` or `IRremote`, work here too.
+
+## What it can do
+
+- **Wire like on a desk.** Drag parts from the tray, click two pins to connect them, bend and colour the wires, or
+  plug parts into a breadboard. Undo and redo cover all of it.
+- **Run real code.** Edit C++ or Python next to the circuit. Compiler errors are marked at their line.
+- **Operate the parts while the program runs.** Press buttons, turn knobs, use the remote, and set with a slider what a
+  sensor measures.
+- **See and hear the result.** LEDs dim, motors turn, displays show text and pictures, and buzzers play their pitch.
+- **Talk to the program** through the serial monitor.
+- **Start from an example**, and save your own projects as files.
+
+<table>
+  <tr>
+    <td><img src="docs/images/ring.png" alt="A ring of 16 colour lights and a knob on an Arduino Uno"></td>
+    <td><img src="docs/images/python.png" alt="A Python program that blinks an LED on a Raspberry Pi 4"></td>
+  </tr>
+  <tr>
+    <td>Colour lights, controlled with a knob</td>
+    <td>Python with <code>gpiozero</code> on a Raspberry Pi 4</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/card.png" alt="A card that explains the temperature and humidity sensor"></td>
+    <td><img src="docs/images/error.png" alt="A missing semicolon, marked in the editor and explained below it"></td>
+  </tr>
+  <tr>
+    <td>Rest the pointer on a part to read what it does and how to wire it</td>
+    <td>A missing semicolon, found by the compiler</td>
+  </tr>
+</table>
+
+## Boards
+
+| Board                       | Program in  | How it runs                                                    |
+| --------------------------- | ----------- | -------------------------------------------------------------- |
+| Arduino Uno, Nano and Mega  | Arduino C++ | Emulated with [avr8js](https://github.com/wokwi/avr8js)        |
+| Raspberry Pi Pico           | Arduino C++ | Emulated with [rp2040js](https://github.com/wokwi/rp2040js)    |
+| Arduino Nano RP2040 Connect | Arduino C++ | Emulated with rp2040js, without its Wi-Fi and built-in sensors |
+| ESP32                       | Arduino C++ | Emulated with esp32sim, without Wi-Fi and Bluetooth            |
+| Raspberry Pi 4              | Python      | Python runs in the browser on virtual pins, without Linux      |
+
+## Parts
+
+| Kind     | Parts                                                                                                                                                                           |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lights   | LEDs in five colours, RGB LED, 7-segment digit, LED bar, and WS2812 colour lights: single, strip, ring and matrix                                                               |
+| Controls | Buttons, slide switch, DIP switch, rotary knob, keypad, infrared remote, potentiometers, joystick                                                                               |
+| Sensors  | Light, temperature (NTC), temperature and humidity (DHT22), gas, flame, presence, tilt, distance (HC-SR04), infrared receiver, weight (HX711), motion (MPU6050), clock (DS1307) |
+| Outputs  | Servo, stepper motor, relay, buzzer, LCD 16×2 and 20×4, OLED display, colour screen (ILI9341)                                                                                   |
+| Others   | Breadboard, resistors of 220 Ω and 10 kΩ                                                                                                                                        |
+
+**What it is not:** ProtoPad simulates logic levels, timing and simple voltages, not current. It will not tell you that a
+motor needs more power than a pin can give, or that a part would burn out.
 
 ## Setup
 
-You need Node.js 24 and Arduino's command-line tools, which compile the sketches. On Windows:
+ProtoPad runs on your own computer, and has only been tried on Windows with Microsoft Edge. You need Node.js 24 and
+Arduino's command-line tools, which compile the sketches. For the Raspberry Pi 4, Node.js is enough.
 
 ```powershell
 winget install ArduinoSA.CLI
@@ -27,6 +85,7 @@ arduino-cli core install arduino:avr
 arduino-cli lib install Servo LiquidCrystal "DHT sensor library" "Adafruit Unified Sensor"
 arduino-cli lib install "Adafruit SSD1306" "Adafruit GFX Library" "Adafruit BusIO" "LiquidCrystal I2C"
 arduino-cli lib install --no-deps "Adafruit NeoPixel" RTClib "Adafruit MPU6050"
+arduino-cli lib install --no-deps IRremote "HX711 Arduino Library" "Adafruit ILI9341"
 ```
 
 Then start ProtoPad:
@@ -36,13 +95,15 @@ npm install
 npm run dev
 ```
 
+and open http://localhost:5173 in your browser. The Pico and ESP32 need [larger downloads](#other-boards).
+
 ## Projects
 
 ProtoPad keeps the open project in the browser, which forgets it if you clear the site's data. **Save** (Ctrl+S)
 writes it to a file ending in `.protopad.json` among your downloads, and **Open** reads one back. Before **New**,
 **Open** or an example replaces a project with changes that are in no file, ProtoPad asks. **Examples** has a blinking
-LED for each board, a button that controls an LED, four circuits with sensors, one of them with a
-display, and a ring of colour lights with a knob. To change what a sensor measures, click it and move its slider.
+LED for four of the boards, a button that controls an LED, four circuits with sensors, one of them with a
+display, a ring of colour lights with a knob, and a kitchen scale with a remote and a colour screen. To change what a sensor measures, click it and move its slider.
 
 ## Parts with I2C
 
@@ -67,7 +128,26 @@ All of them can share the same two pins, as each has its own address:
 Sketches can use `Adafruit_SSD1306`, `LiquidCrystal_I2C`, `RTClib` and `Adafruit_MPU6050`. Python has `smbus2` and `smbus`, but no libraries for
 displays. It has none for the colour lights either, whose signal is too fast for Python on its own.
 
-Rest the pointer on a part for a moment to read what it does and how to wire it.
+## The colour screen
+
+It uses SPI. Its other pins, CS, D/C and RST, can go to any digital pins. Power `LED` too, or it stays dark.
+
+| Board      | `MOSI` | `SCK` | `MISO`, only for reading |
+| ---------- | ------ | ----- | ------------------------ |
+| Uno, Nanos | 11     | 13    | 12                       |
+| Mega       | 51     | 52    | 50                       |
+| Pico       | GP19   | GP18  | GP16                     |
+| ESP32      | D23    | D18   | D19                      |
+
+It does not work with the Raspberry Pi 4, whose Python has no library for it here.
+
+## Remote and weight sensor
+
+The remote needs no wires: every infrared receiver on the canvas gets its signals. With `IRremote`, power is `0x45` and
+0 is `0x16`, as with the real remote.
+
+Reading the weight sensor stops a sketch from receiving for a moment, also on real boards. If a sketch uses both,
+only read the weight while `IrReceiver.isIdle()`, as the example does.
 
 ## Other boards
 
@@ -120,3 +200,14 @@ or Safari 27. Only Edge has been tested.
 
 Compiling works through `npm run dev` and `npx vite preview` on your own computer only. It is not
 safe to offer to strangers: see `design.md`.
+
+## Development
+
+`npm run typecheck`, `npm run lint`, `npm test` and `npm run test:e2e` check the project. [design.md](design.md)
+explains how it works and why. `npm run screenshots` takes the pictures above again.
+
+## Credits
+
+The drawings of the parts come from [Fritzing](https://github.com/fritzing/fritzing-parts),
+[Wokwi](https://github.com/wokwi/wokwi-elements) and Raspberry Pi. [CREDITS.md](CREDITS.md) lists everything that
+ProtoPad uses, with its licences. ProtoPad is not affiliated with Arduino, Raspberry Pi or Espressif.

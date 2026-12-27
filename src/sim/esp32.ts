@@ -1,4 +1,4 @@
-import type { Board, I2cBus, PinInputs } from './board';
+import type { Board, I2cBus, PinInputs, SpiTransfer } from './board';
 import { createOutputs } from './outputs';
 import { ESP32_GPIOS } from './pins';
 import { createTimers } from './timers';
@@ -28,7 +28,7 @@ interface Emulator {
   ) => number;
   run: (cycles: number) => number;
   cycles: () => number;
-  changes: () => number;
+  drive: (pin: number, level: number) => void;
   pins: () => number;
   messages: () => number;
   set_input: (pin: number, level: number) => void;
@@ -37,22 +37,27 @@ interface Emulator {
   send_serial: (text: number, length: number) => void;
 }
 
-/** What `emulator/src/lib.rs` calls when the program uses I2C. Pins are GPIO numbers. */
-interface I2cImports {
+/** What `emulator/src/lib.rs` calls while the program runs. Pins are GPIO numbers. */
+interface PinImports {
   [name: string]: WebAssembly.ImportValue;
   host_i2c_start: (sda: number, scl: number, address: number, isRead: number) => number;
   host_i2c_write: (byte: number) => number;
   host_i2c_read: () => number;
   host_i2c_stop: () => void;
+  host_output: (pin: number, isOutput: number) => void;
+  host_level: (cycle: number, pin: number, level: number) => void;
+  host_pins_changed: () => void;
+  host_spi: (sck: number, mosi: number, miso: number, byte: number) => number;
 }
 
 /** The emulator counts time in these cycles, also for programs that run the chip at a lower speed. */
 const CYCLES_PER_MICROSECOND = 240;
 /**
  * A real ESP32 executes about one instruction per cycle, more than a browser can keep up with. Only
- * the processor is slower here: timers, PWM and signals keep their real speed.
+ * the processor is slower here: timers, PWM and signals keep their real speed. With 8, IRremote leaves no
+ * time for the rest of a program, as it interrupts that every 50 microseconds.
  */
-const CYCLES_PER_INSTRUCTION = 8;
+const CYCLES_PER_INSTRUCTION = 5;
 /** Changing a pin's mode takes over 100 microseconds at this speed. */
 const SLACK = 220;
 const FLASH_BYTES = 4 * 1024 * 1024;
@@ -81,6 +86,8 @@ export function createEsp32(program: string, files: Esp32Files): Board {
   const pins = Object.entries(ESP32_GPIOS);
   const names = new Map(pins.map(([name, gpio]) => [gpio, name]));
   let i2c: I2cBus | null = null;
+  let transfer: SpiTransfer | null = null;
+  const outputs = createOutputs(Object.keys(ESP32_GPIOS));
   const pinOf = (gpio: number) => names.get(gpio) ?? '';
   const emulator = instantiate(files.emulator, {
     host_i2c_start: (sda, scl, address, isRead) =>
@@ -88,6 +95,18 @@ export function createEsp32(program: string, files: Esp32Files): Board {
     host_i2c_write: (byte) => Number(i2c?.write(byte) ?? false),
     host_i2c_read: () => i2c?.read() ?? 0xff,
     host_i2c_stop: () => i2c?.stop(),
+    host_output: (gpio, isOutput) => {
+      const name = pinOf(gpio);
+      // Pins with a PWM signal are outputs anyway.
+      if (isOutput || !outputs.isPwm(name)) outputs.setOutput(name, isOutput === 1);
+    },
+    host_level: (cycle, gpio, level) => {
+      outputs.advanceTo(cycle / CYCLES_PER_MICROSECOND);
+      outputs.setLevel(pinOf(gpio), level === 1);
+    },
+    host_pins_changed: outputs.reportTurned,
+    host_spi: (sck, mosi, miso, byte) =>
+      transfer?.({ sck: pinOf(sck), mosi: pinOf(mosi), miso: pinOf(miso) }, byte) ?? 0xff,
   });
   const { memory } = emulator;
   /** Copies data into the emulator's memory, which it frees after use. */
@@ -106,8 +125,6 @@ export function createEsp32(program: string, files: Esp32Files): Board {
   if (flash.length === 0) throw new Error('The program for the ESP32 is empty');
   if (flash.length > FLASH_BYTES) throw new Error('The program does not fit on the ESP32');
   if (emulator.start(...put(files.rom), ...put(flash), CYCLES_PER_INSTRUCTION)) throw fail();
-
-  const outputs = createOutputs(Object.keys(ESP32_GPIOS));
 
   /** Learns which pins are outputs, and which of them have a PWM signal. */
   const readPins = () => {
@@ -134,7 +151,10 @@ export function createEsp32(program: string, files: Esp32Files): Board {
   const timers = createTimers();
   let inputs: PinInputs = {};
   let signals: Record<string, boolean> = {};
-  /** The emulator accepts no calls while it runs. A part can want to set a pin then, when it gets a byte over I2C. */
+  /**
+   * While it runs, the emulator only accepts calls of `drive`. Parts set pins then in answer to the
+   * program. Those that do so by themselves wait for the end of a step.
+   */
   let isRunning = false;
   let isWaiting = false;
   const applyInputs = () => {
@@ -170,15 +190,7 @@ export function createEsp32(program: string, files: Esp32Files): Board {
     if (isWaiting) applyInputs();
 
     const end = emulator.cycles() / CYCLES_PER_MICROSECOND;
-    // A copy, because the result is only valid until the next call.
-    const changes = list(emulator.changes()).slice();
     readPins();
-    for (let i = 0; i < changes.length; i += 3) {
-      const [cycle = 0, gpio = 0, level = 0] = changes.subarray(i);
-      outputs.advanceTo(cycle / CYCLES_PER_MICROSECOND);
-      const name = names.get(gpio);
-      if (name) outputs.setLevel(name, level === 1);
-    }
     outputs.reportTurned();
     outputs.advanceTo(end);
     readMessages();
@@ -220,11 +232,21 @@ export function createEsp32(program: string, files: Esp32Files): Board {
       applyInputs();
     },
     setSignals: (next) => {
+      const before = signals;
       signals = next;
+      if (isRunning) {
+        for (const [name, gpio] of pins) {
+          if (next[name] === before[name]) continue;
+          emulator.drive(gpio, Number(next[name] ?? inputs[name] ?? -1));
+        }
+      }
       applyInputs();
     },
     setI2c: (bus) => {
       i2c = bus;
+    },
+    setSpi: (next) => {
+      transfer = next;
     },
     at: timers.add,
     slack: SLACK,
@@ -240,10 +262,10 @@ export function createEsp32(program: string, files: Esp32Files): Board {
  * Prepares the emulator. It turns busy parts of a program into small WebAssembly modules, which it
  * asks JavaScript to add to its table of functions.
  */
-function instantiate(module: WebAssembly.Module, i2c: I2cImports): Emulator {
+function instantiate(module: WebAssembly.Module, pins: PinImports): Emulator {
   const free: number[] = [];
   const imports = {
-    ...i2c,
+    ...pins,
     host_jit_compile: (at: number, length: number) => {
       const code = new Uint8Array(emulator.memory.buffer, at, length).slice();
       const table = emulator.__indirect_function_table;

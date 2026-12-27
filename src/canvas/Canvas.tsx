@@ -207,7 +207,8 @@ export function Canvas() {
     const element = e.currentTarget.firstElementChild;
     const { grip } = partDef(part.type);
     if (grip && element instanceof HTMLElement) {
-      if (isInside(e, element.shadowRoot?.querySelector(grip.area))) {
+      const areas = element.shadowRoot?.querySelectorAll(grip.area) ?? [];
+      if ([...areas].some((area) => isInside(e, area))) {
         onNextRelease(() => grip.release?.(element));
         return;
       }
@@ -387,8 +388,7 @@ export function Canvas() {
   );
 }
 
-function isInside(e: PointerEvent, area: Element | null | undefined) {
-  if (!area) return false;
+function isInside(e: PointerEvent, area: Element) {
   const { left, right, top, bottom } = area.getBoundingClientRect();
   return e.clientX >= left && e.clientX <= right && e.clientY >= top && e.clientY <= bottom;
 }

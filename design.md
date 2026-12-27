@@ -160,6 +160,7 @@ circuit, but has its own undo history in the editor.
    Displays with I2C (`src/sim/displays.ts`) get whole bytes from the board's I2C hardware through `setI2c`.
    Only parts on the pins that the program uses, with power and the right address, answer. Some programs set
    the pins themselves, as the Pico's `Wire` does to look for parts. `src/sim/i2cWires.ts` follows those.
+   SPI works the same way, with `setSpi` and `src/sim/spiWires.ts`, except that a part listens while its CS pin is low.
 5. Stop terminates the worker.
 6. Pressing a button or rewiring changes the netlist. The levels at the board's input pins go back to
    the worker, which also applies the internal pull-ups that `avr8js` lacks.
@@ -200,10 +201,14 @@ analog inputs behind them are not simulated.
 **ESP32 (`src/sim/esp32.ts`):**
 
 - The emulator is `esp32sim` (MIT), written in Rust and built to WebAssembly. `emulator/` wraps the parts we
-  need of one tested version: pins, PWM, analog inputs, I2C and the serial port. The result and the chip's own
+  need of one tested version: pins, PWM, analog inputs, I2C, SPI and the serial port. The result and the chip's own
   start-up code (Apache 2.0) are in `src/sim/esp32/`, so that only changing it needs Rust.
-- Each instruction counts as 8 clock cycles, and sketches are compiled for 80 MHz. Otherwise a sketch that
-  never pauses ran at a tenth of real time. Timers, PWM and serial keep their real speed.
+- Each instruction counts as 5 clock cycles, and sketches are compiled for 80 MHz. Otherwise a sketch that
+  never pauses ran at a tenth of real time. Timers, PWM and serial keep their real speed. It was 8 at first, but
+  then IRremote's 20,000 interrupts a second left no time for the sketch. With 5, busy sketches ran at 1.3 to 1.8
+  times real time in December 2026.
+- The emulator tells about each pin at the moment it changes, and parts can answer through `drive` before the program
+  goes on. The HX711 needs this, as programs read each bit right after the clock pulse.
 - The emulator says how a PWM signal is, not when it changes, so `esp32.ts` carries the signals out for parts
   such as servos.
 - An unconnected input reads high without a pull-down, unlike on our other boards. This way
@@ -267,13 +272,24 @@ The keypad (`src/sim/keypad.ts`) is in the worker, because programs scan it with
 
 - WS2812 lights (`src/sim/pixels.ts`) read the length of every pulse. In a chain, `deviceWiring` connects each part to
   the pin at the start and tells it how many lights come before, so no light has to send anything on.
-- The ESP32 sends to lights with its RMT, which the program has to refill in time. Our processor is eight times
+- The ESP32 sends to lights with its RMT, which the program has to refill in time. Our processor is five times
   slower than a real one, so `emulator/src/lib.rs` slows each message down as much. The lights then get its bits as a
   whole through `onMessage`, as its pulses are too long.
 - The knob (`src/sim/encoder.ts`) sends its pulses from the worker, 2 ms apart, so that no notch is lost.
 - The stepper motor (`src/sim/stepper.ts`) takes power straight from the pins, as no driver has a drawing yet.
 - A relay is a part with a `coil`: `solveCircuit` finds the levels, moves the contacts, and repeats until it settles.
 - Real relays and motors need more current than a pin gives. Current is not simulated, so their cards say it.
+
+**Remote, weight and colour screen:**
+
+- The remote has no pins. `isRemote` and `hearsRemote` in the registry make `deviceWiring` give the code of the pressed
+  button to every receiver. `src/sim/infrared.ts` sends it as NEC, with the codes of the real remote and not those in
+  Wokwi's documentation, which have their bits the other way round.
+- The HX711 (`src/sim/weight.ts`) has a 5 kg cell with 419.43 counts per gram, and no offset. Reading it blocks
+  interrupts, which spoils a message that IRremote is receiving. That happens on real boards too.
+- The ILI9341 (`src/sim/colorScreen.ts`) keeps its pixels as the panel shows them and sends the whole picture at most
+  20 times a second. An Uno fills it in half a second. It is white while it has light but no program, like a real one.
+- The Raspberry Pi has no SPI, as its Python has no library for it.
 
 **Cards:** `src/parts/descriptions.ts` has a text for every part, which the type checker enforces. The card
 (`src/canvas/PartCard.tsx`) appears after half a second, and never while the user presses, drags or wires.

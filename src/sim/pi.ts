@@ -265,6 +265,8 @@ export async function preparePi(files: PiFiles): Promise<(program: string) => Bo
       setI2c: (bus) => {
         i2c = bus;
       },
+      // Its Python has no library for SPI.
+      setSpi: () => {},
       at: timers.add,
       isHigh: outputs.isHigh,
       isLow: outputs.isLow,

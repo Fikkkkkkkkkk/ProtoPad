@@ -4,6 +4,16 @@ test-results/
 playwright-report/
 *.local
 .env
+.env.*
 .DS_Store
 # Compilers and other tools, about 10 GB. See "Setup" in README.md.
 .tools/
+# Private: keys, logs, settings of one person's editor or Claude, and projects saved from the app.
+*.pem
+*.key
+*.log
+.vscode/
+.idea/
+.claude/*
+!.claude/launch.json
+*.protopad.json

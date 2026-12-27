@@ -1,13 +1,17 @@
 import type { Board } from './board';
+import { createColorScreen } from './colorScreen';
 import { createI2cLcd, createLcd, createOled, LCD_2004 } from './displays';
 import { createEncoder } from './encoder';
 import { createI2cWires } from './i2cWires';
+import { createIrReceiver } from './infrared';
 import { createKeypad } from './keypad';
 import type { Level } from './netlist';
 import { createPixels } from './pixels';
 import { createClock, createMotionSensor } from './registerParts';
 import { createDht, createSonar } from './sensors';
+import { createSpiWires } from './spiWires';
 import { createStepper } from './stepper';
+import { createWeightSensor } from './weight';
 
 /** What a device pin is connected to: a pin that the program controls, by name, or a fixed level. */
 export type PinSource = string | Level;
@@ -26,7 +30,10 @@ export type DeviceKind =
   | 'lcd2004i2c'
   | 'pixels'
   | 'ky040'
-  | 'stepper';
+  | 'stepper'
+  | 'irReceiver'
+  | 'hx711'
+  | 'ili9341';
 
 /** A part that reacts to the timing of signals, which levels averaged for the screen do not show. */
 export interface DeviceWiring {
@@ -46,7 +53,16 @@ export type DeviceState =
   /** As 0xRRGGBB. Empty while they have no power. */
   | { kind: 'pixels'; colors: number[] }
   | LcdState
-  | OledState;
+  | OledState
+  | ColorScreenState;
+
+export interface ColorScreenState {
+  kind: 'ili9341';
+  /** Whether its backlight is on. */
+  isLit: boolean;
+  /** Rows of RGB565 with the lower byte first, in base64. Null while the program has not switched it on. */
+  pixels: string | null;
+}
 
 export interface OledState {
   kind: 'ssd1306';
@@ -108,8 +124,21 @@ export interface I2cPart {
   read: () => number;
 }
 
+/** How a program reaches a part over SPI. Pins are the part's own. */
+export interface SpiPart {
+  sck: string;
+  mosi: string;
+  miso: string;
+  /** The part only listens while this is low. */
+  cs: string;
+  isOn: () => boolean;
+  /** Takes a byte, and gives the one that the part sends in the meantime. */
+  transfer: (byte: number) => number;
+}
+
 export interface Device {
   i2c?: I2cPart;
+  spi?: SpiPart;
   /** Whether it works without power. */
   isPassive?: boolean;
   /** Called with a whole message at one of its pins, on boards that do not send it bit by bit. */
@@ -133,6 +162,7 @@ export function createDevices(
     | 'at'
     | 'setSignals'
     | 'setI2c'
+    | 'setSpi'
     | 'slack'
   >,
 ) {
@@ -143,6 +173,8 @@ export function createDevices(
     driven: Map<string, boolean>;
     /** Follows the wires of an I2C part. */
     listen: (() => void) | null;
+    /** Follows the wires of an SPI part. */
+    spiWires: ReturnType<typeof createSpiWires> | null;
   }
   let devices = new Map<string, Entry>();
 
@@ -198,8 +230,36 @@ export function createDevices(
     };
     const device = CREATE[first.kind](io);
     const listen = device.i2c ? createI2cWires(device.i2c, io) : null;
-    return { wiring: first, device, driven, listen };
+    const spiWires = device.spi ? createSpiWires(device.spi) : null;
+    return { wiring: first, device, driven, listen, spiWires };
   };
+
+  /**
+   * The SPI parts that listen now. Found when a pin changes and not for each byte, as a screen gets a
+   * million of them in a second.
+   */
+  let selected: { wiring: DeviceWiring; spi: SpiPart; spiWires: NonNullable<Entry['spiWires']> }[] =
+    [];
+  const select = () => {
+    selected = [];
+    for (const { wiring, device, spiWires } of devices.values()) {
+      if (!device.spi || !spiWires) continue;
+      const source = wiring.pins[device.spi.cs] ?? null;
+      const isSelected = typeof source === 'string' ? board.isLow(source) : source === 0;
+      if (isSelected && device.spi.isOn()) selected.push({ wiring, spi: device.spi, spiWires });
+      else spiWires.reset();
+    }
+  };
+  board.setSpi((wires, byte) => {
+    let answer = 0xff;
+    for (const { wiring, spi, spiWires } of selected) {
+      if (wiring.pins[spi.sck] !== wires.sck || wiring.pins[spi.mosi] !== wires.mosi) continue;
+      spiWires.reset();
+      const sent = spi.transfer(byte);
+      if (wiring.pins[spi.miso] === wires.miso) answer &= sent;
+    }
+    return answer;
+  });
 
   board.onPinChange(() => {
     const at = board.time();
@@ -207,6 +267,8 @@ export function createDevices(
       device.update(isHighAt(wiring), at);
       listen?.();
     }
+    select();
+    for (const { wiring, spiWires } of selected) spiWires.update(isHighAt(wiring));
   });
 
   board.onMessage?.((pin, bits) => {
@@ -248,7 +310,12 @@ export function createDevices(
           return [wiring.id, { ...entry, wiring }];
         }),
       );
-      for (const { device } of devices.values()) device.onRewire?.();
+      for (const { wiring, device } of devices.values()) {
+        device.onRewire?.();
+        // Its wires can lead to other pins now, or it is new.
+        if (device.spi) device.update(isHighAt(wiring), board.time());
+      }
+      select();
       sendSignals();
     },
     read: (): DeviceStates =>
@@ -276,6 +343,9 @@ const CREATE: Record<DeviceKind, (io: DeviceIo) => Device> = {
   pixels: createPixels,
   ky040: createEncoder,
   stepper: createStepper,
+  irReceiver: createIrReceiver,
+  hx711: createWeightSensor,
+  ili9341: createColorScreen,
 };
 
 /** Pulse lengths in microseconds at 0 and 180 degrees, as Arduino's Servo library sends them. */

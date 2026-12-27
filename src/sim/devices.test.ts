@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import type { I2cBus } from './board';
+import type { I2cBus, SpiTransfer } from './board';
 import { createDevices, type DeviceState, type DeviceWiring, type PinSource } from './devices';
 import { createTimers } from './timers';
 
@@ -12,6 +12,7 @@ function setUp(
   const timers = createTimers();
   let signals: Record<string, boolean> = {};
   let i2c: I2cBus | null = null;
+  let transfer: SpiTransfer | null = null;
   const high = new Set<string>();
   let now = 0;
   let notify = () => {};
@@ -21,6 +22,9 @@ function setUp(
     at: timers.add,
     setI2c: (bus) => {
       i2c = bus;
+    },
+    setSpi: (next) => {
+      transfer = next;
     },
     setSignals: (next) => {
       signals = next;
@@ -45,6 +49,8 @@ function setUp(
       now = until;
     },
     signals: () => signals,
+    /** Sends a byte over SPI at pins 13, 11 and 12. */
+    spi: (byte: number) => transfer?.({ sck: '13', mosi: '11', miso: '12' }, byte),
     /** Sends bytes over I2C at pins 1 and 2. Returns whether a part accepted them. */
     send: (address: number, ...bytes: number[]) => {
       const isThere = i2c?.start('1', '2', address, false) ?? false;
@@ -585,6 +591,7 @@ test('lights also take whole messages, and then ignore pulses', () => {
     isLow: () => !isHigh,
     at: () => {},
     setI2c: () => {},
+    setSpi: () => {},
     setSignals: () => {},
     onPinChange: (listener) => {
       notify = listener;
@@ -609,4 +616,174 @@ test('lights also take whole messages, and then ignore pulses', () => {
   }
   now += 100;
   expect(devices.read().x).toEqual({ kind: 'pixels', colors: [0xff0080] });
+});
+
+test('an infrared receiver sends what a remote button means, and repeats while it is held', () => {
+  const { operate, signals, wait } = setUp('irReceiver', { VCC: 1, GND: 0, DAT: '2' }, { code: 0 });
+  /** Lengths of the levels on the pin, in units of 560 microseconds. */
+  const listen = (duration: number) => {
+    const lengths: number[] = [];
+    let level = signals()['2'];
+    let length = 0;
+    for (let time = 0; time < duration; time += 10) {
+      wait(10);
+      length += 10;
+      if (signals()['2'] === level) continue;
+      lengths.push(Math.round(length / 560));
+      level = signals()['2'];
+      length = 0;
+    }
+    return lengths;
+  };
+  expect(listen(1000)).toEqual([]);
+  expect(signals()['2']).toBe(true);
+  operate({ code: 0xa2 });
+  operate({ code: 0 });
+  const [first, leader, gap, ...bits] = listen(109_000);
+  expect([first, leader, gap]).toEqual([0, 16, 8]);
+  const sent = bits.filter((_, i) => i % 2 === 1).map((length) => (length === 3 ? '1' : '0'));
+  expect(sent.join('')).toBe('00000000' + '11111111' + '10100010' + '01011101');
+  expect(listen(200_000)).toEqual([]);
+
+  operate({ code: 0x30 });
+  expect(listen(109_000)).toHaveLength(68);
+  // The first length includes the pause after the message.
+  expect(listen(110_000).slice(1)).toEqual([16, 4, 1]);
+  operate({ code: 0 });
+});
+
+test('a weight sensor sends 24 bits per reading, and the pulses after them set the gain', () => {
+  const pins = { VCC: 1, GND: 0, DT: '3', SCK: '4' };
+  const { operate, set, signals, wait } = setUp('hx711', pins, { weight: 1000 });
+  const isReady = () => signals()['3'] === false;
+  const read = (pulses = 25) => {
+    let value = 0;
+    for (let i = 0; i < pulses; i++) {
+      set('4', true);
+      wait(1);
+      if (i < 24) value = (value << 1) | Number(signals()['3']);
+      set('4', false);
+      wait(1);
+    }
+    return value;
+  };
+  expect(isReady()).toBe(false);
+  wait(400_000);
+  expect(isReady()).toBe(true);
+  expect(read(27)).toBe(419_430);
+  expect(isReady()).toBe(false);
+  wait(100_000);
+  expect(read()).toBe(209_715);
+  operate({ weight: 0 });
+  wait(100_000);
+  expect(read()).toBe(0);
+  wait(100_000);
+  // A long pulse switches it off, and its first reading then takes longer.
+  set('4', true);
+  wait(100);
+  expect(isReady()).toBe(false);
+  set('4', false);
+  wait(300_000);
+  expect(isReady()).toBe(false);
+  wait(100_000);
+  expect(isReady()).toBe(true);
+});
+
+const SCREEN = {
+  ...{ VCC: 1, GND: 0, LED: 1, CS: '10', 'D/C': '9', RST: '8' },
+  ...{ SCK: '13', MOSI: '11', MISO: '12' },
+};
+
+function setUpScreen(pins: Record<string, PinSource> = SCREEN) {
+  const board = setUp('ili9341', pins);
+  const { set, hold, wait, state } = board;
+  return {
+    ...board,
+    send: (transfer: (byte: number) => unknown, command: number, ...data: number[]) => {
+      hold('10', true);
+      set('9', false);
+      transfer(command);
+      set('9', true);
+      const answers = data.map(transfer);
+      hold('10', false);
+      return answers;
+    },
+    /** Finds the pixels that are not black, as column, row and color. */
+    pixels: () => {
+      wait(50_000);
+      const shown = state();
+      if (shown?.kind !== 'ili9341' || shown.pixels === null) return null;
+      const bytes = Buffer.from(shown.pixels, 'base64');
+      return Array.from({ length: 240 * 320 }, (_, i) => bytes.readUInt16LE(2 * i)).flatMap(
+        (color, i) => (color ? [[i % 240, Math.floor(i / 240), color.toString(16)]] : []),
+      );
+    },
+  };
+}
+
+test('a colour screen shows pixels in every orientation', () => {
+  const { send, spi, pixels, state } = setUpScreen();
+  const draw = (orientation: number, color = 0xf800) => {
+    send(spi, 0x36, orientation);
+    send(spi, 0x2a, 0, 5, 0, 6);
+    send(spi, 0x2b, 0, 7, 0, 7);
+    send(spi, 0x2c, color >> 8, color & 0xff, 0, 0x1f);
+    const drawn = pixels();
+    send(spi, 0x2c, 0, 0, 0, 0);
+    return drawn;
+  };
+  expect(state()).toEqual({ kind: 'ili9341', isLit: true, pixels: null });
+  send(spi, 0x11);
+  send(spi, 0x3a, 0x55);
+  send(spi, 0x29);
+  expect(send(spi, 0x0a, 0)).toEqual([0x9c]);
+  // As Adafruit's library sets them for its rotations 0 to 3.
+  expect(draw(0x48)).toEqual([
+    [5, 7, 'f800'],
+    [6, 7, '1f'],
+  ]);
+  expect(draw(0x28)).toEqual([
+    [232, 5, 'f800'],
+    [232, 6, '1f'],
+  ]);
+  expect(draw(0x88)).toEqual([
+    [233, 312, '1f'],
+    [234, 312, 'f800'],
+  ]);
+  expect(draw(0xe8)).toEqual([
+    [7, 313, '1f'],
+    [7, 314, 'f800'],
+  ]);
+  // Without the bit for it, red and blue change places.
+  expect(draw(0x40)?.[0]).toEqual([5, 7, '1f']);
+  send(spi, 0x28);
+  expect(pixels()).toBeNull();
+});
+
+test('a colour screen only listens while it is selected, and needs power for its light', () => {
+  const { spi, send, pixels, state } = setUpScreen({ ...SCREEN, LED: null, MISO: null });
+  for (const byte of [0x11, 0x29]) spi(byte);
+  expect(pixels()).toBeNull();
+  expect(state()).toMatchObject({ isLit: false });
+  expect(send(spi, 0x0a, 0)).toEqual([0xff]);
+  send(spi, 0x11);
+  send(spi, 0x29);
+  expect(pixels()).toEqual([]);
+});
+
+test('a colour screen follows programs that set the SPI pins themselves', () => {
+  const { send, set, pixels } = setUpScreen();
+  const byHand = (byte: number) => {
+    for (let bit = 7; bit >= 0; bit--) {
+      set('11', ((byte >> bit) & 1) === 1);
+      set('13', true);
+      set('13', false);
+    }
+  };
+  send(byHand, 0x11);
+  send(byHand, 0x3a, 0x55);
+  send(byHand, 0x36, 0x48);
+  send(byHand, 0x29);
+  send(byHand, 0x2c, 0x07, 0xe0);
+  expect(pixels()).toEqual([[0, 0, '7e0']]);
 });

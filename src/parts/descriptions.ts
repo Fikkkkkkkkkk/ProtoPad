@@ -100,6 +100,11 @@ export const DESCRIPTIONS: Record<PartType, Description> = {
       'A knob that turns without end and sends a pulse for each notch. It can also be pressed.',
     tip: 'Click its arrows to turn it. CLK falls first when turning right, and DT when turning left.',
   },
+  irRemote: {
+    about:
+      'A remote control. Its signals reach every infrared receiver on the canvas, without wires.',
+    tip: 'Click its buttons, or hold one to repeat. Sends NEC with address 0. Works with IRremote.',
+  },
   keypad: {
     about: 'Sixteen keys on eight wires. The program finds the key by its row and column.',
     tip: 'Connect R1 to R4 and C1 to C4 to digital pins, and use INPUT_PULLUP on one of the groups.',
@@ -133,6 +138,14 @@ export const DESCRIPTIONS: Record<PartType, Description> = {
   tiltSwitch: {
     about: 'Tells whether it is tilted.',
     tip: 'Select it to tilt it, and read OUT with digitalRead.',
+  },
+  irReceiver: {
+    about: 'Receives the signals of an infrared remote.',
+    tip: 'Connect DAT to a digital pin and add the infrared remote. Works with IRremote.',
+  },
+  weightSensor: {
+    about: 'Weighs up to 5 kg, with a load cell and the HX711 chip that reads it.',
+    tip: 'Connect DT and SCK to two digital pins, and set the weight with its slider. A scale of 419.4 in HX711.h gives grams.',
   },
   dht22: {
     about: 'Measures temperature and humidity of the air.',
@@ -171,6 +184,10 @@ export const DESCRIPTIONS: Record<PartType, Description> = {
   relay: {
     about: 'A switch that is moved by an electromagnet, for circuits a pin cannot power itself.',
     tip: 'Power between COIL1 and COIL2 moves P from NC to NO. A real one also needs a transistor.',
+  },
+  colorScreen: {
+    about: 'A screen of 240 × 320 pixels in colour, over SPI. Works with Adafruit ILI9341.',
+    tip: 'Power LED too, or it stays dark. The SPI pins are 11 and 13 on an Uno, 51 and 52 on a Mega, D23 and D18 on an ESP32, GP19 and GP18 on a Pico (MOSI and SCK).',
   },
   oled: {
     about: 'A sharp little screen of 128 × 64 dots for text and drawings.',

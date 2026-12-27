@@ -10,6 +10,7 @@ The MVP is an Arduino Uno with LEDs, resistors and buttons. Architecture and roa
 - `npm run test:e2e`: Playwright against a production build, using the installed Microsoft Edge
 - `npm run format`: apply Biome formatting and safe fixes
 - `npm run normalize -- <component>`: make a component's `visual.svg` and pins from the original drawing
+- `npm run screenshots`: take the pictures for `README.md` from the running dev server
 - `npm run build`: type-check and production build
 
 ## Folder structure
@@ -26,6 +27,7 @@ The MVP is an Arduino Uno with LEDs, resistors and buttons. Architecture and roa
 | `src/editor/`   | CodeMirror editor and compile diagnostics                                               |
 | `src/compiler/` | `Compiler` interface and its client                                                     |
 | `server/`       | Local `arduino-cli` compile service, installed into Vite as a plugin                    |
+| `docs/images/`  | Screenshots in `README.md`, made by `scripts/screenshots.ts`                            |
 | `emulator/`     | Rust wrapper that builds the ESP32 emulator in `src/sim/esp32/`. Rarely changes         |
 | `.tools/`       | Compilers and Rust, about 10 GB. Not in Git                                             |
 | `e2e/`          | Playwright tests. Unit tests sit beside their source as `*.test.ts`                     |
@@ -83,6 +85,8 @@ The MVP is an Arduino Uno with LEDs, resistors and buttons. Architecture and roa
 - Logic gets unit tests. Canvas interactions get a Playwright test.
 - Before calling work done, run typecheck, lint, unit tests and e2e, and look at UI changes in a browser.
 - Update `design.md` in the same change when a decision in it changes.
+- `README.md` is for people who browse the repo. When boards, parts or features are added, update its lists there and
+  run `npm run screenshots` while the dev server runs, then look at the pictures in `docs/images/`.
 - Commit or push only when asked. Work on a branch once `main` has its first commit.
 
 ## Gotchas
@@ -92,7 +96,7 @@ The MVP is an Arduino Uno with LEDs, resistors and buttons. Architecture and roa
 - If the dev page goes blank with "does not provide an export" after a save, but the build passes,
   Vite cached a half-written file. Restart the dev server.
 - `vite.config.ts` loads `server/`, so imports there need their `.ts` extension.
-- `editor`, `sensors`, `displays`, `lights` and `mega` in `e2e/` compile for real and need `arduino-cli` with `arduino:avr` and
+- `editor`, `sensors`, `displays`, `lights`, `mega` and `screen` in `e2e/` compile for real and need `arduino-cli` with `arduino:avr` and
   the libraries in `README.md`.
   Other tests use the ready-made programs in `src/sim/*.fixture.ts`.
 - Everything ProtoPad needs stays inside this folder, in `.tools/`. Paths there are close to Windows' limit

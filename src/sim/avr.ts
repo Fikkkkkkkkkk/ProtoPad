@@ -2,6 +2,7 @@ import {
   AVRADC,
   AVRIOPort,
   type AVRPortConfig,
+  AVRSPI,
   AVRTimer,
   AVRTWI,
   AVRUSART,
@@ -10,7 +11,7 @@ import {
   PinState,
 } from 'avr8js';
 import { type AvrBoard, MEGA, NANO, UNO } from './avrChips';
-import type { Board, I2cBus, PinInputs, PinLevels } from './board';
+import type { Board, I2cBus, PinInputs, PinLevels, SpiTransfer } from './board';
 import { parseHex } from './hex';
 import { createMeter } from './meter';
 
@@ -52,6 +53,13 @@ function createAvr(chip: AvrBoard, hex: string): Board {
       ),
     writeByte: (byte) => afterByte(() => twi.completeWrite(i2c?.write(byte) ?? false)),
     readByte: () => afterByte(() => twi.completeRead(i2c?.read() ?? 0xff)),
+  };
+
+  let transfer: SpiTransfer | null = null;
+  const spi = new AVRSPI(cpu, chip.spi, CLOCK_HZ);
+  spi.onByte = (byte) => {
+    const answer = transfer?.(chip.spiWires, byte) ?? 0xff;
+    cpu.addClockEvent(() => spi.completeTransfer(answer), spi.transferCycles);
   };
 
   let sent: number[] = [];
@@ -114,6 +122,9 @@ function createAvr(chip: AvrBoard, hex: string): Board {
     },
     setI2c: (bus) => {
       i2c = bus;
+    },
+    setSpi: (next) => {
+      transfer = next;
     },
     at: (time, callback) => {
       cpu.addClockEvent(callback, Math.round(time * CYCLES_PER_MICROSECOND) - cpu.cycles);

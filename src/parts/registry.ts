@@ -12,6 +12,7 @@ import {
   PICO_PINS,
   UNO_PINS,
 } from '../sim/pins';
+import { drawColorScreen } from './colorScreenImage';
 import { COMPONENTS, type ComponentDefinition, type ComponentId, tagOf } from './components';
 import { oledImage } from './oledImage';
 
@@ -77,7 +78,11 @@ export interface PartDef {
     pins: string[];
     /** For lights that pass on what they receive: how many there are, and between which pins. */
     chain?: { input: string; output: string; count: number };
+    /** Whether it gets what parts with `isRemote` send. Without wires, that reaches all of them. */
+    hearsRemote?: boolean;
   };
+  /** Whether it sends through the air. The `code` in its state is what it sends, or 0. It has no pins. */
+  isRemote?: boolean;
   /** Pins of a relay's coil. While it has power, `on` in the part's state is 1. */
   coil?: [string, string];
   /** Element properties that show the levels at the part's pins, and what its device is doing. */
@@ -462,6 +467,29 @@ const DEFINITIONS = {
       },
     },
   },
+  irRemote: {
+    label: 'Infrared remote',
+    category: 'Controls',
+    tag: 'wokwi-ir-remote',
+    isRemote: true,
+    controls: {
+      events: ['button-press', 'button-release'],
+      read: (_, event) => {
+        const detail: unknown = event instanceof CustomEvent ? event.detail : null;
+        const code = detail instanceof Object ? Reflect.get(detail, 'irCode') : null;
+        return { code: event.type === 'button-press' && typeof code === 'number' ? code : 0 };
+      },
+    },
+    grip: {
+      area: '[data-btn]',
+      release: (el) => {
+        const active = el.shadowRoot?.querySelector('.active');
+        if (!active) return;
+        active.classList.remove('active');
+        el.dispatchEvent(new CustomEvent('button-release'));
+      },
+    },
+  },
   potentiometer: potentiometer('Potentiometer', 'wokwi-potentiometer', {
     area: '#knob',
     release: (el) => Reflect.set(el, 'pressed', false),
@@ -595,6 +623,22 @@ const DEFINITIONS = {
     ],
     device: { kind: 'hcsr04', pins: ['VCC', 'TRIG', 'ECHO', 'GND'] },
   },
+  irReceiver: {
+    label: 'Infrared receiver',
+    category: 'Sensors',
+    tag: 'wokwi-ir-receiver',
+    device: { kind: 'irReceiver', pins: ['GND', 'VCC', 'DAT'], hearsRemote: true },
+  },
+  weightSensor: {
+    label: 'Weight sensor (HX711)',
+    category: 'Sensors',
+    tag: 'wokwi-hx711',
+    attrs: { type: '5kg' },
+    settings: [
+      { name: 'weight', label: 'Weight', unit: 'g', min: 0, max: 5000, step: 10, initial: 0 },
+    ],
+    device: { kind: 'hx711', pins: ['VCC', 'DT', 'SCK', 'GND'] },
+  },
   motionSensor: {
     label: 'Motion sensor (MPU6050)',
     category: 'Sensors',
@@ -692,6 +736,16 @@ const DEFINITIONS = {
     visual: (_, device) => ({
       imageData: oledImage(device?.kind === 'ssd1306' ? device : null),
     }),
+  },
+  colorScreen: {
+    label: 'Colour screen (ILI9341)',
+    category: 'Outputs',
+    tag: 'wokwi-ili9341',
+    device: {
+      kind: 'ili9341',
+      pins: ['VCC', 'GND', 'CS', 'RST', 'D/C', 'MOSI', 'SCK', 'LED', 'MISO'],
+    },
+    draw: drawColorScreen,
   },
   resistor: resistor('220 Ω resistor', 220),
   resistor10k: resistor('10 kΩ resistor', 10_000),
