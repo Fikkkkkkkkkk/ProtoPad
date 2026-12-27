@@ -3,7 +3,7 @@ import type { DeviceWiring, PinSource } from '../sim/devices';
 import { connect, type Divider, type Level, type Pin, solve } from '../sim/netlist';
 import type { Circuit } from '../store/circuit';
 import { plugsOf } from './plugging';
-import { type PartState, partDef } from './registry';
+import { type PartState, partDef, settingsOf } from './registry';
 
 export interface RunningBoard {
   id: string;
@@ -100,9 +100,10 @@ export function deviceWiring(
     return levelAt(at);
   };
   return circuit.parts.flatMap(({ id, type }) => {
-    const { device } = partDef(type);
+    const { device, settings } = partDef(type);
     if (!device) return [];
     const pins = device.pins.map((pin) => [pin, sourceOf({ partId: id, pin })]);
-    return { id, kind: device.kind, pins: Object.fromEntries(pins) };
+    const wiring = { id, kind: device.kind, pins: Object.fromEntries(pins) };
+    return settings ? { ...wiring, settings: settingsOf(type, controls[id]) } : wiring;
   });
 }

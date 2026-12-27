@@ -21,6 +21,7 @@ interface Pwm {
  */
 export function createOutputs(names: string[]) {
   let now = 0;
+  let isTurned = false;
   const listeners: (() => void)[] = [];
   const pins = names.map((name) => {
     const pin = { name, isOutput: false, isHigh: false, pwm: null as Pwm | null };
@@ -54,6 +55,16 @@ export function createOutputs(names: string[]) {
       if (!pin || pin.isOutput === isOutput) return;
       pin.isOutput = isOutput;
       pin.meter.update();
+      isTurned = true;
+    },
+    /**
+     * Tells about pins that became outputs or inputs. Call it once their levels are set too, or a pin
+     * would seem to have its old level for a moment.
+     */
+    reportTurned: () => {
+      if (!isTurned) return;
+      isTurned = false;
+      for (const listener of listeners) listener();
     },
     /** Sets a pin high or low, unless it has a PWM signal. */
     setLevel: (name: string, isHigh: boolean) => {
@@ -113,6 +124,10 @@ export function createOutputs(names: string[]) {
     isHigh: (name: string) => {
       const pin = byName.get(name);
       return pin?.isOutput === true && pin.isHigh;
+    },
+    isLow: (name: string) => {
+      const pin = byName.get(name);
+      return pin?.isOutput === true && !pin.isHigh;
     },
     onPinChange: (listener: () => void) => {
       listeners.push(listener);

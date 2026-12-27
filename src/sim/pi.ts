@@ -1,9 +1,12 @@
 import { loadPyodide } from 'pyodide';
 import type { Board, PinInputs, ProgramEnd } from './board';
 import { createOutputs } from './outputs';
+import adafruitDht from './pi/adafruit_dht.py?raw';
+import boardPins from './pi/board.py?raw';
 import kernel from './pi/kernel.py?raw';
 import rpiGpio from './pi/rpi_gpio.py?raw';
 import { PI_GPIOS, piPin } from './pins';
+import { createTimers } from './timers';
 
 /** What the emulator needs besides the program. */
 export interface PiFiles {
@@ -58,8 +61,10 @@ export async function preparePi(files: PiFiles): Promise<(program: string) => Bo
   const outputs = createOutputs(PI_GPIOS.map(piPin));
   /** What the circuit applies to each pin, by GPIO number. */
   let inputs = new Map<number, boolean>();
+  /** What sensors apply. */
+  let signals = new Map<number, boolean>();
   const pullUps = new Set<number>();
-  const readInput = (gpio: number) => inputs.get(gpio) ?? pullUps.has(gpio);
+  const readInput = (gpio: number) => signals.get(gpio) ?? inputs.get(gpio) ?? pullUps.has(gpio);
   const read = (gpio: number) =>
     outputs.isOutput(piPin(gpio)) ? outputs.isHigh(piPin(gpio)) : readInput(gpio);
 
@@ -71,6 +76,18 @@ export async function preparePi(files: PiFiles): Promise<(program: string) => Bo
   const waiting = new Set<Token>();
   /** Tells `run` that the current thread waits or has finished. */
   let pause = () => {};
+
+  const timers = createTimers();
+  /** Moves the pins to a moment, which can be ahead of `now` while a thread is running. */
+  const advance = (time: number) => {
+    for (;;) {
+      const timer = timers.take(time);
+      if (!timer) break;
+      outputs.advanceTo(timer.at);
+      timer.callback();
+    }
+    outputs.advanceTo(time);
+  };
 
   const host = {
     now: () => now,
@@ -101,25 +118,30 @@ export async function preparePi(files: PiFiles): Promise<(program: string) => Bo
       });
     },
     setInput: (gpio: number, hasPullUp: boolean, at: number) => {
-      outputs.advanceTo(at);
+      advance(at);
       outputs.setPwm(piPin(gpio), 0, 0);
       outputs.setLevel(piPin(gpio), false);
       outputs.setOutput(piPin(gpio), false);
+      outputs.reportTurned();
       if (hasPullUp) pullUps.add(gpio);
       else pullUps.delete(gpio);
     },
     setOutput: (gpio: number, isHigh: boolean, at: number) => {
-      outputs.advanceTo(at);
+      advance(at);
       outputs.setPwm(piPin(gpio), 0, 0);
       outputs.setOutput(piPin(gpio), true);
       outputs.setLevel(piPin(gpio), isHigh);
+      outputs.reportTurned();
     },
     setPwm: (gpio: number, frequency: number, duty: number, at: number) => {
-      outputs.advanceTo(at);
+      advance(at);
       outputs.setOutput(piPin(gpio), true);
       outputs.setPwm(piPin(gpio), frequency, duty);
     },
-    read,
+    read: (gpio: number, at: number) => {
+      advance(at);
+      return read(gpio);
+    },
     write: (text: string) => {
       printed += text;
     },
@@ -136,26 +158,50 @@ export async function preparePi(files: PiFiles): Promise<(program: string) => Bo
   python.FS.mkdirTree(`${LIBRARIES}/RPi`);
   python.FS.writeFile(`${LIBRARIES}/RPi/__init__.py`, '');
   python.FS.writeFile(`${LIBRARIES}/RPi/GPIO.py`, rpiGpio);
+  python.FS.writeFile(`${LIBRARIES}/adafruit_dht.py`, adafruitDht);
+  python.FS.writeFile(`${LIBRARIES}/board.py`, boardPins);
   python.registerJsModule('host', host);
   await python.runPythonAsync(kernel);
-  const pinChanged = python.globals.get('pin_changed') as (gpio: number, isHigh: boolean) => void;
+  const pinChanged = python.globals.get('pin_changed') as (
+    gpio: number,
+    isHigh: boolean,
+    at: number,
+  ) => void;
   const receiveText = python.globals.get('receive_text') as (text: string) => void;
   const start = python.globals.get('start') as (source: string) => void;
 
   /** The next thread to continue before a moment, moving the clock if all of them are waiting. */
   const next = (before: number) => {
-    const task = ready.shift();
-    if (task) return task;
-    let first: Token | null = null;
-    for (const token of waiting) {
-      if (token.deadline <= before && (!first || token.deadline < first.deadline)) first = token;
+    for (;;) {
+      const task = ready.shift();
+      if (task) return task;
+      let first: Token | null = null;
+      for (const token of waiting) {
+        if (token.deadline <= before && (!first || token.deadline < first.deadline)) first = token;
+      }
+      // A sensor may change a pin before that, which a thread can be waiting for.
+      const timer = timers.next();
+      if (timer <= (first?.deadline ?? before)) {
+        now = Math.max(now, timer);
+        advance(timer);
+        continue;
+      }
+      if (!first) return null;
+      const { deadline, resolve } = first;
+      waiting.delete(first);
+      now = Math.max(now, deadline);
+      advance(now);
+      return () => resolve?.(false);
     }
-    if (!first) return null;
-    const { deadline, resolve } = first;
-    waiting.delete(first);
-    now = Math.max(now, deadline);
-    outputs.advanceTo(now);
-    return () => resolve?.(false);
+  };
+
+  /** Changes what is applied to the pins, and tells the program which of them that changed. */
+  const apply = (change: () => void) => {
+    const before = PI_GPIOS.map(read);
+    change();
+    PI_GPIOS.forEach((gpio, i) => {
+      if (read(gpio) !== before[i]) pinChanged(gpio, read(gpio), outputs.time());
+    });
   };
 
   return (program) => {
@@ -173,7 +219,7 @@ export async function preparePi(files: PiFiles): Promise<(program: string) => Bo
           await paused;
         }
         now = until;
-        outputs.advanceTo(now);
+        advance(now);
         return microseconds;
       },
       end: () => end,
@@ -185,17 +231,26 @@ export async function preparePi(files: PiFiles): Promise<(program: string) => Bo
       },
       sendSerial: receiveText,
       setInputs: (levels: PinInputs) => {
-        const before = PI_GPIOS.map(read);
-        inputs = new Map();
-        for (const gpio of PI_GPIOS) {
-          const level = levels[piPin(gpio)];
-          if (level !== undefined) inputs.set(gpio, level >= 0.5);
-        }
-        PI_GPIOS.forEach((gpio, i) => {
-          if (read(gpio) !== before[i]) pinChanged(gpio, read(gpio));
+        apply(() => {
+          inputs = new Map();
+          for (const gpio of PI_GPIOS) {
+            const level = levels[piPin(gpio)];
+            if (level !== undefined) inputs.set(gpio, level >= 0.5);
+          }
         });
       },
+      setSignals: (levels) => {
+        apply(() => {
+          signals = new Map();
+          for (const gpio of PI_GPIOS) {
+            const level = levels[piPin(gpio)];
+            if (level !== undefined) signals.set(gpio, level);
+          }
+        });
+      },
+      at: timers.add,
       isHigh: outputs.isHigh,
+      isLow: outputs.isLow,
       onPinChange: outputs.onPinChange,
       time: outputs.time,
     };

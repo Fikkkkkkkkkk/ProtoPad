@@ -1,23 +1,48 @@
 import { expect, test } from 'vitest';
 import { createDevices, type DeviceWiring, type PinSource } from './devices';
+import { createTimers } from './timers';
 
-function setUp(kind: DeviceWiring['kind'], pins: Record<string, PinSource>) {
+function setUp(
+  kind: DeviceWiring['kind'],
+  pins: Record<string, PinSource>,
+  settings: Record<string, number> = {},
+) {
+  const low = new Set<string>();
+  const timers = createTimers();
+  let signals: Record<string, boolean> = {};
   const high = new Set<string>();
   let now = 0;
   let notify = () => {};
   const devices = createDevices({
     isHigh: (pin) => high.has(pin),
+    isLow: (pin) => low.has(pin),
+    at: timers.add,
+    setSignals: (next) => {
+      signals = next;
+    },
     onPinChange: (listener) => {
       notify = listener;
     },
     time: () => now,
   });
-  devices.setWiring([{ id: 'x', kind, pins }]);
+  devices.setWiring([{ id: 'x', kind, pins, settings }]);
   return {
     devices,
     state: () => devices.read().x,
     wait: (microseconds: number) => {
-      now += microseconds;
+      const until = now + microseconds;
+      for (let timer = timers.take(until); timer; timer = timers.take(until)) {
+        now = Math.max(now, timer.at);
+        timer.callback();
+      }
+      now = until;
+    },
+    signals: () => signals,
+    /** Holds a pin low, or lets go of it. */
+    hold: (pin: string, isHeld: boolean) => {
+      if (isHeld) low.add(pin);
+      else low.delete(pin);
+      notify();
     },
     set: (pin: string, value: boolean) => {
       if (value) high.add(pin);
@@ -155,4 +180,73 @@ test('a display stays dark without power, and keeps its text when it is rewired'
   print('Hi');
   devices.setWiring([{ id: 'x', kind: 'lcd1602', pins: { ...LCD, D0: 0 } }]);
   expect(screen().lines[0]).toBe('Hi              ');
+});
+
+const SONAR = { VCC: 1, GND: 0, TRIG: '8', ECHO: '9' };
+const DHT = { VCC: 1, GND: 0, SDA: '7' };
+
+/** Asks a distance sensor with a pulse, and returns how long its echo lasts. */
+function echoOf(pins: Record<string, PinSource>, distance: number, request = 10) {
+  const { set, wait, signals } = setUp('hcsr04', pins, { distance });
+  set('8', true);
+  wait(request);
+  set('8', false);
+  let length = 0;
+  for (let i = 0; i < 40_000; i++) {
+    wait(1);
+    if (signals()['9']) length++;
+  }
+  return length;
+}
+
+test('a distance sensor answers with a pulse as long as the sound was on its way', () => {
+  expect(echoOf(SONAR, 100)).toBeCloseTo(5831, -1);
+  expect(echoOf(SONAR, 2)).toBeCloseTo(117, -1);
+  expect(echoOf(SONAR, 100, 3)).toBe(0);
+  expect(echoOf({ ...SONAR, VCC: null }, 100)).toBe(0);
+  expect(setUp('hcsr04', SONAR).signals()).toEqual({ '9': false });
+  expect(setUp('hcsr04', { ...SONAR, GND: null }).signals()).toEqual({});
+});
+
+/** Asks a DHT22, and returns the bytes that it sends. */
+function readDht(settings: Record<string, number>, pins: Record<string, PinSource> = DHT) {
+  const { hold, wait, signals } = setUp('dht22', pins, settings);
+  hold('7', true);
+  wait(1100);
+  hold('7', false);
+  const pulses: number[] = [];
+  let length = 0;
+  for (let i = 0; i < 6000; i++) {
+    wait(1);
+    if (signals()['7']) length++;
+    else if (length > 0) {
+      pulses.push(length);
+      length = 0;
+    }
+  }
+  expect(signals()).toEqual({});
+  const bits = pulses.slice(1).map((pulse) => (pulse > 50 ? '1' : '0'));
+  return bits
+    .join('')
+    .match(/.{8}/g)
+    ?.map((byte) => Number.parseInt(byte, 2));
+}
+
+test('a DHT22 sends humidity, temperature and a checksum', () => {
+  expect(readDht({ humidity: 65.2, temperature: 35.1 })).toEqual([2, 140, 1, 95, 238]);
+  expect(readDht({ humidity: 65.2, temperature: -10.1 })).toEqual([2, 140, 128, 101, 115]);
+  expect(readDht({ humidity: 50, temperature: 20 }, { ...DHT, VCC: null })).toBeUndefined();
+});
+
+test('a sensor that is removed while it answers lets go of its pin', () => {
+  const { hold, wait, signals, devices } = setUp('dht22', DHT, { humidity: 50, temperature: 20 });
+  hold('7', true);
+  wait(1100);
+  hold('7', false);
+  wait(50);
+  expect(signals()).toEqual({ '7': false });
+  devices.setWiring([]);
+  expect(signals()).toEqual({});
+  wait(6000);
+  expect(signals()).toEqual({});
 });

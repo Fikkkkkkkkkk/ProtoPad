@@ -532,6 +532,24 @@ body {
   opacity: 1;
 }
 
+.setting {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.setting input {
+  width: 130px;
+  accent-color: var(--accent);
+}
+
+/* As wide as the longest value, so that the slider stays under the pointer. */
+.setting output {
+  min-width: 58px;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 12px;
+}
+
 /* A line of its own, without making the bar wider than the buttons need. */
 .bend-hint {
   width: 0;

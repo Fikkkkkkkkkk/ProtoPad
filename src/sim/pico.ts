@@ -52,6 +52,7 @@ export function createPico(program: string): Board {
 
   const listeners: (() => void)[] = [];
   let inputs: PinInputs = {};
+  let signals: Record<string, boolean> = {};
   const pins = PICO_GPIOS.flatMap((index) => {
     const gpio = mcu.gpio[index];
     if (!gpio) return [];
@@ -64,7 +65,10 @@ export function createPico(program: string): Board {
     /** Gives the program what the pin reads: its own output, the circuit, or a pull-up or pull-down. */
     const apply = () => {
       const state = gpio.value;
-      const level = inputs[name] ?? (state === GPIOPinState.InputPullUp ? 1 : 0);
+      const signal = signals[name];
+      const level =
+        (signal === undefined ? inputs[name] : Number(signal)) ??
+        (state === GPIOPinState.InputPullUp ? 1 : 0);
       if (index >= FIRST_ANALOG_GPIO) {
         mcu.adc.channelValues[index - FIRST_ANALOG_GPIO] = Math.round(level * ANALOG_MAX);
       }
@@ -80,6 +84,10 @@ export function createPico(program: string): Board {
     });
     return { name, gpio, meter, apply };
   });
+  const applyAll = () => {
+    for (const { apply } of pins) apply();
+    wakePio();
+  };
   const gpios = new Map(pins.map(({ name, gpio }) => [name, gpio]));
 
   return {
@@ -90,6 +98,8 @@ export function createPico(program: string): Board {
       const start = clock.nanos;
       const end = start + microseconds * 1000;
       while (clock.nanos < end) {
+        // rp2040js only wakes for a new interrupt, and would miss one from just before it fell asleep.
+        if (core.waiting && core.pendingInterrupts & core.enabledInterrupts) core.waiting = false;
         if (core.waiting) {
           // Asleep until something happens, which is at the next alarm of a timer or other hardware.
           const next = clock.nanosToNextAlarm;
@@ -119,13 +129,20 @@ export function createPico(program: string): Board {
     },
     setInputs: (next) => {
       inputs = next;
-      for (const { apply } of pins) apply();
-      wakePio();
+      applyAll();
+    },
+    setSignals: (next) => {
+      signals = next;
+      applyAll();
+    },
+    at: (time, callback) => {
+      clock.createAlarm(callback).schedule(Math.max(0, time * 1000 - clock.nanos));
     },
     isHigh: (pin) => {
       const gpio = gpios.get(pin);
       return gpio !== undefined && isHigh(gpio.value);
     },
+    isLow: (pin) => gpios.get(pin)?.value === GPIOPinState.Low,
     onPinChange: (listener) => listeners.push(listener),
     time: () => clock.nanos / 1000,
   };

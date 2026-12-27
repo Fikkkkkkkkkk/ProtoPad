@@ -83,6 +83,13 @@ export function createUno(hex: string): Board {
       for (const port of ports) port.setInputs(inputs);
     },
     isHigh: (pin) => ports.some((port) => port.isHigh(pin)),
+    isLow: (pin) => ports.some((port) => port.isLow(pin)),
+    setSignals: (signals) => {
+      for (const port of ports) port.setSignals(signals);
+    },
+    at: (time, callback) => {
+      cpu.addClockEvent(callback, Math.round(time * CYCLES_PER_MICROSECOND) - cpu.cycles);
+    },
     onPinChange: (listener) => listeners.push(listener),
     time: () => cpu.cycles / CYCLES_PER_MICROSECOND,
   };
@@ -101,6 +108,10 @@ function createPort(
     if (state === PinState.High) return true;
     return state === PinState.Low ? false : null;
   };
+  const isAt = (name: string, state: PinState) => {
+    const bit = names.indexOf(name);
+    return bit !== -1 && port.pinState(bit) === state;
+  };
   const meters = names.map((name, bit) => ({
     name,
     ...createMeter(
@@ -115,10 +126,13 @@ function createPort(
 
   // avr8js has no pull-up resistors: a pin that nothing drives must read high if its pull-up is on.
   let inputs: PinInputs = {};
+  let signals: Record<string, boolean> = {};
   let pullUps = 0;
   const applyInputs = () => {
     names.forEach((name, bit) => {
-      const level = inputs[name] ?? (pullUps & (1 << bit) ? 1 : 0);
+      const signal = signals[name];
+      const level =
+        (signal === undefined ? inputs[name] : Number(signal)) ?? (pullUps & (1 << bit) ? 1 : 0);
       port.setPin(bit, level >= HIGH_THRESHOLD);
       onInput?.(bit, level);
     });
@@ -150,9 +164,11 @@ function createPort(
       inputs = next;
       applyInputs();
     },
-    isHigh: (name: string) => {
-      const bit = names.indexOf(name);
-      return bit !== -1 && port.pinState(bit) === PinState.High;
+    setSignals: (next: Record<string, boolean>) => {
+      signals = next;
+      applyInputs();
     },
+    isHigh: (name: string) => isAt(name, PinState.High),
+    isLow: (name: string) => isAt(name, PinState.Low),
   };
 }

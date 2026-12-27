@@ -8,7 +8,26 @@ import { COMPONENTS, type ComponentDefinition, type ComponentId, tagOf } from '.
 /** How the user has set a part, such as a knob's position. Empty until it is first touched. */
 export type PartState = Record<string, number>;
 
-export const CATEGORIES = ['Boards', 'Lights', 'Controls', 'Outputs', 'Resistors'] as const;
+/** Something that a sensor measures, which the user sets with a slider. */
+export interface Setting {
+  /** Its key in the part's state. */
+  name: string;
+  label: string;
+  unit: string;
+  min: number;
+  max: number;
+  step: number;
+  initial: number;
+}
+
+export const CATEGORIES = [
+  'Boards',
+  'Lights',
+  'Controls',
+  'Sensors',
+  'Outputs',
+  'Resistors',
+] as const;
 
 export interface PartDef {
   label: string;
@@ -48,6 +67,8 @@ export interface PartDef {
   visual?: (level: (pin: string) => Level, device?: DeviceState) => Record<string, unknown>;
   /** Events that the element sends when the user operates it, and how to read its state then. */
   controls?: { events: string[]; read: (element: HTMLElement) => PartState };
+  /** What the user sets while the part is selected, as its element has nothing to operate. */
+  settings?: Setting[];
   /** For parts operated by dragging: where that is, as elsewhere a drag moves the part. */
   grip?: {
     area: string;
@@ -297,6 +318,48 @@ const DEFINITIONS = {
       },
     },
   },
+  lightSensor: {
+    label: 'Light sensor',
+    category: 'Sensors',
+    tag: 'wokwi-photoresistor-sensor',
+    settings: [
+      { name: 'light', label: 'Light', unit: '%', min: 0, max: 100, step: 1, initial: 70 },
+    ],
+    // As on the real module, more light gives a lower voltage, and the digital output goes low.
+    dividers: ({ light = 70 }) => [{ ends: ['GND', 'VCC'], tap: 'AO', position: 1 - light / 100 }],
+    contacts: ({ light = 70 }) => [['DO', light > 50 ? 'GND' : 'VCC']],
+    visual: (level) => {
+      const ledPower = glow(level('VCC'), level('GND')) > 0;
+      return { ledPower, ledDO: ledPower && level('DO') === 0 };
+    },
+  },
+  dht22: {
+    label: 'Temperature and humidity',
+    category: 'Sensors',
+    tag: 'wokwi-dht22',
+    settings: [
+      {
+        name: 'temperature',
+        label: 'Temperature',
+        unit: '°C',
+        min: -40,
+        max: 80,
+        step: 0.5,
+        initial: 24,
+      },
+      { name: 'humidity', label: 'Humidity', unit: '%', min: 0, max: 100, step: 1, initial: 50 },
+    ],
+    device: { kind: 'dht22', pins: ['VCC', 'SDA', 'GND'] },
+  },
+  distanceSensor: {
+    label: 'Distance sensor',
+    category: 'Sensors',
+    tag: 'wokwi-hc-sr04',
+    settings: [
+      { name: 'distance', label: 'Distance', unit: 'cm', min: 2, max: 400, step: 1, initial: 50 },
+    ],
+    device: { kind: 'hcsr04', pins: ['VCC', 'TRIG', 'ECHO', 'GND'] },
+  },
   servo: {
     label: 'Servo',
     category: 'Outputs',
@@ -337,6 +400,12 @@ export const PARTS: Record<PartType, PartDef> = DEFINITIONS;
 export const PART_TYPES = Object.keys(PARTS) as PartType[];
 
 export const partDef = (type: PartType): PartDef => PARTS[type];
+
+/** What a sensor measures, by name. */
+export const settingsOf = (type: PartType, state: PartState = {}): PartState =>
+  Object.fromEntries(
+    (partDef(type).settings ?? []).map(({ name, initial }) => [name, state[name] ?? initial]),
+  );
 
 export type Language = 'arduino' | 'python';
 

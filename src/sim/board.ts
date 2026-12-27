@@ -32,6 +32,17 @@ export interface Board {
   setInputs: (inputs: PinInputs) => void;
   /** Whether the program drives a pin high at this moment. */
   isHigh: (pin: string) => boolean;
+  /** Whether the program drives a pin low at this moment. */
+  isLow: (pin: string) => boolean;
+  /** Replaces what sensors apply to input pins, which goes before `setInputs`. */
+  setSignals: (signals: Record<string, boolean>) => void;
+  /**
+   * How much longer than on a real board it takes to turn a pin around, in microseconds. Sensors that
+   * answer on the same pin wait for this.
+   */
+  slack?: number;
+  /** Calls back once at a time, or as soon as possible after it. */
+  at: (time: number, callback: () => void) => void;
   /** Calls back whenever output pins may have changed. */
   onPinChange: (listener: () => void) => void;
   /** Time since the start. */

@@ -1,17 +1,20 @@
 import { expect, test } from 'vitest';
 import type { Circuit, PinRef } from '../store/circuit';
 import { boardInputs, type Controls, deviceWiring, solveCircuit } from './electrical';
-import { type PartType, partDef } from './registry';
+import { PART_TYPES, type PartType, partDef } from './registry';
 
 const ref = (text: string): PinRef => {
   const [partId = '', pin = ''] = text.split(':');
   return { partId, pin };
 };
 
+const typeOf = (id: string) =>
+  PART_TYPES.find((t) => t === id) ?? (id.replace(/\d/, '') as PartType);
+
 /** Part ids are their type plus an optional digit. Wires are written as 'uno:13 led:A'. */
 function circuit(ids: string[], connections: string[]): Circuit {
   return {
-    parts: ids.map((id) => ({ id, type: id.replace(/\d/, '') as PartType, x: 0, y: 0 })),
+    parts: ids.map((id) => ({ id, type: typeOf(id), x: 0, y: 0 })),
     wires: connections.map((text) => {
       const [from = '', to = ''] = text.split(' ');
       return { id: text, from: ref(from), to: ref(to), points: [], color: 'green' };
@@ -259,4 +262,41 @@ test('a display that is off keeps everything it needs to draw itself', () => {
   });
   expect(Object.keys(off ?? {}).sort()).toEqual(Object.keys(on ?? {}).sort());
   expect(Object.values(off ?? {})).not.toContain(undefined);
+});
+
+test('a light sensor gives less voltage in more light, and switches its digital output', () => {
+  const wired = circuit(
+    ['uno', 'lightSensor'],
+    [
+      'uno:5V lightSensor:VCC',
+      'uno:GND.1 lightSensor:GND',
+      'lightSensor:AO uno:A0',
+      'lightSensor:DO uno:2',
+    ],
+  );
+  const inputs = (light?: number) => {
+    const controls: Controls = light === undefined ? {} : { lightSensor: { light } };
+    return boardInputs(wired, { id: 'uno', levels: {} }, controls);
+  };
+  expect(inputs(20).A0).toBeCloseTo(0.8);
+  expect(inputs(20)['2']).toBe(1);
+  expect(inputs(90).A0).toBeCloseTo(0.1);
+  expect(inputs(90)['2']).toBe(0);
+  expect(inputs()).toEqual(inputs(70));
+});
+
+test('sensors are told what they measure, also before the user sets it', () => {
+  const wired = circuit(
+    ['uno', 'dht22', 'resistor'],
+    ['dht22:SDA uno:2', 'uno:5V dht22:VCC', 'dht22:VCC resistor:1', 'resistor:2 dht22:SDA'],
+  );
+  const running = { id: 'uno', levels: {} };
+  expect(deviceWiring(wired, running, { dht22: { temperature: -5 } })).toEqual([
+    {
+      id: 'dht22',
+      kind: 'dht22',
+      pins: { VCC: 1, SDA: '2', GND: null },
+      settings: { temperature: -5, humidity: 50 },
+    },
+  ]);
 });

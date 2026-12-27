@@ -30,6 +30,7 @@ import { useSimulation } from '../store/simulation';
 import { startDrag } from './drag';
 import { droppedPart, isPartDrag, PartsTray, partSize } from './PartsTray';
 import { boundsOf, findFreeSpot, quarterTurn, unionOf } from './placement';
+import { Settings } from './Settings';
 import { fitTo, type Viewport, zoomAt } from './viewport';
 import { type Draft, Wires } from './Wires';
 
@@ -364,6 +365,7 @@ export function Canvas() {
                     ))}
                   </fieldset>
                 )}
+                {selectedPart && <Settings key={selectedPart.id} part={selectedPart} />}
                 {canTurn && (
                   <button type="button" title="Rotate (R)" onClick={turnSelected}>
                     Rotate

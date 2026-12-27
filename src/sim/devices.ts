@@ -1,16 +1,19 @@
 import type { Board } from './board';
 import type { Level } from './netlist';
+import { createDht, createSonar } from './sensors';
 
 /** What a device pin is connected to: a pin that the program controls, by name, or a fixed level. */
 export type PinSource = string | Level;
 
-export type DeviceKind = 'servo' | 'buzzer' | 'lcd1602';
+export type DeviceKind = 'servo' | 'buzzer' | 'lcd1602' | 'dht22' | 'hcsr04';
 
 /** A part that reacts to the timing of signals, which levels averaged for the screen do not show. */
 export interface DeviceWiring {
   id: string;
   kind: DeviceKind;
   pins: Record<string, PinSource>;
+  /** What a sensor measures, by the names of the part's settings. */
+  settings?: Record<string, number>;
 }
 
 export type DeviceState =
@@ -37,14 +40,38 @@ export type DeviceStates = Record<string, DeviceState>;
 
 type IsHigh = (pin: string) => boolean;
 
-interface Device {
-  /** Called after any pin of the board changed, at a time in microseconds. */
-  update: (isHigh: IsHigh, at: number) => void;
-  read: (isPowered: (plus: string, ground: string) => boolean, at: number) => DeviceState;
+/** How a device affects and learns about the board. Pins are the device's own. */
+export interface DeviceIo {
+  /** Whether the program holds a pin low. */
+  isLow: IsHigh;
+  isPowered: (plus: string, ground: string) => boolean;
+  /** Something that the user has set, such as a temperature. */
+  setting: (name: string) => number;
+  /** Puts a level on a pin, or lets go of it with null. */
+  drive: (pin: string, level: boolean | null) => void;
+  /** See `Board`. */
+  slack: number;
+  /** Calls back at a time in microseconds. */
+  at: (time: number, callback: () => void) => void;
 }
 
-export function createDevices(board: Pick<Board, 'isHigh' | 'onPinChange' | 'time'>) {
-  const devices = new Map<string, { wiring: DeviceWiring; device: Device }>();
+export interface Device {
+  /** Called after any pin of the board changed, at a time in microseconds. */
+  update: (isHigh: IsHigh, at: number) => void;
+  /** What to show, or null if the part looks the same. */
+  read: (isPowered: DeviceIo['isPowered'], at: number) => DeviceState | null;
+}
+
+export function createDevices(
+  board: Pick<Board, 'isHigh' | 'isLow' | 'onPinChange' | 'time' | 'at' | 'setSignals' | 'slack'>,
+) {
+  interface Entry {
+    wiring: DeviceWiring;
+    device: Device;
+    /** What it puts on its pins. */
+    driven: Map<string, boolean>;
+  }
+  let devices = new Map<string, Entry>();
 
   const isHighAt =
     ({ pins }: DeviceWiring) =>
@@ -57,6 +84,45 @@ export function createDevices(board: Pick<Board, 'isHigh' | 'onPinChange' | 'tim
     return isHigh(plus) && !isHigh(ground) && (wiring.pins[ground] ?? null) !== null;
   };
 
+  /** Tells the board about every pin that a sensor drives. */
+  const sendSignals = () => {
+    const signals: Record<string, boolean> = {};
+    for (const { wiring, driven } of devices.values()) {
+      if (driven.size === 0 || !isPowered(wiring)('VCC', 'GND')) continue;
+      for (const [pin, level] of driven) {
+        const source = wiring.pins[pin];
+        if (typeof source === 'string') signals[source] = level;
+      }
+    }
+    board.setSignals(signals);
+  };
+
+  const create = (first: DeviceWiring): Entry => {
+    const { id } = first;
+    const driven: Entry['driven'] = new Map();
+    // It keeps answering after rewiring, but not once it is gone.
+    const wiring = () => devices.get(id)?.wiring ?? first;
+    const device = CREATE[first.kind]({
+      slack: board.slack ?? 0,
+      isLow: (pin) => {
+        const source = wiring().pins[pin];
+        return typeof source === 'string' && board.isLow(source);
+      },
+      isPowered: (plus, ground) => isPowered(wiring())(plus, ground),
+      setting: (name) => wiring().settings?.[name] ?? 0,
+      drive: (pin, level) => {
+        if (level === null) driven.delete(pin);
+        else driven.set(pin, level);
+        sendSignals();
+      },
+      at: (time, callback) =>
+        board.at(time, () => {
+          if (devices.get(id)?.driven === driven) callback();
+        }),
+    });
+    return { wiring: first, device, driven };
+  };
+
   board.onPinChange(() => {
     const at = board.time();
     for (const { wiring, device } of devices.values()) device.update(isHighAt(wiring), at);
@@ -65,27 +131,30 @@ export function createDevices(board: Pick<Board, 'isHigh' | 'onPinChange' | 'tim
   return {
     /** Replaces the devices. Those that stay keep their state, such as the text on a display. */
     setWiring: (wirings: DeviceWiring[]) => {
-      const previous = new Map(devices);
-      devices.clear();
-      for (const wiring of wirings) {
-        const device = previous.get(wiring.id)?.device ?? CREATE[wiring.kind]();
-        devices.set(wiring.id, { wiring, device });
-      }
+      devices = new Map(
+        wirings.map((wiring) => {
+          const entry = devices.get(wiring.id) ?? create(wiring);
+          return [wiring.id, { ...entry, wiring }];
+        }),
+      );
+      sendSignals();
     },
     read: (): DeviceStates =>
       Object.fromEntries(
-        [...devices].map(([id, { wiring, device }]) => [
-          id,
-          device.read(isPowered(wiring), board.time()),
-        ]),
+        [...devices].flatMap(([id, { wiring, device }]) => {
+          const state = device.read(isPowered(wiring), board.time());
+          return state ? [[id, state]] : [];
+        }),
       ),
   };
 }
 
-const CREATE: Record<DeviceKind, () => Device> = {
+const CREATE: Record<DeviceKind, (io: DeviceIo) => Device> = {
   servo: createServo,
   buzzer: createBuzzer,
   lcd1602: createLcd,
+  dht22: createDht,
+  hcsr04: createSonar,
 };
 
 /** Pulse lengths in microseconds at 0 and 180 degrees, as Arduino's Servo library sends them. */

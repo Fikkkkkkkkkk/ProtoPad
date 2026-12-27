@@ -1,6 +1,7 @@
 import type { Board, PinInputs } from './board';
 import { createOutputs } from './outputs';
 import { ESP32_GPIOS } from './pins';
+import { createTimers } from './timers';
 
 /** What the emulator needs besides the program. */
 export interface Esp32Files {
@@ -42,9 +43,16 @@ const CYCLES_PER_MICROSECOND = 240;
  * the processor is slower here: timers, PWM and signals keep their real speed.
  */
 const CYCLES_PER_INSTRUCTION = 8;
+/** Changing a pin's mode takes over 100 microseconds at this speed. */
+const SLACK = 220;
 const FLASH_BYTES = 4 * 1024 * 1024;
-/** How often to look at PWM signals, which the emulator describes but does not carry out. */
-const STEP_MICROSECONDS = 1000;
+/**
+ * How often to look at the pins: at PWM signals, which the emulator describes but does not carry out,
+ * and for sensors, which have to answer in time.
+ */
+const STEP_MICROSECONDS = 200;
+/** Shorter steps would not end where they should, as the emulator only stops between groups of instructions. */
+const SHORTEST_STEP = 1;
 /** The chip's own report about starting up, which ends with this line. */
 const START_REPORT = /^[\s\S]*?\nentry 0x[0-9a-f]+\r?\n/;
 const LONGEST_START_REPORT = 4096;
@@ -93,6 +101,16 @@ export function createEsp32(program: string, files: Esp32Files): Board {
     }
   };
 
+  const timers = createTimers();
+  let inputs: PinInputs = {};
+  let signals: Record<string, boolean> = {};
+  const applyInputs = () => {
+    for (const [name, gpio] of pins) {
+      const signal = signals[name];
+      emulator.set_input(gpio, (signal === undefined ? inputs[name] : Number(signal)) ?? -1);
+    }
+  };
+
   const decoder = new TextDecoder();
   let sent = '';
   let isStarting = true;
@@ -122,6 +140,7 @@ export function createEsp32(program: string, files: Esp32Files): Board {
       const name = names.get(gpio);
       if (name) outputs.setLevel(name, level === 1);
     }
+    outputs.reportTurned();
     outputs.advanceTo(end);
     sent += decoder.decode(Uint8Array.from(list(emulator.read_serial())), { stream: true });
   };
@@ -130,7 +149,15 @@ export function createEsp32(program: string, files: Esp32Files): Board {
     run: (microseconds) => {
       const from = outputs.time();
       const ran = () => outputs.time() - from;
-      while (ran() < microseconds) step(Math.min(STEP_MICROSECONDS, microseconds - ran()));
+      while (ran() < microseconds) {
+        const untilTimer = Math.max(SHORTEST_STEP, timers.next() - outputs.time());
+        step(Math.min(STEP_MICROSECONDS, microseconds - ran(), untilTimer));
+        for (;;) {
+          const timer = timers.take(outputs.time());
+          if (!timer) break;
+          timer.callback();
+        }
+      }
       return ran();
     },
     readLevels: outputs.readLevels,
@@ -148,10 +175,18 @@ export function createEsp32(program: string, files: Esp32Files): Board {
     sendSerial: (text) => {
       toReceive = Uint8Array.of(...toReceive, ...new TextEncoder().encode(text));
     },
-    setInputs: (inputs: PinInputs) => {
-      for (const [name, gpio] of pins) emulator.set_input(gpio, inputs[name] ?? -1);
+    setInputs: (next) => {
+      inputs = next;
+      applyInputs();
     },
+    setSignals: (next) => {
+      signals = next;
+      applyInputs();
+    },
+    at: timers.add,
+    slack: SLACK,
     isHigh: outputs.isHigh,
+    isLow: outputs.isLow,
     onPinChange: outputs.onPinChange,
     time: outputs.time,
   };

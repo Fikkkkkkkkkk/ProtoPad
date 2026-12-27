@@ -155,6 +155,8 @@ circuit, but has its own undo history in the editor.
 4. Servos, buzzers and displays depend on the exact timing of signals, which averaged levels hide. They
    are simulated in the worker (`src/sim/devices.ts`), which is told what each of their pins is
    connected to and reports an angle, a pitch or the text. `src/sound.ts` plays the pitch.
+   Sensors (`src/sim/sensors.ts`) also answer: they drive a pin at exact moments, for which each board
+   offers `at` and `setSignals`. This is how the DHT22 sends its bits and the HC-SR04 its echo.
 5. Stop terminates the worker.
 6. Pressing a button or rewiring changes the netlist. The levels at the board's input pins go back to
    the worker, which also applies the internal pull-ups that `avr8js` lacks.
@@ -175,6 +177,8 @@ checker then asks for its emulator in the worker and its compiler in `server/com
   Each function is a breakpoint, at which JavaScript does the work.
 - `src/sim/pioPacer.ts` runs PIO, which `tone()` and `Servo` use, on the simulated clock. `rp2040js` runs it
   from a browser timer. Countdown loops are skipped at once.
+- `pico.ts` keeps the processor awake while an interrupt is pending. `rp2040js` would sleep forever in a delay with
+  interrupts off, which programs for the DHT22 use.
 - The second processor core, Wi-Fi and Bluetooth are not simulated.
 - As on a real Pico, text printed before the USB connection is up, about half a second, is lost, and `Servo`
   sends pulses of 1000 to 2000 microseconds, which turn a servo from 44 to 141 degrees.
@@ -190,6 +194,8 @@ checker then asks for its emulator in the worker and its compiler in `server/com
   such as servos.
 - An unconnected input reads high without a pull-down, unlike on our other boards. This way
   `INPUT_PULLUP` works from the first moment.
+- Changing a pin's mode takes over 100 microseconds at this speed, so that a program misses the start of a
+  DHT22's answer. `slack` in `Board` makes the sensor wait for it.
 - The chip's report about starting up is hidden, except after a crash. Wi-Fi and Bluetooth are not connected.
 
 **Raspberry Pi (`src/sim/pi.ts`, `src/sim/pi/`):**
@@ -207,6 +213,7 @@ checker then asks for its emulator in the worker and its compiler in `server/com
   while a program runs, as each program needs a fresh Python.
 - A program can end, unlike a sketch. The simulation then stops, and an error is shown at its line.
 - With `lgpio`, `gpiozero` rounds PWM to whole percents. So servos move in steps of about 18 degrees.
+- `adafruit_dht.py` and `board.py` are our own versions of Adafruit's library for the DHT22, on the same virtual pins.
 - Pins outside programs' reach, such as I2C, SPI and the serial pins, only work as plain GPIO.
 
 `src/sim/outputs.ts` carries out PWM signals for this board and the ESP32.
@@ -234,6 +241,10 @@ type FromWorker =
   | { type: 'speed'; ratio: number }
   | { type: 'error'; message: string };
 ```
+
+**Sensors:** what one measures is set with sliders, which the bar below the canvas shows while the sensor is
+selected. The registry lists them as `settings`. Like the position of a knob, they are not saved with the project.
+The light sensor is only a voltage divider with a switch, so it needs nothing in the worker.
 
 **Electrical model:** a net has a level from 0 (ground) to 1 (the board's supply, 5V for the Uno and 3.3V
 for the others), which is a voltage or a duty cycle, or no level when it floats or is shorted. An analog input sees the average of a PWM signal.

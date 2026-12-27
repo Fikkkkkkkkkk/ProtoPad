@@ -190,3 +190,40 @@ finally:
   expect(pi.readSerial()).toMatch(/^pressed 3\nTraceback/);
   expect(pi.readLevels()).toEqual({});
 });
+
+test('reads a distance sensor, with gpiozero and by timing its pin', async () => {
+  const pi = start(`
+from gpiozero import DistanceSensor
+import RPi.GPIO as GPIO, time
+with DistanceSensor(echo=24, trigger=23, max_distance=4) as sensor:
+    time.sleep(0.5)
+    print(round(sensor.distance * 100))
+GPIO.setmode(GPIO.BCM)
+GPIO.setup(23, GPIO.OUT)
+GPIO.setup(24, GPIO.IN)
+GPIO.output(23, True)
+time.sleep(0.00001)
+GPIO.output(23, False)
+while GPIO.input(24) == 0: begin = time.time()
+while GPIO.input(24) == 1: end = time.time()
+print(round((end - begin) * 17150))
+`);
+  const pins = { VCC: 1, GND: 0, TRIG: 'GPIO23', ECHO: 'GPIO24' };
+  createDevices(pi).setWiring([{ id: 's', kind: 'hcsr04', pins, settings: { distance: 120 } }]);
+  await run(pi, 1000);
+  expect(pi.readSerial()).toMatch(/\n120\n(119|120|121)\n$/);
+});
+
+test('reads a DHT22, and reports one that is not connected', async () => {
+  const pi = start(`
+import adafruit_dht, board
+print(adafruit_dht.DHT22(board.D17).temperature, adafruit_dht.DHT22(board.D17).humidity)
+adafruit_dht.DHT22(board.D4).measure()
+`);
+  const pins = { VCC: 1, GND: 0, SDA: 'GPIO17' };
+  const settings = { temperature: -7.5, humidity: 83 };
+  createDevices(pi).setWiring([{ id: 's', kind: 'dht22', pins, settings }]);
+  await run(pi, 500);
+  expect(pi.readSerial()).toMatch(/^-7.5 83.0\n/);
+  expect(pi.end?.()?.message).toContain('DHT sensor not found');
+});

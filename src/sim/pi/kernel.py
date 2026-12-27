@@ -246,7 +246,7 @@ def claim_output(chip, pin, level=0, flags=0):
 
 def read_pin(chip, pin):
     spend(PIN_ACCESS)
-    return int(host.read(pin))
+    return int(host.read(pin, now()))
 
 
 def write_pin(chip, pin, level):
@@ -292,9 +292,9 @@ lgpio.callback = Callback
 sys.modules["lgpio"] = lgpio
 
 
-def pin_changed(pin, level):
+def pin_changed(pin, level, at):
     """Called by the host when the circuit changes an input."""
-    _edges.append((pin, level, int(host.now() * 1000)))
+    _edges.append((pin, level, int(at * 1000)))
     if _edge_token:
         host.wake(_edge_token)
 
