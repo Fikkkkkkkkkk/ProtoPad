@@ -3,7 +3,7 @@ import { useCircuit } from './store/circuit';
 import { useSimulation } from './store/simulation';
 
 export function RunControls() {
-  const boards = useCircuit((s) => s.parts).filter((p) => partDef(p.type).isBoard);
+  const boards = useCircuit((s) => s.parts).filter((p) => partDef(p.type).programPins);
   const { compilingFor, running, speed, diagnostics, error, run, stop } = useSimulation();
 
   if (running || compilingFor !== null) {

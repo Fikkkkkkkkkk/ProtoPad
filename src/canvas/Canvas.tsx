@@ -32,9 +32,10 @@ export function Canvas() {
     ? savedParts.map((p) => (p.id === moved.id ? { ...p, ...moved } : p))
     : savedParts;
   const running = useSimulation((s) => s.running);
+  const pressed = useSimulation((s) => s.pressed);
   const levelAt = useMemo(
-    () => solveCircuit({ parts: savedParts, wires }, running),
-    [savedParts, wires, running],
+    () => solveCircuit({ parts: savedParts, wires }, running, pressed),
+    [savedParts, wires, running, pressed],
   );
   // Undo can remove the item that is selected or being wired.
   const selected = [...parts, ...wires].some((item) => item.id === selectedId) ? selectedId : null;
@@ -154,7 +155,11 @@ export function Canvas() {
             onPointerDown={(e) => pressPart(e, part)}
             style={{ transform: `translate(${part.x}px, ${part.y}px)` }}
           >
-            <PartArt type={part.type} level={(pin) => levelAt({ partId: part.id, pin })} />
+            <PartArt
+              id={part.id}
+              type={part.type}
+              level={(pin) => levelAt({ partId: part.id, pin })}
+            />
           </div>
         ))}
         <Wires
@@ -189,13 +194,21 @@ export function Canvas() {
 }
 
 interface PartArtProps {
+  id: string;
   type: PartType;
   level: (pin: string) => Level;
 }
 
-function PartArt({ type, level }: PartArtProps) {
+function PartArt({ id, type, level }: PartArtProps) {
+  const setPressed = useSimulation((s) => s.setPressed);
   const { tag, attrs, visual } = partDef(type);
-  return createElement(tag, { ...attrs, ...visual?.(level) });
+  return createElement(tag, {
+    ...attrs,
+    ...visual?.(level),
+    // React listens for the custom events that Wokwi's buttons send, named after the "on".
+    'onbutton-press': () => setPressed(id, true),
+    'onbutton-release': () => setPressed(id, false),
+  });
 }
 
 interface PinsProps {

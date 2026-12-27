@@ -37,3 +37,91 @@ test.each([
 ])('parseHex rejects %s', (_, hex, message) => {
   expect(() => parseHex(hex, 4)).toThrow(message);
 });
+
+/** Builds HEX from machine code words. */
+function program(...words: number[]) {
+  const records = words.map((word, i) => {
+    const bytes = [2, (i * 2) >> 8, (i * 2) & 0xff, 0, word & 0xff, word >> 8];
+    bytes.push(-bytes.reduce((a, b) => a + b, 0) & 0xff);
+    return `:${bytes.map((b) => b.toString(16).padStart(2, '0')).join('')}`;
+  });
+  return [...records, ':00000001FF'].join('\n');
+}
+
+const NOP = 0x0000;
+const ENABLE_PULL_UP = 0x9a5a; // sbi PORTD, 2
+
+/** Copies input pin 2 to output pin 13 forever. */
+const copyPin2 = (setup: number) =>
+  createUno(
+    program(
+      0x9a25, // sbi DDRB, 5
+      setup,
+      0x994a, // loop: sbic PIND, 2
+      0x9a2d, // sbi PORTB, 5
+      0x9b4a, // sbis PIND, 2
+      0x982d, // cbi PORTB, 5
+      0xcffb, // rjmp loop
+    ),
+  );
+
+test('inputs follow the circuit, and an undriven pin follows its pull-up', () => {
+  for (const [setup, undriven] of [
+    [ENABLE_PULL_UP, 1],
+    [NOP, 0],
+  ] as const) {
+    const uno = copyPin2(setup);
+    const outputWith = (inputs: Record<string, boolean>) => {
+      uno.setInputs(inputs);
+      uno.run(100);
+      uno.readLevels();
+      uno.run(100);
+      return uno.readLevels()['13'];
+    };
+    expect(outputWith({})).toBe(undriven);
+    expect(outputWith({ '2': false })).toBe(0);
+    expect(outputWith({ '2': true })).toBe(1);
+    expect(outputWith({})).toBe(undriven);
+  }
+});
+
+test('PWM gives a steady level, however the reads line up with its cycles', () => {
+  const uno = createUno(
+    program(
+      0x9a56, // sbi DDRD, 6
+      0xe803, // ldi r16, 0x83
+      0xbd04, // out TCCR0A, r16   ; fast PWM on pin 6
+      0xe30f, // ldi r16, 63
+      0xbd07, // out OCR0A, r16    ; high for 64 of 256 steps
+      0xe003, // ldi r16, 3
+      0xbd05, // out TCCR0B, r16   ; clock / 64
+      0xcfff, // rjmp .
+    ),
+  );
+  uno.run(100_000);
+  uno.readLevels();
+  for (const cycles of [256_000, 250_001, 261_234, 299_999, 40_000]) {
+    uno.run(cycles);
+    expect(uno.readLevels()['6']).toBeCloseTo(0.25, 2);
+  }
+});
+
+test('serial output is read once', () => {
+  const uno = createUno(
+    program(
+      0xe008, // ldi r16, 8
+      ...[0x9300, 0x00c1], // sts UCSR0B, r16   ; enable the transmitter
+      0xe408, // ldi r16, 'H'
+      ...[0x9300, 0x00c6], // sts UDR0, r16
+      ...[0x9110, 0x00c0], // wait: lds r17, UCSR0A
+      0xff15, // sbrs r17, 5       ; until the buffer is empty
+      0xcffc, // rjmp wait
+      0xe609, // ldi r16, 'i'
+      ...[0x9300, 0x00c6], // sts UDR0, r16
+      0xcfff, // rjmp .
+    ),
+  );
+  uno.run(10_000);
+  expect(uno.readSerial()).toBe('Hi');
+  expect(uno.readSerial()).toBe('');
+});

@@ -1,5 +1,5 @@
 import { type Level, type Pin, solve } from '../sim/netlist';
-import type { PinLevels } from '../sim/uno';
+import type { PinInputs, PinLevels } from '../sim/uno';
 import type { Circuit } from '../store/circuit';
 import { partDef } from './registry';
 
@@ -8,19 +8,20 @@ export interface RunningBoard {
   levels: PinLevels;
 }
 
+type PinPair = [Pin, Pin];
+
 /** Works out the level at every pin, given what the running board outputs. */
 export function solveCircuit(
   { parts, wires }: Circuit,
   running: RunningBoard | null,
+  pressed: string[],
 ): (pin: Pin) => Level {
   const board = parts.find((p) => p.id === running?.id);
   if (!running || !board) return () => null;
 
-  const outputs = { ...partDef(board.type).supplies, ...running.levels };
-  return solve({
-    wires: wires.map((w) => [w.from, w.to]),
-    resistors: parts.flatMap(({ id: partId, type }): [Pin, Pin][] => {
-      const pins = partDef(type).resistance;
+  const pairsOf = (key: 'resistance' | 'contacts') =>
+    parts.flatMap(({ id: partId, type }): PinPair[] => {
+      const pins = partDef(type)[key];
       return pins
         ? [
             [
@@ -29,10 +30,32 @@ export function solveCircuit(
             ],
           ]
         : [];
-    }),
+    });
+  const outputs = { ...partDef(board.type).supplies, ...running.levels };
+
+  return solve({
+    wires: [
+      ...wires.map((w): PinPair => [w.from, w.to]),
+      ...pairsOf('contacts').filter(([{ partId }]) => pressed.includes(partId)),
+    ],
+    resistors: pairsOf('resistance'),
     drivers: Object.entries(outputs).map(([pin, level]) => ({
       at: { partId: board.id, pin },
       level,
     })),
   });
+}
+
+/** What the circuit applies to the pins that the program is not driving itself. */
+export function boardInputs(circuit: Circuit, running: RunningBoard, pressed: string[]): PinInputs {
+  const board = circuit.parts.find((p) => p.id === running.id);
+  if (!board) return {};
+  const levelAt = solveCircuit(circuit, running, pressed);
+  const inputs: PinInputs = {};
+  for (const pin of partDef(board.type).programPins ?? []) {
+    if (pin in running.levels) continue;
+    const level = levelAt({ partId: board.id, pin });
+    if (level !== null) inputs[pin] = level >= 0.5;
+  }
+  return inputs;
 }

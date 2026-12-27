@@ -2,6 +2,7 @@ import { Canvas } from './canvas/Canvas';
 import { Editor } from './editor/Editor';
 import { PART_TYPES, PARTS } from './parts/registry';
 import { RunControls } from './RunControls';
+import { SerialMonitor } from './SerialMonitor';
 import { useCircuit } from './store/circuit';
 
 export function App() {
@@ -28,7 +29,10 @@ export function App() {
         </span>
       </header>
       <div className="workspace">
-        <Editor />
+        <div className="sidebar">
+          <Editor />
+          <SerialMonitor />
+        </div>
         <Canvas />
       </div>
     </div>

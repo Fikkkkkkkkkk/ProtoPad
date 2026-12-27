@@ -1,5 +1,5 @@
 import type { FromWorker, ToWorker } from './messages';
-import { CLOCK_HZ, createUno, type PinLevels } from './uno';
+import { CLOCK_HZ, createUno, type PinLevels, type Uno } from './uno';
 
 const FRAME_MS = 16;
 /** Longest stretch to catch up on. A slower computer runs slow instead of falling ever further behind. */
@@ -8,16 +8,22 @@ const SPEED_INTERVAL_MS = 1000;
 
 const post = (message: FromWorker) => self.postMessage(message);
 
+let uno: Uno | null = null;
+
 self.addEventListener('message', ({ data }: MessageEvent<ToWorker>) => {
   try {
-    start(data.hex);
+    if (data.type === 'inputs') {
+      uno?.setInputs(data.inputs);
+    } else {
+      uno = createUno(data.hex);
+      start(uno);
+    }
   } catch (error) {
     post({ type: 'error', message: error instanceof Error ? error.message : String(error) });
   }
 });
 
-function start(hex: string) {
-  const uno = createUno(hex);
+function start(uno: Uno) {
   let last = performance.now();
   let sent: PinLevels = {};
   let speedFrom = last;
@@ -34,6 +40,8 @@ function start(hex: string) {
       post({ type: 'pins', levels });
       sent = levels;
     }
+    const text = uno.readSerial();
+    if (text) post({ type: 'serial', text });
     if (now - speedFrom >= SPEED_INTERVAL_MS) {
       post({ type: 'speed', ratio: cycles / CLOCK_HZ / ((now - speedFrom) / 1000) });
       speedFrom = now;

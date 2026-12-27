@@ -1,4 +1,5 @@
 import type { Level } from '../sim/netlist';
+import { UNO_PINS } from '../sim/pins';
 
 export interface PartDef {
   label: string;
@@ -6,12 +7,14 @@ export interface PartDef {
   tag: string;
   /** Attributes passed to the element. */
   attrs?: Record<string, string>;
-  /** Whether the part runs the user's program. */
-  isBoard?: boolean;
+  /** Pins that the user's program controls. Only boards have them. */
+  programPins?: string[];
   /** Pins that the part holds at a fixed level while the simulation runs. */
   supplies?: Record<string, number>;
   /** Pins joined through a resistance. */
   resistance?: [string, string];
+  /** Pins joined while the part is pressed. */
+  contacts?: [string, string];
   /** Element properties that show the levels at the part's pins. */
   visual?: (level: (pin: string) => Level) => Record<string, unknown>;
 }
@@ -20,7 +23,7 @@ export const PARTS = {
   uno: {
     label: 'Arduino Uno',
     tag: 'wokwi-arduino-uno',
-    isBoard: true,
+    programPins: UNO_PINS,
     supplies: { GND: 0, '5V': 1, '3.3V': 1, IOREF: 1 },
     visual: (level) => ({ ledPower: level('5V') === 1, led13: (level('13') ?? 0) > 0 }),
   },
@@ -40,7 +43,12 @@ export const PARTS = {
     attrs: { value: '220' },
     resistance: ['1', '2'],
   },
-  button: { label: 'Button', tag: 'wokwi-pushbutton', attrs: { color: 'green' } },
+  button: {
+    label: 'Button',
+    tag: 'wokwi-pushbutton',
+    attrs: { color: 'green' },
+    contacts: ['1.l', '2.l'],
+  },
 } satisfies Record<string, PartDef>;
 
 export type PartType = keyof typeof PARTS;

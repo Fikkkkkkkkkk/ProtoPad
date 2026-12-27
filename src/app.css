@@ -199,11 +199,48 @@ body {
   min-height: 0;
 }
 
-.editor {
+.sidebar {
   display: flex;
   flex-direction: column;
   width: clamp(260px, 34%, 480px);
   border-right: 1px solid #cbd3dc;
+}
+
+.editor {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.serial {
+  display: flex;
+  flex-direction: column;
+  height: 30%;
+  border-top: 1px solid #cbd3dc;
+}
+
+.serial header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+}
+
+.serial h2 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.serial pre {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0 12px 8px;
+  overflow: auto;
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .editor-host {

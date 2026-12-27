@@ -17,7 +17,7 @@ sharing and public hosting.
  Editor ──► Compiler ──► HEX ──────────────► Simulation worker (avr8js)
 ```
 
-**Status:** Phases 1 and 2 are built. Phase 3 is next.
+**Status:** Phases 1 to 3 are built, which completes the MVP. Phase 4 is next.
 
 ## Canvas and wiring engine
 
@@ -40,18 +40,19 @@ electrical behaviour:
 
 - pins it holds at a fixed level (`supplies`) or joins through a resistance (`resistance`)
 - how pin levels become visual state (`visual`): an LED's brightness is anode minus cathode
-- Phase 3 adds state, so that a pressed button joins its contacts
+- pins that it joins while pressed (`contacts`)
+- on boards, the pins that the program controls (`programPins`)
 
 Pins come from each element's `pinInfo`. Names sharing a prefix before the dot, such as `GND.1` and
-`GND.2`, are connected internally.
+`GND.2`, are connected internally. Voltages such as `3.3V` are the exception.
 
 ## State management
 
-| State                                    | Lives in              | Saved | Undo                                    |
-| ---------------------------------------- | --------------------- | ----- | --------------------------------------- |
-| Parts, wires, sketch source              | Zustand store         | Yes   | Parts and wires; the editor has its own |
-| Pan, zoom, selection                     | Canvas component      | No    | No                                      |
-| Pin levels, speed, errors, serial output | `useSimulation` store | No    | No                                      |
+| State                                                     | Lives in              | Saved | Undo                                    |
+| --------------------------------------------------------- | --------------------- | ----- | --------------------------------------- |
+| Parts, wires, sketch source                               | Zustand store         | Yes   | Parts and wires; the editor has its own |
+| Pan, zoom, selection                                      | Canvas component      | No    | No                                      |
+| Pin levels, pressed buttons, speed, errors, serial output | `useSimulation` store | No    | No                                      |
 
 Saved document shape:
 
@@ -81,20 +82,27 @@ circuit, but has its own undo history in the editor.
 3. The main thread groups connected pins into nets with union-find, resolves their levels and updates
    part visuals. Rewiring while running takes effect at once.
 4. Stop terminates the worker.
-5. Phase 3: button presses change the netlist, and new input levels go back to the worker.
+5. Pressing a button or rewiring changes the netlist. The levels at the board's input pins go back to
+   the worker, which also applies the internal pull-ups that `avr8js` lacks.
+6. Serial output is sent once per slice. The app keeps the last 50,000 characters.
 
-Only one Uno can run at a time.
+A duty cycle is measured over whole PWM cycles, so that a dimmed LED does not flicker.
+
+Only one Uno can run at a time. An output wired to an input of the same Uno arrives there a slice
+later, about 16 ms, so sketches cannot measure their own fast signals. `analogRead` returns 0, and
+the serial monitor cannot send text yet.
 
 If the computer cannot keep up, the simulation slows down and reports its speed; it does not skip
 cycles. Messages:
 
 ```ts
-type ToWorker = { type: 'start'; hex: string } | { type: 'input'; pin: string; high: boolean }; // Phase 3
+type ToWorker =
+  { type: 'start'; hex: string } | { type: 'inputs'; inputs: Record<string, boolean> }; // pins that nothing drives are left out
 type FromWorker =
   | { type: 'pins'; levels: Record<string, number> } // duty cycle 0..1 since the last update
+  | { type: 'serial'; text: string }
   | { type: 'speed'; ratio: number }
-  | { type: 'error'; message: string }
-  | { type: 'serial'; text: string }; // Phase 3
+  | { type: 'error'; message: string };
 ```
 
 **Electrical model:** a net has a duty cycle from 0 to 1, or no level when it floats or is shorted.

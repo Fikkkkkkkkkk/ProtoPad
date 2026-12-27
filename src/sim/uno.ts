@@ -1,6 +1,10 @@
 import {
+  AVRADC,
   AVRIOPort,
+  type AVRPortConfig,
   AVRTimer,
+  AVRUSART,
+  adcConfig,
   avrInstruction,
   CPU,
   PinState,
@@ -10,8 +14,10 @@ import {
   timer0Config,
   timer1Config,
   timer2Config,
+  usart0Config,
 } from 'avr8js';
 import { parseHex } from './hex';
+import { UNO_PORTS } from './pins';
 
 export const CLOCK_HZ = 16_000_000;
 const FLASH_BYTES = 32 * 1024;
@@ -19,34 +25,36 @@ const FLASH_BYTES = 32 * 1024;
 /** Share of the time each output pin was high, 0 to 1. Input pins are left out. */
 export type PinLevels = Record<string, number>;
 
-/** Uno pin names in port order, starting at bit 0. */
-const PORTS = [
-  { config: portDConfig, pins: ['0', '1', '2', '3', '4', '5', '6', '7'] },
-  { config: portBConfig, pins: ['8', '9', '10', '11', '12', '13'] },
-  { config: portCConfig, pins: ['A0', 'A1', 'A2', 'A3', 'A4', 'A5'] },
-];
+/** What the circuit applies to input pins. Pins that nothing drives are left out. */
+export type PinInputs = Record<string, boolean>;
 
 export interface Uno {
   /** Runs for at least this many clock cycles and returns how many it ran. */
   run: (cycles: number) => number;
   /** Pin levels, averaged over the time since the previous call. */
   readLevels: () => PinLevels;
+  /** Text sent over the serial port since the previous call. */
+  readSerial: () => string;
+  /** Replaces everything that the circuit applies to the input pins. */
+  setInputs: (inputs: PinInputs) => void;
 }
 
 export function createUno(hex: string): Uno {
   const cpu = new CPU(parseHex(hex, FLASH_BYTES));
   for (const config of [timer0Config, timer1Config, timer2Config]) new AVRTimer(cpu, config);
+  // No analog values are fed in yet, but without a converter analogRead() would wait forever.
+  new AVRADC(cpu, adcConfig);
 
-  const pins = PORTS.flatMap(({ config, pins: names }) => {
-    const port = new AVRIOPort(cpu, config);
-    const tracked = names.map((name, bit) => trackPin(cpu, port, name, bit));
-    port.addListener(() => {
-      for (const pin of tracked) pin.update();
-    });
-    return tracked;
-  });
+  let sent: number[] = [];
+  const decoder = new TextDecoder();
+  new AVRUSART(cpu, usart0Config, CLOCK_HZ).onByteTransmit = (byte) => sent.push(byte);
 
-  let readAt = 0;
+  const ports = [
+    createPort(cpu, portDConfig, UNO_PORTS.D),
+    createPort(cpu, portBConfig, UNO_PORTS.B),
+    createPort(cpu, portCConfig, UNO_PORTS.C),
+  ];
+
   return {
     run: (cycles) => {
       const start = cpu.cycles;
@@ -57,34 +65,101 @@ export function createUno(hex: string): Uno {
       }
       return cpu.cycles - start;
     },
-    readLevels: () => {
-      const elapsed = cpu.cycles - readAt;
-      readAt = cpu.cycles;
-      const levels: PinLevels = {};
-      for (const pin of pins) {
-        const { isOutput, highCycles } = pin.read();
-        if (isOutput) levels[pin.name] = elapsed > 0 ? highCycles / elapsed : 0;
-      }
-      return levels;
+    readLevels: () => Object.assign({}, ...ports.map((port) => port.readLevels())),
+    readSerial: () => {
+      // Streaming keeps a character whole when its bytes fall into two reads.
+      const text = decoder.decode(Uint8Array.from(sent), { stream: true });
+      sent = [];
+      return text;
+    },
+    setInputs: (inputs) => {
+      for (const port of ports) port.setInputs(inputs);
     },
   };
 }
 
-function trackPin(cpu: CPU, port: AVRIOPort, name: string, bit: number) {
+function createPort(cpu: CPU, config: AVRPortConfig, names: string[]) {
+  const port = new AVRIOPort(cpu, config);
+  const meters = names.map((name, bit) => ({ name, ...createMeter(cpu, port, bit) }));
+  port.addListener(() => {
+    for (const meter of meters) meter.update();
+  });
+
+  // avr8js has no pull-up resistors: a pin that nothing drives must read high if its pull-up is on.
+  let inputs: PinInputs = {};
+  let pullUps = 0;
+  const applyInputs = () => {
+    names.forEach((name, bit) => {
+      port.setPin(bit, inputs[name] ?? (pullUps & (1 << bit)) !== 0);
+    });
+  };
+  for (const register of [config.DDR, config.PORT, config.PIN]) {
+    const write = cpu.writeHooks[register];
+    if (!write) throw new Error('avr8js did not install its port registers');
+    cpu.writeHooks[register] = (...args) => {
+      const handled = write(...args);
+      const enabled = (cpu.data[config.PORT] ?? 0) & ~(cpu.data[config.DDR] ?? 0);
+      if (enabled !== pullUps) {
+        pullUps = enabled;
+        applyInputs();
+      }
+      return handled;
+    };
+  }
+
+  return {
+    readLevels: () => {
+      const levels: PinLevels = {};
+      for (const { name, read } of meters) {
+        const level = read();
+        if (level !== null) levels[name] = level;
+      }
+      return levels;
+    },
+    setInputs: (next: PinInputs) => {
+      inputs = next;
+      applyInputs();
+    },
+  };
+}
+
+/** Measures how much of the time an output pin is high. */
+function createMeter(cpu: CPU, port: AVRIOPort, bit: number) {
   let state = port.pinState(bit);
   let since = 0;
-  let highCycles = 0;
+  let readAt = 0;
+  let high = 0;
+  /** Time of a rising edge, and the high time counted up to it. */
+  let firstRise: { at: number; high: number } | null = null;
+  let lastRise: { at: number; high: number } | null = null;
 
   const update = () => {
-    if (state === PinState.High) highCycles += cpu.cycles - since;
+    const next = port.pinState(bit);
+    if (state === PinState.High) high += cpu.cycles - since;
     since = cpu.cycles;
-    state = port.pinState(bit);
+    if (state === PinState.Low && next === PinState.High) {
+      lastRise = { at: cpu.cycles, high };
+      firstRise ??= lastRise;
+    }
+    state = next;
   };
-  const read = () => {
+
+  /** Returns the duty cycle since the previous read, or null for an input. */
+  const read = (): number | null => {
     update();
-    const result = { isOutput: state === PinState.High || state === PinState.Low, highCycles };
-    highCycles = 0;
-    return result;
+    const elapsed = cpu.cycles - readAt;
+    let level = elapsed > 0 ? high / elapsed : 0;
+    if (firstRise && lastRise && lastRise.at > firstRise.at) {
+      // Whole PWM cycles only: a partial one at either end would make a dimmed LED flicker.
+      level = (lastRise.high - firstRise.high) / (lastRise.at - firstRise.at);
+    }
+    readAt = cpu.cycles;
+    high = 0;
+    firstRise = null;
+    lastRise = null;
+    const isOutput = state === PinState.High || state === PinState.Low;
+    // Rounding hides differences of a few clock cycles, which would cause needless updates.
+    return isOutput ? Math.round(level * 1000) / 1000 : null;
   };
-  return { name, update, read };
+  return { update, read };
 }
