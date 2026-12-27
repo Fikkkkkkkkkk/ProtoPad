@@ -1,5 +1,12 @@
 import { expect, test } from 'vitest';
-import { certainErrors, directives, place, readPrototypes, splitCommand } from './fastCli';
+import {
+  certainErrors,
+  directives,
+  place,
+  readPrototypes,
+  splitCommand,
+  wrongHeaders,
+} from './fastCli';
 
 const FILE = 'C:\\t\\sketch.ino';
 const SOURCE = 'int led = 25;\nvoid setup() {}\nvoid loop() { blink(); }\nvoid blink() {}';
@@ -74,4 +81,17 @@ test('reports only errors that the declarations cannot have caused', () => {
   expect(certainErrors(error("'blink' was not declared in this scope"), SOURCE, FILE)).toBeNull();
   expect(certainErrors(error('expected x', 'prototypes'), SOURCE, FILE)).toBeNull();
   expect(certainErrors('', SOURCE, FILE)).toBeNull();
+});
+
+test('suggests the library that works on the board', () => {
+  const replacements = { 'Servo.h': 'ESP32Servo.h' };
+  const source = '// #include <Servo.h>\n#include <ESP32Servo.h>\n#include <Servo.h>';
+  expect(wrongHeaders(source, replacements)).toEqual([
+    {
+      message: 'Servo.h does not work on this board. Use ESP32Servo.h instead.',
+      line: 3,
+      column: 10,
+    },
+  ]);
+  expect(wrongHeaders(source, {})).toEqual([]);
 });

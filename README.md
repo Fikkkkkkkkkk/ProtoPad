@@ -57,6 +57,13 @@ arduino-cli core update-index --additional-urls $index
 arduino-cli core install esp32:esp32 --additional-urls $index
 ```
 
+The `Servo` library does not work on the ESP32. `ESP32Servo` replaces it:
+
+```powershell
+$env:ARDUINO_DIRECTORIES_USER = "$PWD\.tools"
+arduino-cli lib install ESP32Servo
+```
+
 The first sketch takes about 2 minutes to compile, the first after a restart about 35 seconds, and later
 ones about 16 seconds.
 

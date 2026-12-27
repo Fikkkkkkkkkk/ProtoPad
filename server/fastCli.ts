@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { CompileResult } from '../src/compiler/compiler.ts';
+import type { CompileResult, Diagnostic } from '../src/compiler/compiler.ts';
 import type { BoardKind } from '../src/sim/board.ts';
 import { type CliReport, runCli, toDiagnostics } from './arduinoCli.ts';
 import { TOOLS_DIR } from './tools.ts';
@@ -13,6 +13,8 @@ export interface LargeBoard {
   fqbn: string;
   /** Settings of the board to change, as `name=value`. */
   properties?: string[];
+  /** Headers that do not work on this board, and those of the libraries to use instead. */
+  replacements?: Record<string, string>;
   /** Recognizes the command that turns the linked program into `sketch.ino.bin`. */
   isExtract: (command: string[]) => boolean;
   /** Gives what the emulator loads, from the folder with the finished build. */
@@ -41,6 +43,7 @@ export const ESP32: LargeBoard = {
   fqbn: 'esp32:esp32:esp32doit-devkit-v1',
   // The slowest of its normal speeds, because the emulator has to keep up.
   properties: ['build.f_cpu=80000000L'],
+  replacements: { 'Servo.h': 'ESP32Servo.h' },
   isExtract: (command) => command.includes('elf2image'),
   readProgram: async (build) => {
     const parts = await Promise.all(
@@ -84,6 +87,7 @@ export function createFastCompiler({
   kind,
   fqbn,
   properties = [],
+  replacements = {},
   isExtract,
   readProgram,
 }: LargeBoard) {
@@ -131,11 +135,27 @@ export function createFastCompiler({
       ],
       FULL_TIMEOUT_MS,
     );
-    if (!report.success)
-      return { ok: false, diagnostics: toDiagnostics(report, sketch), fast: false };
+    if (!report.success) {
+      const diagnostics = toDiagnostics(report, sketch);
+      const wrong = wrongHeaders(source, replacements);
+      // The errors inside such a library only distract.
+      const others = wrong.length > 0 ? diagnostics.filter(({ line }) => line) : diagnostics;
+      return { ok: false, diagnostics: [...wrong, ...others], fast: false };
+    }
     recipe = readRecipe(source, report, isExtract, await readFile(cpp, 'utf8'));
     return { ok: true, program: await program(), fast: false };
   };
+}
+
+/** Points out the lines that include a header that does not work on the board. */
+export function wrongHeaders(source: string, replacements: Record<string, string>): Diagnostic[] {
+  return source.split('\n').flatMap((text, i) => {
+    const [, start = '', header = ''] = text.match(/^(\s*#\s*include\s*)[<"]([^>"]+)[>"]/) ?? [];
+    const instead = replacements[header];
+    if (!instead) return [];
+    const message = `${header} does not work on this board. Use ${instead} instead.`;
+    return [{ message, line: i + 1, column: start.length + 1 }];
+  });
 }
 
 /** The lines that decide which libraries a sketch uses. Conditions can depend on any other one. */
