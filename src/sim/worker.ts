@@ -1,9 +1,13 @@
 import type { Board, BoardKind, PinLevels } from './board';
 import { createDevices } from './devices';
 import type { FromWorker, ToWorker } from './messages';
+import { createPico } from './pico';
 import { createUno } from './uno';
 
-const CREATE: Record<BoardKind, (program: string) => Board> = { uno: createUno };
+const CREATE: Record<BoardKind, (program: string) => Board> = {
+  uno: createUno,
+  pico: createPico,
+};
 
 const FRAME_MS = 16;
 /** Longest stretch to catch up on. A slower computer runs slow instead of falling ever further behind. */
@@ -11,6 +15,9 @@ const MAX_SLICE_MS = 50;
 const SPEED_INTERVAL_MS = 1000;
 
 const post = (message: FromWorker) => self.postMessage(message);
+
+const report = (error: unknown) =>
+  post({ type: 'error', message: error instanceof Error ? error.message : String(error) });
 
 let board: Board | null = null;
 let devices: ReturnType<typeof createDevices> | null = null;
@@ -31,7 +38,7 @@ self.addEventListener('message', ({ data }: MessageEvent<ToWorker>) => {
       start(board, devices);
     }
   } catch (error) {
-    post({ type: 'error', message: error instanceof Error ? error.message : String(error) });
+    report(error);
   }
 });
 
@@ -43,6 +50,14 @@ function start(board: Board, devices: ReturnType<typeof createDevices>) {
   let simulated = 0;
 
   const tick = () => {
+    try {
+      advance();
+    } catch (error) {
+      report(error);
+    }
+  };
+
+  const advance = () => {
     const now = performance.now();
     const slice = Math.min(now - last, MAX_SLICE_MS);
     last = now;

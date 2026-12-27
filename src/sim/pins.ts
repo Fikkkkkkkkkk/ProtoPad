@@ -6,3 +6,9 @@ export const UNO_PORTS = {
 };
 
 export const UNO_PINS = Object.values(UNO_PORTS).flat();
+
+/** Pico pins that a program can control, by GPIO number. GPIO 25 is only connected to the LED on the board. */
+export const PICO_GPIOS = [...Array.from({ length: 23 }, (_, i) => i), 25, 26, 27, 28];
+
+export const picoPin = (gpio: number) => `GP${gpio}`;
+export const PICO_PINS = PICO_GPIOS.map(picoPin);

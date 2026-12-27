@@ -6,9 +6,12 @@ export function RunControls() {
   const boards = useCircuit((s) => s.parts).filter((p) => partDef(p.type).board);
   const { compilingFor, running, speed, diagnostics, error, run, stop } = useSimulation();
 
+  const compiling = boards.find((p) => p.id === compilingFor);
+  const compileNote = compiling && partDef(compiling.type).board?.compileNote;
+
   if (running || compilingFor !== null) {
     const status = !running
-      ? 'Compiling…'
+      ? ['Compiling…', compileNote].filter(Boolean).join(' ')
       : speed === null
         ? 'Running'
         : `Running at ${Math.round(speed * 100)}% speed`;
@@ -24,9 +27,9 @@ export function RunControls() {
 
   const [board, ...others] = boards;
   const problem = !board
-    ? 'Add an Arduino Uno to run'
+    ? 'Add an Arduino Uno or a Raspberry Pi Pico to run'
     : others.length > 0
-      ? 'Only one Arduino Uno can run. Remove the others.'
+      ? 'Only one board can run. Remove the others.'
       : null;
   return (
     <>

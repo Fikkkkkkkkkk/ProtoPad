@@ -1,8 +1,9 @@
 import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Diagnostic } from '../src/compiler/compiler.ts';
+import type { CompileResult } from '../src/compiler/compiler.ts';
 import { type CliReport, runCli, toDiagnostics } from './arduinoCli.ts';
 
 const BOARD = 'rp2040:rp2040:rpipico';
@@ -15,8 +16,6 @@ const PACKAGE_DIR = join(homedir(), '.protopad', 'pico');
 const FULL_TIMEOUT_MS = 5 * 60_000;
 const STEP_TIMEOUT_MS = 60_000;
 const MAX_OUTPUT_BYTES = 10 * 1024 * 1024;
-
-export type PicoResult = { ok: true; bin: Buffer } | { ok: false; diagnostics: Diagnostic[] };
 
 /** The function declarations arduino-cli added, and how the function after them starts. */
 export interface Prototypes {
@@ -44,7 +43,10 @@ export function createPicoCompiler() {
   let folder: Promise<string> | null = null;
   let recipe: Recipe | null = null;
 
-  return async (source: string): Promise<PicoResult & { fast: boolean }> => {
+  return async (source: string): Promise<CompileResult & { fast: boolean }> => {
+    if (!existsSync(PACKAGE_DIR)) {
+      throw new Error('Support for the Pico is not installed. See "Setup" in README.md.');
+    }
     folder ??= claimFolder();
     const dir = await folder;
     const sketch = join(dir, 'sketch', 'sketch.ino');
@@ -58,7 +60,7 @@ export function createPicoCompiler() {
       const compiled = await step(recipe.compile);
       if (compiled.ok) {
         if ((await step(recipe.link)).ok && (await step(recipe.extract)).ok) {
-          return { ok: true, bin: await readFile(bin), fast: true };
+          return { ok: true, program: await readFile(bin, 'base64'), fast: true };
         }
       } else {
         const diagnostics = certainErrors(compiled.stderr, source, sketch);
@@ -86,7 +88,7 @@ export function createPicoCompiler() {
     if (!report.success)
       return { ok: false, diagnostics: toDiagnostics(report, sketch), fast: false };
     recipe = readRecipe(source, report, await readFile(cpp, 'utf8'));
-    return { ok: true, bin: await readFile(bin), fast: false };
+    return { ok: true, program: await readFile(bin, 'base64'), fast: false };
   };
 }
 
@@ -152,7 +154,7 @@ export function place(source: string, { prototypes }: Pick<Recipe, 'prototypes'>
  * Reads the compiler's errors, or gives null if outdated declarations may have caused any of them.
  * Syntax errors and unknown names that are not functions are the sketch's own.
  */
-export function certainErrors(stderr: string, source: string, sketch: string): Diagnostic[] | null {
+export function certainErrors(stderr: string, source: string, sketch: string) {
   const found = [...stderr.matchAll(/^(.+?):(\d+):(\d+): (?:fatal )?error: (.+?)\r?$/gm)];
   const certain = found.every(([, file, , , message = '']) => {
     if (file !== sketch) return false;

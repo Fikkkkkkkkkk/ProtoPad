@@ -7,7 +7,10 @@ export interface Diagnostic {
   column: number | null;
 }
 
-/** The program is in the format that the board's emulator reads: a HEX file for the Uno. */
+/**
+ * The program is in the format that the board's emulator reads: a HEX file for the Uno, and the
+ * contents of the flash memory in base64 for the Pico.
+ */
 export type CompileResult =
   { ok: true; program: string } | { ok: false; diagnostics: Diagnostic[] };
 

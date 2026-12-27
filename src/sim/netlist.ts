@@ -4,7 +4,8 @@ export interface Pin {
 }
 
 /**
- * Share of the 5V supply: 0 is ground and 1 is 5V. Values between are a voltage or a duty cycle.
+ * Share of the running board's supply voltage, 5V for the Uno and 3.3V for the Pico: 0 is ground and 1
+ * is the full voltage. Values between are a voltage or a duty cycle.
  * Null is unknown or floating.
  */
 export type Level = number | null;

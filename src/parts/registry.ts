@@ -2,7 +2,7 @@ import { fontA00 } from '@wokwi/elements/dist/esm/lcd1602-font-a00';
 import type { BoardKind } from '../sim/board';
 import type { DeviceKind, DeviceState, LcdState } from '../sim/devices';
 import type { Level } from '../sim/netlist';
-import { UNO_PINS } from '../sim/pins';
+import { PICO_PINS, UNO_PINS } from '../sim/pins';
 
 /** How the user has set a part, such as a knob's position. Empty until it is first touched. */
 export type PartState = Record<string, number>;
@@ -17,8 +17,15 @@ export interface PartDef {
   /** Attributes passed to the element. */
   attrs?: Record<string, string>;
   /** For boards that run the user's program: which one it is, and the pins that the program controls. */
-  board?: { kind: BoardKind; pins: string[] };
-  /** Pins that the part holds at a fixed level while the simulation runs, where 1 is 5V. */
+  board?: {
+    kind: BoardKind;
+    pins: string[];
+    /** What to expect of compiling for it, if that can take long. */
+    compileNote?: string;
+  };
+  /** Whether it has sockets instead of legs, so that it does not plug into a breadboard. */
+  sockets?: boolean;
+  /** Pins that the part holds at a fixed level while the simulation runs, where 1 is the board's supply voltage. */
   supplies?: Record<string, number>;
   /** Pins joined through a resistance. */
   resistance?: [string, string];
@@ -132,8 +139,22 @@ const DEFINITIONS = {
     category: 'Boards',
     tag: 'wokwi-arduino-uno',
     board: { kind: 'uno', pins: UNO_PINS },
+    sockets: true,
     supplies: { GND: 0, '5V': 1, '3.3V': 3.3 / 5, IOREF: 1 },
     visual: (level) => ({ ledPower: level('5V') === 1, led13: (level('13') ?? 0) > 0 }),
+  },
+  pico: {
+    label: 'Raspberry Pi Pico',
+    category: 'Boards',
+    tag: 'protopad-pico',
+    board: {
+      kind: 'pico',
+      pins: PICO_PINS,
+      compileNote: 'The first time takes about 2 minutes.',
+    },
+    // VBUS and VSYS carry 5V, which counts as 3.3V here: no more than that may reach a pin anyway.
+    supplies: { GND: 0, AGND: 0, '3V3': 1, ADC_VREF: 1, VBUS: 1, VSYS: 1 },
+    visual: (level) => ({ led: (level('GP25') ?? 0) > 0 }),
   },
   breadboard: {
     label: 'Breadboard',

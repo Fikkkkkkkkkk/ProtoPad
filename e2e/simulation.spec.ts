@@ -55,7 +55,7 @@ test('rewiring takes effect while running', async ({ page }) => {
   expect(await ledIsOn(page)).toBe(false);
 });
 
-test('running needs exactly one Uno, and removing it stops the simulation', async ({ page }) => {
+test('running needs exactly one board, and removing it stops the simulation', async ({ page }) => {
   const run = page.getByRole('button', { name: 'Run', exact: true });
   await page.getByRole('button', { name: 'Add Arduino Uno', exact: true }).click();
   await expect(run).toBeDisabled();
@@ -63,5 +63,5 @@ test('running needs exactly one Uno, and removing it stops the simulation', asyn
   await run.click();
   await page.getByTestId('uno-1').click({ position: { x: 150, y: 100 } });
   await page.keyboard.press('Delete');
-  await expect(page.getByText('Add an Arduino Uno to run')).toBeVisible();
+  await expect(page.getByText('Add an Arduino Uno or a Raspberry Pi Pico to run')).toBeVisible();
 });

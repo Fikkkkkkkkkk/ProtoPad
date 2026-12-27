@@ -14,10 +14,10 @@ sharing and public hosting.
  Component registry ──► Canvas ◄──► Circuit store ──► Netlist
                           ▲                              │
                           │ part states                  ▼
- Editor ──► Compiler ──► program ──────────► Simulation worker (avr8js)
+ Editor ──► Compiler ──► program ──────────► Simulation worker (avr8js, rp2040js)
 ```
 
-**Status:** Phases 1 to 4 are built. Phase 5, more boards, is next.
+**Status:** Phases 1 to 4 are built, and the Pico of phase 5.
 
 ## Canvas and wiring engine
 
@@ -57,8 +57,8 @@ attributes, and to its electrical behaviour:
 
 Pins come from each element's `pinInfo`. Names sharing a prefix before the dot, such as `GND.1` and
 `GND.2`, are connected internally. Voltages such as `3.3V` are the exception. The strips of the
-breadboard work the same way: `10t.a` to `10t.e` are one strip. Wokwi has no breadboard, so ours is a
-custom element of the same shape, in `src/parts/breadboard.ts`.
+breadboard work the same way: `10t.a` to `10t.e` are one strip. Wokwi has no breadboard or
+Pico, so ours are custom elements of the same shape, in `src/parts/breadboard.ts` and `src/parts/pico.ts`.
 
 The parts tray lists the registry by category, so a new entry appears there by itself. Only parts that
 the simulator can run belong in it. Two entries may share an element, as the LED colours do. Saved
@@ -101,7 +101,8 @@ circuit, but has its own undo history in the editor.
 
 ## Simulation loop
 
-1. The worker creates the board's emulator, `avr8js` for the Uno, and runs the program in short slices.
+1. The worker creates the board's emulator, `avr8js` for the Uno or `rp2040js` for the
+   Pico, and runs the program in short slices.
    Slices keep the worker free to receive input.
 2. When output pins change, the worker sends one update per slice, about 60 a second.
 3. The main thread groups connected pins into nets with union-find, resolves their levels and updates
@@ -121,6 +122,18 @@ Every emulated board implements `Board` in `src/sim/board.ts`. Its time is in mi
 worker and the devices do not depend on a clock speed. To add a board, list it in `BOARD_KINDS`; the type
 checker then asks for its emulator in the worker and its compiler in `server/compilePlugin.ts`.
 
+**Pico (`src/sim/pico.ts`):**
+
+- The processor runs at 12 MHz instead of 200, because a browser cannot keep up. Timers, PWM, serial and PIO
+  keep their real speed, so only long calculations take longer than on a real board.
+- `src/sim/bootrom.ts` replaces the chip's boot ROM, whose maths functions are licensed for real chips only.
+  Each function is a breakpoint, at which JavaScript does the work.
+- `src/sim/pioPacer.ts` runs PIO, which `tone()` and `Servo` use, on the simulated clock. `rp2040js` runs it
+  from a browser timer. Countdown loops are skipped at once.
+- The second processor core, Wi-Fi and Bluetooth are not simulated.
+- As on a real Pico, text printed before the USB connection is up, about half a second, is lost, and `Servo`
+  sends pulses of 1000 to 2000 microseconds, which turn a servo from 44 to 141 degrees.
+
 Only one board can run at a time. An output wired to an input of the same Uno arrives there a slice
 later, about 16 ms, so sketches cannot measure their own fast signals. `analogRead` returns 0 on a
 pin that floats, where a real one gives noise.
@@ -131,7 +144,7 @@ cycles. Messages:
 ```ts
 type ToWorker =
   | { type: 'start'; board: BoardKind; program: string; devices: DeviceWiring[] }
-  | { type: 'inputs'; inputs: Record<string, number> } // 1 is 5V; undriven pins are left out
+  | { type: 'inputs'; inputs: Record<string, number> } // 1 is the supply; undriven pins are left out
   | { type: 'devices'; devices: DeviceWiring[] } // after rewiring
   | { type: 'serial'; text: string };
 type FromWorker =
@@ -142,8 +155,8 @@ type FromWorker =
   | { type: 'error'; message: string };
 ```
 
-**Electrical model:** a net has a level from 0 (ground) to 1 (5V), which is a voltage or a duty cycle,
-or no level when it floats or is shorted. An analog input sees the average of a PWM signal.
+**Electrical model:** a net has a level from 0 (ground) to 1 (the board's supply, 5V for the Uno and 3.3V
+for the Pico), which is a voltage or a duty cycle, or no level when it floats or is shorted. An analog input sees the average of a PWM signal.
 A net without its own driver takes its level through resistors, so a pull-up or pull-down loses to a
 direct connection. A potentiometer's tap gets the voltage between its ends in the same
 way. Plain resistors to different levels (a hand-made divider) give no level. Components in series
@@ -174,7 +187,7 @@ Vite plugin, so `npm run dev` starts it and it shares the app's origin. It must:
 - use a fresh temporary directory per build, with source size and time limits
 - compile one sketch at a time, because simultaneous first builds corrupt `arduino-cli`'s core cache
 
-**Pico (`server/picoCli.ts`, not connected to the app yet):** `arduino-cli` needs about 35 s per build,
+**Pico (`server/picoCli.ts`):** `arduino-cli` needs about 35 s per build,
 mostly to read the Pico package, and about 2 minutes for the first. So it does the first build, and
 later builds with the same includes repeat only its final compiler commands, in about 3 s. When the
 result could differ, `arduino-cli` builds again. The package lives in its own data folder,

@@ -18,6 +18,7 @@ import {
 } from 'avr8js';
 import type { Board, PinInputs, PinLevels } from './board';
 import { parseHex } from './hex';
+import { createMeter } from './meter';
 import { UNO_PORTS } from './pins';
 
 const CLOCK_HZ = 16_000_000;
@@ -95,7 +96,18 @@ function createPort(
   onInput?: (bit: number, level: number) => void,
 ) {
   const port = new AVRIOPort(cpu, config);
-  const meters = names.map((name, bit) => ({ name, ...createMeter(cpu, port, bit) }));
+  const readPin = (bit: number) => {
+    const state = port.pinState(bit);
+    if (state === PinState.High) return true;
+    return state === PinState.Low ? false : null;
+  };
+  const meters = names.map((name, bit) => ({
+    name,
+    ...createMeter(
+      () => cpu.cycles,
+      () => readPin(bit),
+    ),
+  }));
   port.addListener(() => {
     for (const meter of meters) meter.update();
     onChange();
@@ -143,45 +155,4 @@ function createPort(
       return bit !== -1 && port.pinState(bit) === PinState.High;
     },
   };
-}
-
-/** Measures how much of the time an output pin is high. */
-function createMeter(cpu: CPU, port: AVRIOPort, bit: number) {
-  let state = port.pinState(bit);
-  let since = 0;
-  let readAt = 0;
-  let high = 0;
-  /** Time of a rising edge, and the high time counted up to it. */
-  let firstRise: { at: number; high: number } | null = null;
-  let lastRise: { at: number; high: number } | null = null;
-
-  const update = () => {
-    const next = port.pinState(bit);
-    if (state === PinState.High) high += cpu.cycles - since;
-    since = cpu.cycles;
-    if (state === PinState.Low && next === PinState.High) {
-      lastRise = { at: cpu.cycles, high };
-      firstRise ??= lastRise;
-    }
-    state = next;
-  };
-
-  /** Returns the duty cycle since the previous read, or null for an input. */
-  const read = (): number | null => {
-    update();
-    const elapsed = cpu.cycles - readAt;
-    let level = elapsed > 0 ? high / elapsed : 0;
-    if (firstRise && lastRise && lastRise.at > firstRise.at) {
-      // Whole PWM cycles only: a partial one at either end would make a dimmed LED flicker.
-      level = (lastRise.high - firstRise.high) / (lastRise.at - firstRise.at);
-    }
-    readAt = cpu.cycles;
-    high = 0;
-    firstRise = null;
-    lastRise = null;
-    const isOutput = state === PinState.High || state === PinState.Low;
-    // Rounding hides differences of a few clock cycles, which would cause needless updates.
-    return isOutput ? Math.round(level * 1000) / 1000 : null;
-  };
-  return { update, read };
 }

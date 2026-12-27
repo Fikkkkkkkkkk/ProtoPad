@@ -3,6 +3,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import './parts/breadboard';
+import './parts/pico';
 import { startSound } from './sound';
 import { startPersistence } from './store/persistence';
 import './app.css';
