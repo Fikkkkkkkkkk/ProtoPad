@@ -1,25 +1,44 @@
 import type { PointerEvent } from 'react';
 
+/** Movement below this many screen pixels counts as a click. */
+const THRESHOLD = 3;
+
+interface DragHandlers {
+  /** Total movement since the press, in screen pixels. */
+  onMove: (dx: number, dy: number) => void;
+  onEnd?: () => void;
+  onClick?: () => void;
+}
+
 /**
- * Reports the total pointer movement in screen pixels until release.
+ * Tracks a press until release and reports it as either a drag or a click.
  * Uses window listeners because pointer capture would swallow the mouseup that
  * interactive parts such as the pushbutton rely on.
  */
-export function startDrag(start: PointerEvent, onMove: (dx: number, dy: number) => void) {
+export function startDrag(start: PointerEvent, { onMove, onEnd, onClick }: DragHandlers) {
   const controller = new AbortController();
   const { signal } = controller;
-  const stop = (e: globalThis.PointerEvent) => {
-    if (e.pointerId === start.pointerId) controller.abort();
-  };
-  window.addEventListener(
-    'pointermove',
-    (e) => {
-      if (e.pointerId === start.pointerId) {
-        onMove(e.clientX - start.clientX, e.clientY - start.clientY);
-      }
-    },
-    { signal },
-  );
-  window.addEventListener('pointerup', stop, { signal });
-  window.addEventListener('pointercancel', stop, { signal });
+  let dragging = false;
+
+  const listen = (
+    type: 'pointermove' | 'pointerup' | 'pointercancel',
+    handler: (e: globalThis.PointerEvent) => void,
+  ) =>
+    window.addEventListener(type, (e) => e.pointerId === start.pointerId && handler(e), { signal });
+
+  listen('pointermove', (e) => {
+    const dx = e.clientX - start.clientX;
+    const dy = e.clientY - start.clientY;
+    dragging ||= Math.hypot(dx, dy) >= THRESHOLD;
+    if (dragging) onMove(dx, dy);
+  });
+  listen('pointerup', () => {
+    controller.abort();
+    if (dragging) onEnd?.();
+    else onClick?.();
+  });
+  listen('pointercancel', () => {
+    controller.abort();
+    if (dragging) onEnd?.();
+  });
 }

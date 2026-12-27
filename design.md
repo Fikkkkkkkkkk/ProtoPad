@@ -17,13 +17,16 @@ sharing and public hosting.
  Editor ──► Compiler ──► HEX ──────────────► Simulation worker (avr8js)
 ```
 
-**Status:** the canvas shell, registry and basic store exist. Everything else is planned.
+**Status:** Phase 1 is built: canvas, wiring, registry, store and local saving. The rest is planned.
 
 ## Canvas and wiring engine
 
 - Parts are HTML custom elements from `@wokwi/elements`, inside one transformed "world" layer.
-- Wires will be an SVG layer in the same world, so both share a single pan/zoom transform.
+- Wires are an SVG layer in the same world, so both share a single pan/zoom transform. Pin targets
+  sit above the wires so that a connected pin stays clickable.
 - `screen = world * zoom + offset`; pan and zoom are local canvas state.
+- Click a pin, optionally click the canvas to add bends, then click a second pin. Bends cannot be
+  edited afterwards yet.
 - Wires connect two pins and may have bend points. Endpoints are stored as pin references, not
   coordinates, so wires follow parts when they move.
 
@@ -49,7 +52,7 @@ Pins come from each element's `pinInfo`. Names sharing a prefix before the dot, 
 | Pan, zoom, selection                      | Canvas component | No    | No                                      |
 | Pin levels, LED brightness, serial output | Simulation layer | No    | No                                      |
 
-Target document shape for Phase 1:
+Saved document shape:
 
 ```ts
 interface CircuitDoc {
@@ -63,7 +66,9 @@ interface PinRef {
 }
 ```
 
-Saves go to `localStorage` and are validated on load. A drag counts as one undo step.
+Saves go to `localStorage` after every change and are validated on load. An unreadable save is kept
+under a second key and the starter circuit loads instead. A dragged part's position stays in the
+canvas until release, so a drag is one undo step. Undo history is not saved.
 
 ## Simulation loop
 

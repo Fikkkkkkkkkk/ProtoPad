@@ -3,7 +3,7 @@ import { PART_TYPES, PARTS } from './parts/registry';
 import { useCircuit } from './store/circuit';
 
 export function App() {
-  const addPart = useCircuit((s) => s.addPart);
+  const { addPart, undo, redo, past, future } = useCircuit();
 
   return (
     <div className="app">
@@ -14,7 +14,15 @@ export function App() {
             Add {PARTS[type].label}
           </button>
         ))}
-        <span className="hint">Drag parts to move, drag the background to pan, scroll to zoom</span>
+        <button type="button" onClick={undo} disabled={past.length === 0}>
+          Undo
+        </button>
+        <button type="button" onClick={redo} disabled={future.length === 0}>
+          Redo
+        </button>
+        <span className="hint">
+          Click two pins to wire them. Drag to move or pan, scroll to zoom.
+        </span>
       </header>
       <Canvas />
     </div>

@@ -1,0 +1,92 @@
+import { PARTS, type PartType } from '../parts/registry';
+import { type Circuit, type Part, type PinRef, type Point, useCircuit, type Wire } from './circuit';
+
+const KEY = 'protopad.circuit';
+const VERSION = 1;
+
+export const serializeCircuit = ({ parts, wires }: Circuit) =>
+  JSON.stringify({ version: VERSION, parts, wires });
+
+/** Parses a saved circuit, throwing if any of it is malformed. */
+export function parseCircuit(json: string): Circuit {
+  const doc = record(JSON.parse(json));
+  if (doc.version !== VERSION) throw new Error(`Unsupported circuit version: ${doc.version}`);
+  const parts = array(doc.parts).map(part);
+  const wires = array(doc.wires).map(wire);
+
+  const partIds = new Set(parts.map((p) => p.id));
+  const ids = new Set([...partIds, ...wires.map((w) => w.id)]);
+  if (ids.size !== parts.length + wires.length) throw new Error('Duplicate id');
+  for (const { from, to } of wires) {
+    if (!partIds.has(from.partId) || !partIds.has(to.partId)) {
+      throw new Error('Wire is attached to a missing part');
+    }
+  }
+  return { parts, wires };
+}
+
+/** Loads the saved circuit, if any, then saves every later change. */
+export function startPersistence() {
+  try {
+    const saved = localStorage.getItem(KEY);
+    if (saved !== null) restore(saved);
+  } catch (error) {
+    console.error('Local storage is unavailable, so the circuit will not be saved', error);
+    return;
+  }
+  useCircuit.subscribe((state, previous) => {
+    if (state.parts === previous.parts && state.wires === previous.wires) return;
+    try {
+      localStorage.setItem(KEY, serializeCircuit(state));
+    } catch (error) {
+      console.error('Could not save the circuit', error);
+    }
+  });
+}
+
+function restore(saved: string) {
+  try {
+    useCircuit.setState(parseCircuit(saved));
+  } catch (error) {
+    // Keep the unreadable copy, because the next edit overwrites the main one.
+    localStorage.setItem(`${KEY}.unreadable`, saved);
+    console.error('Could not read the saved circuit', error);
+  }
+}
+
+function record(value: unknown): Record<string, unknown> {
+  if (typeof value !== 'object' || value === null) throw new Error('Expected an object');
+  return value as Record<string, unknown>;
+}
+
+function array(value: unknown): unknown[] {
+  if (!Array.isArray(value)) throw new Error('Expected a list');
+  return value;
+}
+
+function text(value: unknown): string {
+  if (typeof value !== 'string') throw new Error('Expected text');
+  return value;
+}
+
+function point(value: unknown): Point {
+  const { x, y } = record(value);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error('Expected coordinates');
+  return { x: x as number, y: y as number };
+}
+
+function part(value: unknown): Part {
+  const { id, type } = record(value);
+  if (!Object.hasOwn(PARTS, text(type))) throw new Error(`Unknown part type: ${type}`);
+  return { id: text(id), type: type as PartType, ...point(value) };
+}
+
+function pinRef(value: unknown): PinRef {
+  const { partId, pin } = record(value);
+  return { partId: text(partId), pin: text(pin) };
+}
+
+function wire(value: unknown): Wire {
+  const { id, from, to, points } = record(value);
+  return { id: text(id), from: pinRef(from), to: pinRef(to), points: array(points).map(point) };
+}

@@ -1,15 +1,35 @@
-import { createElement, type PointerEvent, useEffect, useRef, useState } from 'react';
+import {
+  createElement,
+  type MouseEvent,
+  type PointerEvent,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+import { pinsOf } from '../parts/pins';
 import { partDef } from '../parts/registry';
-import { type Part, useCircuit } from '../store/circuit';
+import { type Part, type PinRef, type Point, samePin, useCircuit } from '../store/circuit';
 import { startDrag } from './drag';
 import { type Viewport, zoomAt } from './viewport';
+import { type Draft, Wires } from './Wires';
 
 const GRID = 20;
 
 export function Canvas() {
   const ref = useRef<HTMLElement>(null);
   const [view, setView] = useState<Viewport>({ x: 0, y: 0, zoom: 1 });
-  const parts = useCircuit((s) => s.parts);
+  const [selectedId, setSelected] = useState<string | null>(null);
+  const [draftWire, setDraft] = useState<Draft | null>(null);
+  // Kept out of the store until release, so that a whole drag is one undo step.
+  const [moved, setMoved] = useState<(Point & { id: string }) | null>(null);
+  const { parts: savedParts, wires, movePart, addWire, remove, undo, redo } = useCircuit();
+
+  const parts = moved
+    ? savedParts.map((p) => (p.id === moved.id ? { ...p, ...moved } : p))
+    : savedParts;
+  // Undo can remove the item that is selected or being wired.
+  const selected = [...parts, ...wires].some((item) => item.id === selectedId) ? selectedId : null;
+  const draft = parts.some((p) => p.id === draftWire?.from.partId) ? draftWire : null;
 
   useEffect(() => {
     const el = ref.current;
@@ -25,17 +45,89 @@ export function Canvas() {
     return () => el.removeEventListener('wheel', onWheel);
   }, []);
 
-  const pan = (e: PointerEvent) => {
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (target.isContentEditable || target.matches('input, textarea, select')) return;
+      const key = e.key.toLowerCase();
+      if (e.ctrlKey || e.metaKey) {
+        if (key === 'z') e.shiftKey ? redo() : undo();
+        else if (key === 'y') redo();
+        else return;
+        e.preventDefault();
+      } else if (key === 'escape') {
+        setDraft(null);
+        setSelected(null);
+      } else if ((key === 'delete' || key === 'backspace') && selected) {
+        remove(selected);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selected, remove, undo, redo]);
+
+  const toWorld = (e: { clientX: number; clientY: number }): Point => {
+    const rect = ref.current?.getBoundingClientRect();
+    if (!rect) throw new Error('Canvas is not mounted');
+    return {
+      x: (e.clientX - rect.left - view.x) / view.zoom,
+      y: (e.clientY - rect.top - view.y) / view.zoom,
+    };
+  };
+
+  const pressBackground = (e: PointerEvent) => {
     if (e.button !== 0) return;
-    startDrag(e, (dx, dy) => setView((v) => ({ ...v, x: view.x + dx, y: view.y + dy })));
+    const at = toWorld(e);
+    startDrag(e, {
+      onMove: (dx, dy) => setView((v) => ({ ...v, x: view.x + dx, y: view.y + dy })),
+      onClick: () => {
+        if (draft) setDraft((d) => d && { ...d, points: [...d.points, at] });
+        else setSelected(null);
+      },
+    });
+  };
+
+  const pressPart = (e: PointerEvent, part: Part) => {
+    // While drawing a wire, a part acts as background so that wires can bend over it.
+    if (e.button !== 0 || draft) return;
+    e.stopPropagation();
+    setSelected(part.id);
+    let position: Point = part;
+    startDrag(e, {
+      onMove: (dx, dy) => {
+        position = { x: part.x + dx / view.zoom, y: part.y + dy / view.zoom };
+        setMoved({ id: part.id, ...position });
+      },
+      onEnd: () => {
+        movePart(part.id, position.x, position.y);
+        setMoved(null);
+      },
+    });
+  };
+
+  const clickPin = (pin: PinRef) => {
+    if (!draft) {
+      setSelected(null);
+      setDraft({ from: pin, points: [], cursor: null });
+      return;
+    }
+    if (!samePin(draft.from, pin)) addWire(draft.from, pin, draft.points);
+    setDraft(null);
+  };
+
+  const trackCursor = (e: MouseEvent) => {
+    if (!draft) return;
+    const cursor = toWorld(e);
+    setDraft((d) => d && { ...d, cursor });
   };
 
   return (
     <main
       ref={ref}
-      className="canvas"
+      className={draft ? 'canvas wiring' : 'canvas'}
       aria-label="Circuit canvas"
-      onPointerDown={pan}
+      onPointerDown={pressBackground}
+      onPointerMove={trackCursor}
       style={{
         backgroundPosition: `${view.x}px ${view.y}px`,
         backgroundSize: `${GRID * view.zoom}px ${GRID * view.zoom}px`,
@@ -46,31 +138,74 @@ export function Canvas() {
         style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})` }}
       >
         {parts.map((part) => (
-          <PartView key={part.id} part={part} zoom={view.zoom} />
+          <div
+            key={part.id}
+            className={part.id === selected ? 'part selected' : 'part'}
+            data-testid={part.id}
+            onPointerDown={(e) => pressPart(e, part)}
+            style={{ transform: `translate(${part.x}px, ${part.y}px)` }}
+          >
+            <PartArt type={part.type} />
+          </div>
+        ))}
+        <Wires
+          parts={parts}
+          wires={wires}
+          draft={draft}
+          selected={selected}
+          onSelect={setSelected}
+        />
+        {parts.map((part) => (
+          <Pins key={part.id} part={part} active={draft?.from ?? null} onClick={clickPin} />
         ))}
       </div>
+      {(draft || selected) && (
+        <div className="canvas-bar" onPointerDown={(e) => e.stopPropagation()}>
+          {draft ? (
+            <>
+              Click a pin to connect, or the canvas to add a bend
+              <button type="button" onClick={() => setDraft(null)}>
+                Cancel
+              </button>
+            </>
+          ) : (
+            <button type="button" onClick={() => selected && remove(selected)}>
+              Delete selected
+            </button>
+          )}
+        </div>
+      )}
     </main>
   );
 }
 
-function PartView({ part, zoom }: { part: Part; zoom: number }) {
-  const movePart = useCircuit((s) => s.movePart);
-  const def = partDef(part.type);
+function PartArt({ type }: Pick<Part, 'type'>) {
+  const { tag, attrs } = partDef(type);
+  return createElement(tag, attrs);
+}
 
-  const drag = (e: PointerEvent) => {
-    if (e.button !== 0) return;
-    e.stopPropagation();
-    startDrag(e, (dx, dy) => movePart(part.id, part.x + dx / zoom, part.y + dy / zoom));
-  };
+interface PinsProps {
+  part: Part;
+  active: PinRef | null;
+  onClick: (pin: PinRef) => void;
+}
 
-  return (
-    <div
-      className="part"
-      data-testid={part.id}
-      onPointerDown={drag}
-      style={{ transform: `translate(${part.x}px, ${part.y}px)` }}
-    >
-      {createElement(def.tag, def.attrs)}
-    </div>
-  );
+function Pins({ part, active, onClick }: PinsProps) {
+  return pinsOf(part.type).map(({ name, x, y }) => {
+    const ref = { partId: part.id, pin: name };
+    const label = `${partDef(part.type).label} pin ${name}`;
+    return (
+      <button
+        key={name}
+        type="button"
+        className={active && samePin(active, ref) ? 'pin active' : 'pin'}
+        aria-label={label}
+        title={label}
+        data-pin={`${part.id}:${name}`}
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={() => onClick(ref)}
+        style={{ left: part.x + x, top: part.y + y }}
+      />
+    );
+  });
 }

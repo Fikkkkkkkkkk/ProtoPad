@@ -19,3 +19,51 @@ test('movePart changes only the target part', () => {
   expect(parts.find((p) => p.id === 'led-1')).toMatchObject({ x: 5, y: 6 });
   expect(parts.filter((p) => p.id !== 'led-1')).toEqual(others);
 });
+
+const led = { partId: 'led-1', pin: 'A' };
+const uno = { partId: 'uno-1', pin: '13' };
+const circuit = () => {
+  const { parts, wires } = useCircuit.getState();
+  return { parts, wires };
+};
+
+test('addWire ignores self-connections and duplicates in either direction', () => {
+  const { addWire } = useCircuit.getState();
+  addWire(led, led, []);
+  expect(useCircuit.getState().wires).toHaveLength(0);
+  addWire(led, uno, [{ x: 1, y: 2 }]);
+  addWire(uno, led, []);
+  expect(useCircuit.getState().wires).toMatchObject([
+    { from: led, to: uno, points: [{ x: 1, y: 2 }] },
+  ]);
+  expect(useCircuit.getState().past).toHaveLength(1);
+});
+
+test('removing a part removes its wires, and one undo restores both', () => {
+  useCircuit.getState().addWire(led, uno, []);
+  const before = circuit();
+  useCircuit.getState().remove('led-1');
+  expect(circuit().wires).toEqual([]);
+  expect(circuit().parts.some((p) => p.id === 'led-1')).toBe(false);
+  useCircuit.getState().undo();
+  expect(circuit()).toEqual(before);
+});
+
+test('undo and redo walk the history, and a new edit clears redo', () => {
+  const { movePart, undo, redo } = useCircuit.getState();
+  const start = circuit();
+  movePart('led-1', 1, 1);
+  movePart('led-1', 2, 2);
+  const end = circuit();
+  undo();
+  undo();
+  undo();
+  expect(circuit()).toEqual(start);
+  redo();
+  redo();
+  redo();
+  expect(circuit()).toEqual(end);
+  undo();
+  movePart('led-1', 3, 3);
+  expect(useCircuit.getState().future).toEqual([]);
+});

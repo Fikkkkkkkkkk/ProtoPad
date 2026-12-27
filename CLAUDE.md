@@ -59,5 +59,7 @@ Folders marked (planned) do not exist yet. Create them when their phase starts.
 
 - Do not use pointer capture when dragging parts: it swallows the `mouseup` that Wokwi's pushbutton
   needs, leaving it stuck down. Use `startDrag` in `src/canvas/drag.ts`.
+- If the dev page goes blank with "does not provide an export" after a save, but the build passes,
+  Vite cached a half-written file. Restart the dev server.
 - React's wheel listeners are passive. Zoom needs a native listener.
 - The repo is in a OneDrive folder. If installs fail with `EPERM` or `EBUSY`, pause syncing and retry.

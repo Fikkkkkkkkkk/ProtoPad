@@ -2,10 +2,13 @@ import '@wokwi/elements';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { startPersistence } from './store/persistence';
 import './app.css';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');
+
+startPersistence();
 
 createRoot(root).render(
   <StrictMode>
