@@ -1,0 +1,63 @@
+# ProtoPad
+
+Browser-based circuit simulator: wire virtual parts on a canvas, write Arduino code, run it live.
+The MVP is an Arduino Uno with LEDs, resistors and buttons. Architecture and roadmap: `design.md`.
+
+## Commands
+
+- `npm run dev`: dev server on http://localhost:5173
+- `npm run typecheck`, `npm run lint`, `npm test`: fast checks
+- `npm run test:e2e`: Playwright against a production build, using the installed Microsoft Edge
+- `npm run format`: apply Biome formatting and safe fixes
+- `npm run build`: type-check and production build
+
+## Folder structure
+
+Folders marked (planned) do not exist yet. Create them when their phase starts.
+
+| Path                      | Owns                                                                |
+| ------------------------- | ------------------------------------------------------------------- |
+| `src/canvas/`             | Rendering, pan/zoom, dragging, wiring interaction                   |
+| `src/parts/`              | Component registry: what each part is and how it behaves            |
+| `src/store/`              | Circuit document (Zustand) and persistence                          |
+| `src/sim/` (planned)      | Netlist, AVR emulator, Web Worker and its messages                  |
+| `src/editor/` (planned)   | CodeMirror editor and compile diagnostics                           |
+| `src/compiler/` (planned) | `Compiler` interface and its client                                 |
+| `server/` (planned)       | Local `arduino-cli` compile service                                 |
+| `e2e/`                    | Playwright tests. Unit tests sit beside their source as `*.test.ts` |
+
+## Architectural boundaries
+
+1. `src/sim/` never imports React, the store or DOM APIs. It must run in a worker and in Vitest.
+2. UI and worker talk only through typed messages. Never run the emulator on the main thread.
+3. The store holds the saved circuit only. Simulation state (LED brightness, pin levels) and view
+   state (pan, zoom, selection) stay out of it, so they never enter saves or undo history.
+4. Part-specific facts live in `src/parts/`. Canvas and simulator code must not branch on part type.
+5. Read pin names and positions from the Wokwi element's `pinInfo`. Do not copy them by hand.
+6. Only `src/compiler/` knows how code gets compiled. Everything else uses the interface.
+7. Store positions in world coordinates. Convert from screen pixels at the event handler.
+
+## Coding standards
+
+- Strict TypeScript. No `any` and no non-null `!`; narrow or throw with a useful message.
+- Named exports, function components, and small pure functions for geometry and circuit logic.
+- Validate data from outside the app: saved files, server responses.
+- Comments explain why, not what.
+- Biome formats and lints. ESLint is not used: `typescript-eslint` did not support TypeScript 7
+  when the project started.
+- Ask before adding a runtime dependency.
+
+## Workflow
+
+- Work on one roadmap phase at a time and do not build ahead of it.
+- Logic gets unit tests. Canvas interactions get a Playwright test.
+- Before calling work done, run typecheck, lint, unit tests and e2e, and look at UI changes in a browser.
+- Update `design.md` in the same change when a decision in it changes.
+- Commit or push only when asked. Work on a branch once `main` has its first commit.
+
+## Gotchas
+
+- Do not use pointer capture when dragging parts: it swallows the `mouseup` that Wokwi's pushbutton
+  needs, leaving it stuck down. Use `startDrag` in `src/canvas/drag.ts`.
+- React's wheel listeners are passive. Zoom needs a native listener.
+- The repo is in a OneDrive folder. If installs fail with `EPERM` or `EBUSY`, pause syncing and retry.

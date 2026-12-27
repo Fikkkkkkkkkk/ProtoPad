@@ -1,0 +1,79 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  color: #1d2733;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-bottom: 1px solid #cbd3dc;
+}
+
+.toolbar h1 {
+  margin: 0 12px 0 0;
+  font-size: 18px;
+}
+
+.toolbar button {
+  padding: 6px 10px;
+  border: 1px solid #aab5c1;
+  border-radius: 6px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.toolbar button:hover {
+  background: #eef2f6;
+}
+
+.hint {
+  font-size: 13px;
+  color: #566473;
+}
+
+.canvas {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  background-color: #f6f8fa;
+  background-image: radial-gradient(#b8c2cd 1px, transparent 1px);
+  touch-action: none;
+  user-select: none;
+}
+
+.world {
+  position: absolute;
+  transform-origin: 0 0;
+}
+
+.part {
+  position: absolute;
+  width: max-content;
+  cursor: grab;
+}
+
+.part:active {
+  cursor: grabbing;
+}
+
+/* Inline custom elements would add baseline space and offset pin coordinates. */
+.part > * {
+  display: block;
+}
