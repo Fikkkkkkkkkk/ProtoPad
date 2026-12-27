@@ -3,14 +3,15 @@ import type { Connect, Plugin } from 'vite';
 import { COMPILE_PATH, type CompileResult } from '../src/compiler/compiler.ts';
 import { BOARD_KINDS, type BoardKind } from '../src/sim/board.ts';
 import { compileSketch, inTurn } from './arduinoCli.ts';
-import { createPicoCompiler } from './picoCli.ts';
+import { createFastCompiler, ESP32, PICO } from './fastCli.ts';
 
 const MAX_BODY_BYTES = 256 * 1024;
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 
 const COMPILE: Record<BoardKind, (source: string) => Promise<CompileResult>> = {
   uno: compileSketch,
-  pico: createPicoCompiler(),
+  pico: createFastCompiler(PICO),
+  esp32: createFastCompiler(ESP32),
 };
 
 class RequestError extends Error {

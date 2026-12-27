@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { certainErrors, directives, place, readPrototypes, splitCommand } from './picoCli';
+import { certainErrors, directives, place, readPrototypes, splitCommand } from './fastCli';
 
 const FILE = 'C:\\t\\sketch.ino';
 const SOURCE = 'int led = 25;\nvoid setup() {}\nvoid loop() { blink(); }\nvoid blink() {}';

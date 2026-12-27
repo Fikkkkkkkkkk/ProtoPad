@@ -2,7 +2,7 @@ import { fontA00 } from '@wokwi/elements/dist/esm/lcd1602-font-a00';
 import type { BoardKind } from '../sim/board';
 import type { DeviceKind, DeviceState, LcdState } from '../sim/devices';
 import type { Level } from '../sim/netlist';
-import { PICO_PINS, UNO_PINS } from '../sim/pins';
+import { ESP32_PINS, PICO_PINS, UNO_PINS } from '../sim/pins';
 
 /** How the user has set a part, such as a knob's position. Empty until it is first touched. */
 export type PartState = Record<string, number>;
@@ -108,7 +108,16 @@ const potentiometer = (
 const BLANK = Array<number>(32).fill(0x20);
 
 function lcdScreen(state: LcdState | null) {
-  if (!state) return { characters: BLANK, cursor: false, blink: false };
+  // All of them, because leaving one out would remove it from the element, which then fails to draw.
+  if (!state)
+    return {
+      characters: BLANK,
+      cursor: false,
+      blink: false,
+      cursorX: 0,
+      cursorY: 0,
+      font: fontA00,
+    };
   const { characters, cursor, blink, cursorX, cursorY, custom } = state;
   return { characters, cursor, blink, cursorX, cursorY, font: lcdFont(custom) };
 }
@@ -155,6 +164,19 @@ const DEFINITIONS = {
     // VBUS and VSYS carry 5V, which counts as 3.3V here: no more than that may reach a pin anyway.
     supplies: { GND: 0, AGND: 0, '3V3': 1, ADC_VREF: 1, VBUS: 1, VSYS: 1 },
     visual: (level) => ({ led: (level('GP25') ?? 0) > 0 }),
+  },
+  esp32: {
+    label: 'ESP32',
+    category: 'Boards',
+    tag: 'wokwi-esp32-devkit-v1',
+    board: {
+      kind: 'esp32',
+      pins: ESP32_PINS,
+      compileNote: 'The first time takes about 2 minutes, later ones about 20 seconds.',
+    },
+    // VIN carries 5V, which counts as 3.3V here, as for the Pico.
+    supplies: { GND: 0, '3V3': 1, VIN: 1 },
+    visual: (level) => ({ led1: (level('D2') ?? 0) > 0 }),
   },
   breadboard: {
     label: 'Breadboard',

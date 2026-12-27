@@ -63,5 +63,5 @@ test('running needs exactly one board, and removing it stops the simulation', as
   await run.click();
   await page.getByTestId('uno-1').click({ position: { x: 150, y: 100 } });
   await page.keyboard.press('Delete');
-  await expect(page.getByText('Add an Arduino Uno or a Raspberry Pi Pico to run')).toBeVisible();
+  await expect(page.getByText('Add a board to run, such as an Arduino Uno')).toBeVisible();
 });

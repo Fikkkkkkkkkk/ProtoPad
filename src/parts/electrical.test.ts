@@ -243,3 +243,20 @@ test('devices are traced to the pins that drive them, also through a resistor', 
     { id: 'buzzer', kind: 'buzzer', pins: { '1': '8', '2': null } },
   ]);
 });
+
+test('a display that is off keeps everything it needs to draw itself', () => {
+  const level = () => null;
+  const off = partDef('lcd').visual?.(level);
+  const on = partDef('lcd').visual?.(level, {
+    kind: 'lcd1602',
+    on: true,
+    characters: Array(32).fill(0x41),
+    custom: Array(64).fill(0),
+    cursor: true,
+    blink: true,
+    cursorX: 3,
+    cursorY: 1,
+  });
+  expect(Object.keys(off ?? {}).sort()).toEqual(Object.keys(on ?? {}).sort());
+  expect(Object.values(off ?? {})).not.toContain(undefined);
+});

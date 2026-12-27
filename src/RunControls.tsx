@@ -27,7 +27,7 @@ export function RunControls() {
 
   const [board, ...others] = boards;
   const problem = !board
-    ? 'Add an Arduino Uno or a Raspberry Pi Pico to run'
+    ? 'Add a board to run, such as an Arduino Uno'
     : others.length > 0
       ? 'Only one board can run. Remove the others.'
       : null;

@@ -1,18 +1,59 @@
 import { execFile } from 'node:child_process';
-import { existsSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { CompileResult } from '../src/compiler/compiler.ts';
+import type { BoardKind } from '../src/sim/board.ts';
 import { type CliReport, runCli, toDiagnostics } from './arduinoCli.ts';
+import { TOOLS_DIR } from './tools.ts';
 
-const BOARD = 'rp2040:rp2040:rpipico';
-/**
- * The Pico package is installed apart from Arduino's own, because arduino-cli reads every installed
- * board list on each run, and this one is so long that it made Uno builds three times slower.
- */
-const PACKAGE_DIR = join(homedir(), '.protopad', 'pico');
-/** The first build also compiles the whole Pico core, which takes about two minutes. */
+/** A board whose package is so large that arduino-cli takes half a minute for every build. */
+export interface LargeBoard {
+  kind: BoardKind;
+  /** The board's name for arduino-cli. */
+  fqbn: string;
+  /** Settings of the board to change, as `name=value`. */
+  properties?: string[];
+  /** Recognizes the command that turns the linked program into `sketch.ino.bin`. */
+  isExtract: (command: string[]) => boolean;
+  /** Gives what the emulator loads, from the folder with the finished build. */
+  readProgram: (build: string) => Promise<Buffer>;
+}
+
+export const PICO: LargeBoard = {
+  kind: 'pico',
+  fqbn: 'rp2040:rp2040:rpipico',
+  isExtract: (command) =>
+    command[1] === '-Obinary' && command.at(-1)?.endsWith('sketch.ino.bin') === true,
+  readProgram: (build) => readFile(join(build, 'sketch.ino.bin')),
+};
+
+/** The parts of the ESP32's flash, by address. The first finds and starts the last. */
+const ESP32_FLASH = [
+  [0x1000, 'sketch.ino.bootloader.bin'],
+  [0x8000, 'sketch.ino.partitions.bin'],
+  [0xe000, 'boot_app0.bin'],
+  [0x10000, 'sketch.ino.bin'],
+] as const;
+
+export const ESP32: LargeBoard = {
+  kind: 'esp32',
+  // The board in the drawing. The generic one does not define LED_BUILTIN.
+  fqbn: 'esp32:esp32:esp32doit-devkit-v1',
+  // The slowest of its normal speeds, because the emulator has to keep up.
+  properties: ['build.f_cpu=80000000L'],
+  isExtract: (command) => command.includes('elf2image'),
+  readProgram: async (build) => {
+    const parts = await Promise.all(
+      ESP32_FLASH.map(async ([at, name]) => ({ at, data: await readFile(join(build, name)) })),
+    );
+    // Empty flash reads as ones.
+    const flash = Buffer.alloc(Math.max(...parts.map(({ at, data }) => at + data.length)), 0xff);
+    for (const { at, data } of parts) data.copy(flash, at);
+    return flash;
+  },
+};
+
+/** The first build also compiles the board's whole core, which takes minutes. */
 const FULL_TIMEOUT_MS = 5 * 60_000;
 const STEP_TIMEOUT_MS = 60_000;
 const MAX_OUTPUT_BYTES = 10 * 1024 * 1024;
@@ -33,26 +74,29 @@ interface Recipe {
 }
 
 /**
- * Compiles sketches for the Pico, one at a time: calls must not overlap.
+ * Compiles sketches for one board, one at a time: calls must not overlap.
  *
- * arduino-cli spends half a minute reading the Pico package before it compiles anything. So it does
+ * arduino-cli spends half a minute reading the board's package before it compiles anything. So it does
  * the first build, and while the sketch keeps the same includes, later builds repeat only its final
  * compiler commands. Whenever that might not give arduino-cli's result, arduino-cli builds again.
  */
-export function createPicoCompiler() {
+export function createFastCompiler({
+  kind,
+  fqbn,
+  properties = [],
+  isExtract,
+  readProgram,
+}: LargeBoard) {
   let folder: Promise<string> | null = null;
   let recipe: Recipe | null = null;
 
   return async (source: string): Promise<CompileResult & { fast: boolean }> => {
-    if (!existsSync(PACKAGE_DIR)) {
-      throw new Error('Support for the Pico is not installed. See "Setup" in README.md.');
-    }
-    folder ??= claimFolder();
+    folder ??= claimFolder(kind);
     const dir = await folder;
     const sketch = join(dir, 'sketch', 'sketch.ino');
     const build = join(dir, 'build');
     const cpp = join(build, 'sketch', 'sketch.ino.cpp');
-    const bin = join(build, 'sketch.ino.bin');
+    const program = async () => (await readProgram(build)).toString('base64');
 
     const code = recipe?.directives === directives(source) && place(source, recipe, sketch);
     if (recipe && code) {
@@ -60,7 +104,7 @@ export function createPicoCompiler() {
       const compiled = await step(recipe.compile);
       if (compiled.ok) {
         if ((await step(recipe.link)).ok && (await step(recipe.extract)).ok) {
-          return { ok: true, program: await readFile(bin, 'base64'), fast: true };
+          return { ok: true, program: await program(), fast: true };
         }
       } else {
         const diagnostics = certainErrors(compiled.stderr, source, sketch);
@@ -73,22 +117,24 @@ export function createPicoCompiler() {
     await mkdir(join(dir, 'sketch'), { recursive: true });
     await writeFile(sketch, source);
     const report = await runCli(
+      kind,
       [
         'compile',
         '--fqbn',
-        BOARD,
+        fqbn,
+        ...properties.flatMap((property) => ['--build-property', property]),
         '--json',
         '--verbose',
         '--build-path',
         build,
         join(dir, 'sketch'),
       ],
-      { timeout: FULL_TIMEOUT_MS, env: { ARDUINO_DIRECTORIES_DATA: PACKAGE_DIR } },
+      FULL_TIMEOUT_MS,
     );
     if (!report.success)
       return { ok: false, diagnostics: toDiagnostics(report, sketch), fast: false };
-    recipe = readRecipe(source, report, await readFile(cpp, 'utf8'));
-    return { ok: true, program: await readFile(bin, 'base64'), fast: false };
+    recipe = readRecipe(source, report, isExtract, await readFile(cpp, 'utf8'));
+    return { ok: true, program: await program(), fast: false };
   };
 }
 
@@ -170,7 +216,12 @@ export function certainErrors(stderr: string, source: string, sketch: string) {
   return toDiagnostics({ success: false, builder_result: { diagnostics } }, sketch);
 }
 
-function readRecipe(source: string, report: CliReport, cpp: string): Recipe | null {
+function readRecipe(
+  source: string,
+  report: CliReport,
+  isExtract: LargeBoard['isExtract'],
+  cpp: string,
+): Recipe | null {
   const commands = (report.compiler_out ?? '')
     .split(/\r?\n/)
     .filter((line) => line.startsWith('"'))
@@ -179,7 +230,7 @@ function readRecipe(source: string, report: CliReport, cpp: string): Recipe | nu
     commands.find((command) => command[command.indexOf('-o') + 1]?.endsWith(name));
   const compile = writes('sketch.ino.cpp.o');
   const link = writes('sketch.ino.elf');
-  const extract = commands.find((c) => c[1] === '-Obinary' && c.at(-1)?.endsWith('sketch.ino.bin'));
+  const extract = commands.find(isExtract);
   const prototypes = readPrototypes(source, cpp);
   if (!compile || !link || !extract || !prototypes) return null;
   return { directives: directives(source), prototypes, compile, link, extract };
@@ -193,12 +244,12 @@ function step([command = '', ...args]: string[]): Promise<{ ok: boolean; stderr:
 }
 
 /**
- * Finds a build folder that no other running ProtoPad uses. Folders are kept, because building the
- * Pico core again takes minutes.
+ * Finds a build folder that no other running ProtoPad uses. Folders are kept, because building a
+ * board's core again takes minutes.
  */
-async function claimFolder(): Promise<string> {
+async function claimFolder(kind: BoardKind): Promise<string> {
   for (let n = 1; n <= 20; n++) {
-    const dir = join(tmpdir(), `protopad-pico-${n}`);
+    const dir = join(TOOLS_DIR, 'build', `${kind}-${n}`);
     const owner = join(dir, 'owner');
     await mkdir(dir, { recursive: true });
     const pid = Number(await readFile(owner, 'utf8').catch(() => ''));
@@ -210,7 +261,7 @@ async function claimFolder(): Promise<string> {
       return dir;
     } catch {}
   }
-  throw new Error('Too many copies of ProtoPad are compiling for the Pico');
+  throw new Error('Too many copies of ProtoPad are compiling');
 }
 
 function isRunning(pid: number) {

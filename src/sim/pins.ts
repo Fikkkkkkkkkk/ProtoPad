@@ -12,3 +12,20 @@ export const PICO_GPIOS = [...Array.from({ length: 23 }, (_, i) => i), 25, 26, 2
 
 export const picoPin = (gpio: number) => `GP${gpio}`;
 export const PICO_PINS = PICO_GPIOS.map(picoPin);
+
+/** Pins of the ESP32 DevKit V1 that a program can use: their names on the board and GPIO numbers. */
+export const ESP32_GPIOS: Record<string, number> = {
+  ...Object.fromEntries(
+    [2, 4, 5, 12, 13, 14, 15, 18, 19, 21, 22, 23, 25, 26, 27, 32, 33, 34, 35].map((gpio) => [
+      `D${gpio}`,
+      gpio,
+    ]),
+  ),
+  TX0: 1,
+  RX0: 3,
+  RX2: 16,
+  TX2: 17,
+  VP: 36,
+  VN: 39,
+};
+export const ESP32_PINS = Object.keys(ESP32_GPIOS);

@@ -5,3 +5,5 @@ playwright-report/
 *.local
 .env
 .DS_Store
+# Compilers and other tools, about 10 GB. See "Setup" in README.md.
+.tools/

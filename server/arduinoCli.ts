@@ -1,18 +1,21 @@
 import { execFile } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { CompileResult, Diagnostic } from '../src/compiler/compiler.ts';
+import type { BoardKind } from '../src/sim/board.ts';
+import { cliEnv, packageDir, TOOLS_DIR } from './tools.ts';
 
 const BOARD = 'arduino:avr:uno';
 const TIMEOUT_MS = 60_000;
 const MAX_OUTPUT_BYTES = 10 * 1024 * 1024;
 
-/** Tried in order. A terminal opened before the installer ran does not have it on its PATH yet. */
+/** Tried in order. */
 const COMMANDS = [
   ...(process.env.ARDUINO_CLI ? [process.env.ARDUINO_CLI] : []),
+  join(TOOLS_DIR, 'bin', 'arduino-cli'),
   'arduino-cli',
-  'C:\\Program Files\\Arduino CLI\\arduino-cli.exe',
 ];
 
 /** The parts of `arduino-cli compile --json` that we use. */
@@ -53,7 +56,7 @@ export async function compileSketch(source: string): Promise<CompileResult> {
     const out = join(dir, 'out');
     await mkdir(sketchDir);
     await writeFile(sketch, source);
-    const report = await runCli([
+    const report = await runCli('uno', [
       'compile',
       '--fqbn',
       BOARD,
@@ -113,18 +116,16 @@ function explain(message: string) {
   return `${found} was not found. Its library may not be installed. To look for it, run: arduino-cli lib search ${header}`;
 }
 
-interface RunOptions {
-  timeout?: number;
-  /** Added to the environment. */
-  env?: Record<string, string>;
-}
-
 export async function runCli(
+  board: BoardKind,
   args: string[],
-  { timeout = TIMEOUT_MS, env = {} }: RunOptions = {},
+  timeout = TIMEOUT_MS,
 ): Promise<CliReport> {
+  if (!existsSync(packageDir(board))) {
+    throw new Error('The compiler for this board is not installed. See "Setup" in README.md.');
+  }
   for (const command of COMMANDS) {
-    const stdout = await run(command, args, timeout, env);
+    const stdout = await run(command, args, timeout, cliEnv(board));
     if (stdout !== null) return JSON.parse(stdout) as CliReport;
   }
   throw new Error('arduino-cli is not installed. See "Setup" in README.md.');

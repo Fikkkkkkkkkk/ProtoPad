@@ -14,10 +14,10 @@ sharing and public hosting.
  Component registry ──► Canvas ◄──► Circuit store ──► Netlist
                           ▲                              │
                           │ part states                  ▼
- Editor ──► Compiler ──► program ──────────► Simulation worker (avr8js, rp2040js)
+ Editor ──► Compiler ──► program ──────────► Simulation worker (avr8js, rp2040js, esp32sim)
 ```
 
-**Status:** Phases 1 to 4 are built, and the Pico of phase 5.
+**Status:** Phases 1 to 4 are built, and phase 5: the Pico and the ESP32.
 
 ## Canvas and wiring engine
 
@@ -101,8 +101,8 @@ circuit, but has its own undo history in the editor.
 
 ## Simulation loop
 
-1. The worker creates the board's emulator, `avr8js` for the Uno or `rp2040js` for the
-   Pico, and runs the program in short slices.
+1. The worker creates the board's emulator, `avr8js` for the Uno, `rp2040js` for the
+   Pico or `esp32sim` for the ESP32, and runs the program in short slices.
    Slices keep the worker free to receive input.
 2. When output pins change, the worker sends one update per slice, about 60 a second.
 3. The main thread groups connected pins into nets with union-find, resolves their levels and updates
@@ -134,6 +134,19 @@ checker then asks for its emulator in the worker and its compiler in `server/com
 - As on a real Pico, text printed before the USB connection is up, about half a second, is lost, and `Servo`
   sends pulses of 1000 to 2000 microseconds, which turn a servo from 44 to 141 degrees.
 
+**ESP32 (`src/sim/esp32.ts`):**
+
+- The emulator is `esp32sim` (MIT), written in Rust and built to WebAssembly. `emulator/` wraps the parts we
+  need of one tested version: pins, PWM, analog inputs and the serial port. The result and the chip's own
+  start-up code (Apache 2.0) are in `src/sim/esp32/`, so that only changing it needs Rust.
+- Each instruction counts as 8 clock cycles, and sketches are compiled for 80 MHz. Otherwise a sketch that
+  never pauses ran at a tenth of real time. Timers, PWM and serial keep their real speed.
+- The emulator says how a PWM signal is, not when it changes, so `esp32.ts` carries the signals out for parts
+  such as servos.
+- An unconnected input reads high without a pull-down, unlike on our other boards. This way
+  `INPUT_PULLUP` works from the first moment.
+- The chip's report about starting up is hidden, except after a crash. Wi-Fi and Bluetooth are not connected.
+
 Only one board can run at a time. An output wired to an input of the same Uno arrives there a slice
 later, about 16 ms, so sketches cannot measure their own fast signals. `analogRead` returns 0 on a
 pin that floats, where a real one gives noise.
@@ -156,7 +169,7 @@ type FromWorker =
 ```
 
 **Electrical model:** a net has a level from 0 (ground) to 1 (the board's supply, 5V for the Uno and 3.3V
-for the Pico), which is a voltage or a duty cycle, or no level when it floats or is shorted. An analog input sees the average of a PWM signal.
+for the others), which is a voltage or a duty cycle, or no level when it floats or is shorted. An analog input sees the average of a PWM signal.
 A net without its own driver takes its level through resistors, so a pull-up or pull-down loses to a
 direct connection. A potentiometer's tap gets the voltage between its ends in the same
 way. Plain resistors to different levels (a hand-made divider) give no level. Components in series
@@ -187,12 +200,12 @@ Vite plugin, so `npm run dev` starts it and it shares the app's origin. It must:
 - use a fresh temporary directory per build, with source size and time limits
 - compile one sketch at a time, because simultaneous first builds corrupt `arduino-cli`'s core cache
 
-**Pico (`server/picoCli.ts`):** `arduino-cli` needs about 35 s per build,
-mostly to read the Pico package, and about 2 minutes for the first. So it does the first build, and
-later builds with the same includes repeat only its final compiler commands, in about 3 s. When the
-result could differ, `arduino-cli` builds again. The package lives in its own data folder,
-`~/.protopad/pico`, because `arduino-cli` reads every installed board list on each run, and this one
-made Uno builds three times slower.
+**Pico and ESP32 (`server/fastCli.ts`):** `arduino-cli` needs about half a minute per build, mostly to
+read the board's package, and about 2 minutes for the first. So it does the first build, and later builds
+with the same includes repeat only its final compiler commands: about 3 s for the Pico and 16 s for the
+ESP32, whose program is much larger. When the result could differ, `arduino-cli` builds again. Each board
+has its own data folder in `.tools/`, because `arduino-cli` reads every installed package on each run, and
+large ones made Uno builds three times slower.
 
 This is for local use. Compiling strangers' code publicly needs real sandboxing. An in-browser
 WebAssembly compiler could later replace the service through the same interface; the one we found,
@@ -207,7 +220,7 @@ WebAssembly compiler could later replace the service through the same interface;
 | 2. Run code          | Worker with a precompiled Blink, then editor and compile service | An edited Blink sketch changes the LED's blink rate |
 | 3. Interaction (MVP) | Button input, serial monitor, PWM brightness                     | A button controls an LED through user code          |
 | 4. More parts        | Breadboard, potentiometer, buzzer, servo, display                | Each part is added through the registry             |
-| 5. More boards       | Pico via `rp2040js`; ESP32 research                              | Pico runs Blink                                     |
+| 5. More boards       | Pico via `rp2040js`; ESP32 via `esp32sim`                        | Both run Blink                                      |
 | Later                | Raspberry Pi as Python with simulated GPIO                       | To be scoped                                        |
 
 ## Main risks

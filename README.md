@@ -1,6 +1,6 @@
 # ProtoPad
 
-A browser-based circuit simulator: wire an Arduino Uno or Raspberry Pi Pico to virtual parts, write a sketch, and run it live.
+A browser-based circuit simulator: wire an Arduino Uno, Raspberry Pi Pico or ESP32 to virtual parts, write a sketch, and run it live.
 
 ## Setup
 
@@ -10,37 +10,60 @@ You need Node.js 24 and Arduino's command-line tools, which compile the sketches
 winget install ArduinoSA.CLI
 ```
 
-Then, in a new terminal:
+If `arduino-cli` is somewhere unusual, set the `ARDUINO_CLI` environment variable to its full path, or put
+a copy in `.tools\bin`.
+
+The compilers go into `.tools` in this folder, which Git ignores. Each board has its own folder there. Run
+the commands below in a new terminal in this folder, and close it afterwards, as they change where
+`arduino-cli` keeps its files. The first ones are for the Uno and its `Servo` and `LiquidCrystal`
+libraries:
 
 ```powershell
+$env:ARDUINO_DIRECTORIES_USER = "$PWD\.tools"
+$env:ARDUINO_DIRECTORIES_DATA = "$PWD\.tools\uno"
 arduino-cli core install arduino:avr
+arduino-cli lib install Servo LiquidCrystal
+```
+
+Then start ProtoPad:
+
+```powershell
 npm install
 npm run dev
 ```
 
-Sketches that include `Servo.h` or `LiquidCrystal.h` also need those libraries:
-
-```powershell
-arduino-cli lib install Servo LiquidCrystal
-```
-
 ### Raspberry Pi Pico
 
-The Pico needs a separate package, which takes about 1.5 GB. It goes into its own folder, because it would
-otherwise slow down compiling for the Uno:
+This package takes about 1.5 GB:
 
 ```powershell
-$env:ARDUINO_DIRECTORIES_DATA = "$HOME\.protopad\pico"
+$env:ARDUINO_DIRECTORIES_DATA = "$PWD\.tools\pico"
 $index = "https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json"
 arduino-cli core update-index --additional-urls $index
 arduino-cli core install rp2040:rp2040 --additional-urls $index
 ```
 
-Close that terminal afterwards, as the first line changes where `arduino-cli` looks for the Uno too. The
-first Pico sketch takes about 2 minutes to compile, the first after a restart about 35 seconds, and later
+The first sketch takes about 2 minutes to compile, the first after a restart about 35 seconds, and later
 ones about 3 seconds.
 
-If `arduino-cli` is somewhere unusual, set the `ARDUINO_CLI` environment variable to its full path.
+### ESP32
+
+This package is a download of 2.4 GB and takes about 8 GB:
+
+```powershell
+$env:ARDUINO_DIRECTORIES_DATA = "$PWD\.tools\esp32"
+$index = "https://espressif.github.io/arduino-esp32/package_esp32_index.json"
+arduino-cli core update-index --additional-urls $index
+arduino-cli core install esp32:esp32 --additional-urls $index
+```
+
+The first sketch takes about 2 minutes to compile, the first after a restart about 35 seconds, and later
+ones about 16 seconds.
+
+The emulator in `src/sim/esp32` is ready to use. To change it, install Rust in `.tools\rust` by setting
+`CARGO_HOME` to `.tools\rust\cargo` and `RUSTUP_HOME` to `.tools\rust\rustup` before running
+[rustup](https://rustup.rs) with the target `wasm32-unknown-unknown`. Then `node emulator/build.mjs`
+builds it in about 3 minutes.
 
 Compiling works through `npm run dev` and `npx vite preview` on your own computer only. It is not
 safe to offer to strangers: see `design.md`.

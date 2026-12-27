@@ -1,0 +1,21 @@
+[package]
+name = "protopad-esp32"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "The ESP32 emulator esp32sim, with the interface that src/sim/esp32.ts needs"
+
+[lib]
+crate-type = ["cdylib"]
+
+# One tested version, as the emulator's interface changes often.
+[dependencies]
+esp32 = { git = "https://github.com/mikroverk/esp32sim", rev = "60e94fc398c7435fa393fff00d0f5fc1f31202f5" }
+esp-soc = { git = "https://github.com/mikroverk/esp32sim", rev = "60e94fc398c7435fa393fff00d0f5fc1f31202f5" }
+xtensa-lx7 = { git = "https://github.com/mikroverk/esp32sim", rev = "60e94fc398c7435fa393fff00d0f5fc1f31202f5" }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = "symbols"

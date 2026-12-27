@@ -102,4 +102,12 @@ test('a display shows what a sketch prints', async ({ page }) => {
     .poll(read(page, 'wokwi-lcd1602', 'text'))
     .toBe('Hello'.padEnd(16) + 'ProtoPad'.padEnd(16));
   expect(await read(page, 'wokwi-lcd1602', 'backlight')()).toBe(true);
+
+  // Drawing fails silently in the element, which would leave the text on the screen.
+  const errors: Error[] = [];
+  page.on('pageerror', (error) => errors.push(error));
+  await page.getByRole('button', { name: 'Stop' }).click();
+  await expect.poll(read(page, 'wokwi-lcd1602', 'text')).toBe(' '.repeat(32));
+  await page.locator('main wokwi-lcd1602').evaluate((el) => Reflect.get(el, 'updateComplete'));
+  expect(errors).toEqual([]);
 });

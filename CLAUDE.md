@@ -22,6 +22,8 @@ The MVP is an Arduino Uno with LEDs, resistors and buttons. Architecture and roa
 | `src/editor/`   | CodeMirror editor and compile diagnostics                                        |
 | `src/compiler/` | `Compiler` interface and its client                                              |
 | `server/`       | Local `arduino-cli` compile service, installed into Vite as a plugin             |
+| `emulator/`     | Rust wrapper that builds the ESP32 emulator in `src/sim/esp32/`. Rarely changes  |
+| `.tools/`       | Compilers and Rust, about 10 GB. Not in Git                                      |
 | `e2e/`          | Playwright tests. Unit tests sit beside their source as `*.test.ts`              |
 
 ## Architectural boundaries
@@ -61,6 +63,8 @@ The MVP is an Arduino Uno with LEDs, resistors and buttons. Architecture and roa
   Vite cached a half-written file. Restart the dev server.
 - `vite.config.ts` loads `server/`, so imports there need their `.ts` extension.
 - `e2e/editor.spec.ts` compiles for real and needs `arduino-cli` with `arduino:avr` (see `README.md`).
-  Other tests use the ready-made program in `src/sim/blink.fixture.ts`.
+  Other tests use the ready-made programs in `src/sim/*.fixture.ts`.
+- Everything ProtoPad needs stays inside this folder, in `.tools/`. Paths there are close to Windows' limit
+  of 260 characters, so do not nest it deeper.
 - React's wheel listeners are passive. Zoom needs a native listener.
 - The repo is in a OneDrive folder. If installs fail with `EPERM` or `EBUSY`, pause syncing and retry.

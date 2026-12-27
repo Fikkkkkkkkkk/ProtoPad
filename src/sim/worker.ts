@@ -1,12 +1,14 @@
 import type { Board, BoardKind, PinLevels } from './board';
 import { createDevices } from './devices';
+import { loadEsp32 } from './esp32';
 import type { FromWorker, ToWorker } from './messages';
 import { createPico } from './pico';
 import { createUno } from './uno';
 
-const CREATE: Record<BoardKind, (program: string) => Board> = {
+const CREATE: Record<BoardKind, (program: string) => Board | Promise<Board>> = {
   uno: createUno,
   pico: createPico,
+  esp32: loadEsp32,
 };
 
 const FRAME_MS = 16;
@@ -22,7 +24,13 @@ const report = (error: unknown) =>
 let board: Board | null = null;
 let devices: ReturnType<typeof createDevices> | null = null;
 
+/** Handles messages in order, even while the files of a board are still loading. */
+let handled = Promise.resolve();
 self.addEventListener('message', ({ data }: MessageEvent<ToWorker>) => {
+  handled = handled.then(() => handle(data));
+});
+
+async function handle(data: ToWorker) {
   try {
     if (data.type === 'inputs') {
       board?.setInputs(data.inputs);
@@ -31,7 +39,7 @@ self.addEventListener('message', ({ data }: MessageEvent<ToWorker>) => {
     } else if (data.type === 'devices') {
       devices?.setWiring(data.devices);
     } else {
-      board = CREATE[data.board](data.program);
+      board = await CREATE[data.board](data.program);
       // Before the first instruction, because a display misses nothing of its setup.
       devices = createDevices(board);
       devices.setWiring(data.devices);
@@ -40,7 +48,7 @@ self.addEventListener('message', ({ data }: MessageEvent<ToWorker>) => {
   } catch (error) {
     report(error);
   }
-});
+}
 
 function start(board: Board, devices: ReturnType<typeof createDevices>) {
   let last = performance.now();

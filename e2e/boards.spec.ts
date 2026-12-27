@@ -1,11 +1,14 @@
 import { expect, type Page, test } from '@playwright/test';
+import { ESP32_PROGRAM } from '../src/sim/esp32.fixture';
 import { PICO_PROGRAM } from '../src/sim/pico.fixture';
 
+const PROGRAMS = { pico: PICO_PROGRAM, esp32: ESP32_PROGRAM };
+
 /** Starts with only the given parts, and a ready-made program instead of a compiler. */
-async function open(page: Page, parts: object[]) {
+async function open(page: Page, board: keyof typeof PROGRAMS, parts: object[]) {
   await page.route('/api/compile', (route) => {
-    expect(route.request().postDataJSON()).toMatchObject({ board: 'pico' });
-    return route.fulfill({ json: { ok: true, program: PICO_PROGRAM } });
+    expect(route.request().postDataJSON()).toMatchObject({ board });
+    return route.fulfill({ json: { ok: true, program: PROGRAMS[board] } });
   });
   await page.addInitScript(
     (saved) => localStorage.setItem('protopad.circuit', saved),
@@ -22,37 +25,48 @@ async function connect(page: Page, pairs: string[][]) {
   await expect(page.getByTestId('wire')).toHaveCount(pairs.length);
 }
 
-test('a Pico blinks its own LED, and lights another when a button is released', async ({
-  page,
-}) => {
-  await open(page, [
-    { id: 'pico-1', type: 'pico', x: 300, y: 200 },
-    { id: 'led-1', type: 'led', x: 100, y: 80 },
-    { id: 'button-1', type: 'button', x: 100, y: 300 },
-  ]);
-  // From the right of the button, as a wire across it would catch the click.
-  await connect(page, [
-    ['pico-1:GP16', 'led-1:A'],
-    ['led-1:C', 'pico-1:GND.1'],
-    ['pico-1:GP14', 'button-1:1.r'],
-    ['button-1:2.r', 'pico-1:GND.4'],
-  ]);
-  await page.getByRole('button', { name: 'Run', exact: true }).click();
-  await expect.poll(read(page, 'protopad-pico', 'led')).toBe(true);
-  await expect.poll(read(page, 'protopad-pico', 'led')).toBe(false);
+const BOARDS = [
+  { name: 'Pico', board: 'pico', tag: 'protopad-pico', led: 'led', pins: ['GP16', 'GP14'] },
+  { name: 'ESP32', board: 'esp32', tag: 'wokwi-esp32-devkit-v1', led: 'led1', pins: ['RX2', 'D4'] },
+] as const;
 
-  await expect.poll(read(page, 'wokwi-led', 'value')).toBe(true);
-  const button = await page.getByTestId('button-1').boundingBox();
-  if (!button) throw new Error('The button is not visible');
-  await page.mouse.move(button.x + button.width / 2, button.y + button.height / 2);
-  await page.mouse.down();
-  await expect.poll(read(page, 'wokwi-led', 'value')).toBe(false);
-  await page.mouse.up();
-  await expect.poll(read(page, 'wokwi-led', 'value')).toBe(true);
-});
+for (const { name, board, tag, led, pins } of BOARDS) {
+  const [output, input] = pins;
+
+  test(`the ${name} blinks its own LED, and lights another when a button is released`, async ({
+    page,
+  }) => {
+    await open(page, board, [
+      { id: 'board-1', type: board, x: 300, y: 200 },
+      { id: 'led-1', type: 'led', x: 100, y: 80 },
+      { id: 'button-1', type: 'button', x: 100, y: 300 },
+    ]);
+    // From the right of the button, as a wire across it would catch the click.
+    await connect(page, [
+      [`board-1:${output}`, 'led-1:A'],
+      ['led-1:C', 'board-1:GND.1'],
+      [`board-1:${input}`, 'button-1:1.r'],
+      ['button-1:2.r', 'board-1:GND.2'],
+    ]);
+    await page.getByRole('button', { name: 'Run', exact: true }).click();
+    // Looks often: at longer intervals it could keep finding the LED in the same state.
+    const often = { intervals: [50] };
+    await expect.poll(read(page, tag, led), often).toBe(true);
+    await expect.poll(read(page, tag, led), often).toBe(false);
+
+    await expect.poll(read(page, 'wokwi-led', 'value')).toBe(true);
+    const button = await page.getByTestId('button-1').boundingBox();
+    if (!button) throw new Error('The button is not visible');
+    await page.mouse.move(button.x + button.width / 2, button.y + button.height / 2);
+    await page.mouse.down();
+    await expect.poll(read(page, 'wokwi-led', 'value')).toBe(false);
+    await page.mouse.up();
+    await expect.poll(read(page, 'wokwi-led', 'value')).toBe(true);
+  });
+}
 
 test('a Pico from the tray fits across the middle of a breadboard', async ({ page }) => {
-  await open(page, [
+  await open(page, 'pico', [
     { id: 'board-1', type: 'breadboard', x: 100, y: 250 },
     { id: 'led-1', type: 'led', x: 100, y: 80 },
     // Turned a quarter, with every pin a few pixels off its hole.

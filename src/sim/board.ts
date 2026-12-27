@@ -1,5 +1,5 @@
 /** Boards that a sketch can be compiled for and run on. */
-export const BOARD_KINDS = ['uno', 'pico'] as const;
+export const BOARD_KINDS = ['uno', 'pico', 'esp32'] as const;
 export type BoardKind = (typeof BOARD_KINDS)[number];
 
 /** Share of the time each output pin was high, 0 to 1. Input pins are left out. */
