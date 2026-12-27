@@ -1,5 +1,6 @@
 import { Canvas } from './canvas/Canvas';
 import { Editor } from './editor/Editor';
+import { ProjectControls } from './ProjectControls';
 import { RunControls } from './RunControls';
 import { SerialMonitor } from './SerialMonitor';
 import { useCircuit } from './store/circuit';
@@ -11,6 +12,7 @@ export function App() {
     <div className="app">
       <header className="toolbar">
         <h1>ProtoPad</h1>
+        <ProjectControls />
         <RunControls />
         <button type="button" onClick={undo} disabled={past.length === 0}>
           Undo

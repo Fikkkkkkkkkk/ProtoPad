@@ -106,7 +106,7 @@ animations. What glows or moves shows the state of the circuit. The colours are 
 
 | State                                                      | Lives in              | Saved | Undo                                    |
 | ---------------------------------------------------------- | --------------------- | ----- | --------------------------------------- |
-| Parts, wires, sketch source                                | Zustand store         | Yes   | Parts and wires; the editor has its own |
+| Project name, parts, wires, sketch and Python source       | Zustand store         | Yes   | Parts and wires; the editor has its own |
 | Pan, zoom, selection                                       | Canvas component      | No    | No                                      |
 | Pin levels, controls, device states, speed, errors, serial | `useSimulation` store | No    | No                                      |
 
@@ -114,6 +114,7 @@ Saved document shape:
 
 ```ts
 interface CircuitDoc {
+  name?: string; // empty until the user names the project
   version: 4; // `src/store/upgrade.ts` converts older ones, which had other drawings and scales
   parts: { id: string; type: PartType; x: number; y: number }[];
   wires: {
@@ -131,6 +132,12 @@ interface PinRef {
   pin: string;
 }
 ```
+
+**Project files** have the same contents, so `parseCircuit` checks and converts them as well. Saving is a download,
+which works in every browser; the File System Access API would allow saving over the same file, but only in Edge and
+Chrome, and tests cannot operate its window. `src/store/projectFile.ts` remembers what is in the file, and asks before
+replacing a project that differs from it. The examples in `examples/` are such files too: to add one, save it there.
+Opening a project stops the program, forgets undo steps, and brings all parts into view.
 
 Saves go to `localStorage` after every change and are validated on load. An unreadable save is kept
 under a second key and the starter circuit loads instead. A dragged part's position stays in the

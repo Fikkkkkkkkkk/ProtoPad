@@ -14,20 +14,21 @@ The MVP is an Arduino Uno with LEDs, resistors and buttons. Architecture and roa
 
 ## Folder structure
 
-| Path            | Owns                                                                                 |
-| --------------- | ------------------------------------------------------------------------------------ |
-| `components/`   | One folder per part: `source.json`, `definition.json` and the generated `visual.svg` |
-| `scripts/`      | `normalize.ts`, which makes those drawings from Fritzing's                           |
-| `src/canvas/`   | Rendering, parts tray, pan/zoom, dragging, wiring                                    |
-| `src/parts/`    | Component registry: what each part is and how it behaves                             |
-| `src/store/`    | Saved project (circuit and sketch), persistence, live simulation state (Zustand)     |
-| `src/sim/`      | Netlist solver, AVR emulator, Web Worker and its messages                            |
-| `src/editor/`   | CodeMirror editor and compile diagnostics                                            |
-| `src/compiler/` | `Compiler` interface and its client                                                  |
-| `server/`       | Local `arduino-cli` compile service, installed into Vite as a plugin                 |
-| `emulator/`     | Rust wrapper that builds the ESP32 emulator in `src/sim/esp32/`. Rarely changes      |
-| `.tools/`       | Compilers and Rust, about 10 GB. Not in Git                                          |
-| `e2e/`          | Playwright tests. Unit tests sit beside their source as `*.test.ts`                  |
+| Path            | Owns                                                                                    |
+| --------------- | --------------------------------------------------------------------------------------- |
+| `components/`   | One folder per part: `source.json`, `definition.json` and the generated `visual.svg`    |
+| `scripts/`      | `normalize.ts`, which makes those drawings from Fritzing's                              |
+| `examples/`     | Projects that come with ProtoPad, as files saved by it. All appear in the Examples list |
+| `src/canvas/`   | Rendering, parts tray, pan/zoom, dragging, wiring                                       |
+| `src/parts/`    | Component registry: what each part is and how it behaves                                |
+| `src/store/`    | Saved project (circuit and sketch), persistence, live simulation state (Zustand)        |
+| `src/sim/`      | Netlist solver, AVR emulator, Web Worker and its messages                               |
+| `src/editor/`   | CodeMirror editor and compile diagnostics                                               |
+| `src/compiler/` | `Compiler` interface and its client                                                     |
+| `server/`       | Local `arduino-cli` compile service, installed into Vite as a plugin                    |
+| `emulator/`     | Rust wrapper that builds the ESP32 emulator in `src/sim/esp32/`. Rarely changes         |
+| `.tools/`       | Compilers and Rust, about 10 GB. Not in Git                                             |
+| `e2e/`          | Playwright tests. Unit tests sit beside their source as `*.test.ts`                     |
 
 ## Architectural boundaries
 

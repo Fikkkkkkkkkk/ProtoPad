@@ -1,0 +1,80 @@
+{
+  "version": 4,
+  "name": "Blink: ESP32",
+  "parts": [
+    {
+      "id": "board",
+      "type": "esp32",
+      "x": 0,
+      "y": 100
+    },
+    {
+      "id": "led",
+      "type": "led",
+      "x": -130,
+      "y": 160
+    },
+    {
+      "id": "resistor",
+      "type": "resistor",
+      "x": -90,
+      "y": 204.11458333333334
+    }
+  ],
+  "wires": [
+    {
+      "id": "led:A resistor:1",
+      "from": {
+        "partId": "led",
+        "pin": "A"
+      },
+      "to": {
+        "partId": "resistor",
+        "pin": "1"
+      },
+      "points": [],
+      "color": "orange"
+    },
+    {
+      "id": "resistor:2 board:D13",
+      "from": {
+        "partId": "resistor",
+        "pin": "2"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "D13"
+      },
+      "points": [
+        {
+          "x": -20,
+          "y": 210
+        },
+        {
+          "x": -20,
+          "y": 245
+        }
+      ],
+      "color": "orange"
+    },
+    {
+      "id": "led:C board:GND.2",
+      "from": {
+        "partId": "led",
+        "pin": "C"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "GND.2"
+      },
+      "points": [
+        {
+          "x": -120,
+          "y": 255
+        }
+      ],
+      "color": "black"
+    }
+  ],
+  "sketch": "// Blinks an LED on pin D13, through a resistor that protects it\nconst int LED = 13;\n\nvoid setup() {\n  pinMode(LED, OUTPUT);\n}\n\nvoid loop() {\n  digitalWrite(LED, HIGH);\n  delay(500);\n  digitalWrite(LED, LOW);\n  delay(500);\n}\n"
+}

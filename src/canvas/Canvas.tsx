@@ -29,8 +29,8 @@ import {
 import { useSimulation } from '../store/simulation';
 import { startDrag } from './drag';
 import { droppedPart, isPartDrag, PartsTray, partSize } from './PartsTray';
-import { boundsOf, findFreeSpot, quarterTurn } from './placement';
-import { type Viewport, zoomAt } from './viewport';
+import { boundsOf, findFreeSpot, quarterTurn, unionOf } from './placement';
+import { fitTo, type Viewport, zoomAt } from './viewport';
 import { type Draft, Wires } from './Wires';
 
 export function Canvas() {
@@ -52,6 +52,7 @@ export function Canvas() {
     remove,
     undo,
     redo,
+    revision,
   } = useCircuit();
 
   const parts = moved
@@ -88,6 +89,18 @@ export function Canvas() {
     return () => el.removeEventListener('wheel', onWheel);
   }, []);
 
+  // Another project may have its parts anywhere, so bring them into view.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || revision === 0) return;
+    const { parts } = useCircuit.getState();
+    const area = unionOf(parts.map((part) => boundsOf(part, partSize(part.type))));
+    const screen = { width: el.clientWidth, height: el.clientHeight };
+    setView(area ? fitTo(area, screen) : { x: 0, y: 0, zoom: 1 });
+    setSelected(null);
+    setDraft(null);
+  }, [revision]);
+
   const clickPin = (pin: PinRef) => {
     if (!draft) {
       setSelected(null);
@@ -115,7 +128,7 @@ export function Canvas() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
-      if (target.isContentEditable || target.matches('input, textarea, select')) return;
+      if (target.isContentEditable || target.closest('input, textarea, select, dialog')) return;
       const key = e.key.toLowerCase();
       if (e.ctrlKey || e.metaKey) {
         if (key === 'z') e.shiftKey ? redo() : undo();
@@ -296,6 +309,8 @@ export function Canvas() {
         }}
       >
         <div
+          // Parts of another project start untouched, even where they have the same id.
+          key={revision}
           className="world"
           style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})` }}
         >

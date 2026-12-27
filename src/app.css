@@ -71,6 +71,7 @@ body {
 }
 
 .toolbar button,
+.toolbar select,
 .canvas-bar button {
   padding: 6px 10px;
   border: 1px solid var(--border-strong);
@@ -105,6 +106,65 @@ body {
 
 .toolbar output {
   font-size: 13px;
+}
+
+/* Otherwise it is as wide as the longest name in its list. */
+.toolbar select {
+  width: 100px;
+}
+
+.project-name {
+  width: 170px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-overflow: ellipsis;
+}
+
+.project-name:hover,
+.project-name:focus {
+  border-color: var(--border-strong);
+}
+
+.project-error {
+  color: #f0868c;
+}
+
+.dialog {
+  max-width: 400px;
+  padding: 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  background: var(--surface);
+  color: inherit;
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+.dialog h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+
+.dialog p {
+  margin: 8px 0 16px;
+  color: var(--muted);
+}
+
+.dialog-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.toolbar .primary {
+  border-color: var(--accent);
 }
 
 /* Shrinks instead of wrapping, so that status text cannot push the canvas down. */

@@ -32,7 +32,8 @@ const LANGUAGES = {
 
 export function Editor() {
   const language = useCircuit((s) => languageOf(s.parts));
-  return <CodeEditor key={language} language={language} />;
+  const revision = useCircuit((s) => s.revision);
+  return <CodeEditor key={`${language} ${revision}`} language={language} />;
 }
 
 function CodeEditor({ language }: { language: Language }) {

@@ -34,6 +34,15 @@ npm install
 npm run dev
 ```
 
+## Projects
+
+ProtoPad keeps the open project in the browser, which forgets it if you clear the site's data. **Save** (Ctrl+S)
+writes it to a file ending in `.protopad.json` among your downloads, and **Open** reads one back. Before **New**,
+**Open** or an example replaces a project with changes that are in no file, ProtoPad asks. **Examples** has a blinking
+LED for each board, and a button that controls an LED.
+
+## Other boards
+
 ### Raspberry Pi Pico
 
 This package takes about 1.5 GB:

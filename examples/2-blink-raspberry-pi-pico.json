@@ -1,0 +1,80 @@
+{
+  "version": 4,
+  "name": "Blink: Raspberry Pi Pico",
+  "parts": [
+    {
+      "id": "board",
+      "type": "pico",
+      "x": 0,
+      "y": 100
+    },
+    {
+      "id": "led",
+      "type": "led",
+      "x": -130,
+      "y": 60
+    },
+    {
+      "id": "resistor",
+      "type": "resistor",
+      "x": -90,
+      "y": 104.11458333333333
+    }
+  ],
+  "wires": [
+    {
+      "id": "led:A resistor:1",
+      "from": {
+        "partId": "led",
+        "pin": "A"
+      },
+      "to": {
+        "partId": "resistor",
+        "pin": "1"
+      },
+      "points": [],
+      "color": "orange"
+    },
+    {
+      "id": "resistor:2 board:GP2",
+      "from": {
+        "partId": "resistor",
+        "pin": "2"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "GP2"
+      },
+      "points": [
+        {
+          "x": -20,
+          "y": 110
+        },
+        {
+          "x": -20,
+          "y": 150
+        }
+      ],
+      "color": "orange"
+    },
+    {
+      "id": "led:C board:GND.2",
+      "from": {
+        "partId": "led",
+        "pin": "C"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "GND.2"
+      },
+      "points": [
+        {
+          "x": -120,
+          "y": 190
+        }
+      ],
+      "color": "black"
+    }
+  ],
+  "sketch": "// Blinks an LED on pin GP2, through a resistor that protects it\nconst int LED = 2;\n\nvoid setup() {\n  pinMode(LED, OUTPUT);\n}\n\nvoid loop() {\n  digitalWrite(LED, HIGH);\n  delay(500);\n  digitalWrite(LED, LOW);\n  delay(500);\n}\n"
+}

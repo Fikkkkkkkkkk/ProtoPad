@@ -17,8 +17,8 @@ const KEY = 'protopad.circuit';
 const VERSION = 4;
 const ROTATIONS: Rotation[] = [0, 90, 180, 270];
 
-export const serializeCircuit = ({ parts, wires, sketch, python }: Project) =>
-  JSON.stringify({ version: VERSION, parts, wires, sketch, python });
+export const serializeCircuit = ({ name, parts, wires, sketch, python }: Project) =>
+  JSON.stringify({ version: VERSION, name, parts, wires, sketch, python });
 
 /** Parses a saved circuit, throwing if any of it is malformed. */
 export function parseCircuit(json: string): Project {
@@ -40,6 +40,8 @@ export function parseCircuit(json: string): Project {
     }
   }
   return {
+    // Circuits saved before there were project files have no name.
+    name: doc.name === undefined ? '' : text(doc.name),
     ...(version === VERSION ? { parts, wires } : upgrade({ parts, wires }, version)),
     // Circuits saved before the editor or the Raspberry Pi existed have no such program.
     sketch: doc.sketch === undefined ? STARTER_SKETCH : text(doc.sketch),
@@ -58,6 +60,7 @@ export function startPersistence() {
   }
   useCircuit.subscribe((state, previous) => {
     if (
+      state.name === previous.name &&
       state.parts === previous.parts &&
       state.wires === previous.wires &&
       state.sketch === previous.sketch &&

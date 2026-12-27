@@ -41,12 +41,16 @@ export interface Circuit {
 
 /** Everything that is saved. The sketch has its own undo history, in the editor. */
 export interface Project extends Circuit {
+  /** Empty until the user names it. */
+  name: string;
   sketch: string;
   /** The program for boards that run Python. It is separate, so that changing boards loses nothing. */
   python: string;
 }
 
 interface CircuitState extends Project {
+  /** Changes when another project is loaded, so that views start anew. */
+  revision: number;
   past: Circuit[];
   future: Circuit[];
   addPart: (type: PartType, x: number, y: number) => void;
@@ -58,8 +62,11 @@ interface CircuitState extends Project {
   bendWire: (id: string, points: Point[]) => void;
   /** Removes a wire, or a part together with the wires attached to it. */
   remove: (id: string) => void;
+  setName: (name: string) => void;
   setSketch: (sketch: string) => void;
   setPython: (python: string) => void;
+  /** Replaces everything, which cannot be undone. */
+  loadProject: (project: Project) => void;
   undo: () => void;
   redo: () => void;
 }
@@ -93,6 +100,7 @@ while True:
 `;
 
 const STARTER: Project = {
+  name: '',
   sketch: STARTER_SKETCH,
   python: STARTER_PYTHON,
   parts: [
@@ -116,6 +124,7 @@ const edit = (state: CircuitState, change: Partial<Circuit>) => ({
 
 export const useCircuit = create<CircuitState>()((set) => ({
   ...STARTER,
+  revision: 0,
   past: [],
   future: [],
 
@@ -162,9 +171,19 @@ export const useCircuit = create<CircuitState>()((set) => ({
       return edit(s, { parts, wires });
     }),
 
+  setName: (name) => set({ name }),
+
   setSketch: (sketch) => set({ sketch }),
 
   setPython: (python) => set({ python }),
+
+  loadProject: ({ name, parts, wires, sketch, python }) =>
+    set((s) => ({
+      ...{ name, parts, wires, sketch, python },
+      past: [],
+      future: [],
+      revision: s.revision + 1,
+    })),
 
   undo: () =>
     set((s) => {

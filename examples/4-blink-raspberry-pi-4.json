@@ -1,0 +1,84 @@
+{
+  "version": 4,
+  "name": "Blink: Raspberry Pi 4",
+  "parts": [
+    {
+      "id": "board",
+      "type": "raspberryPi",
+      "x": 0,
+      "y": 100
+    },
+    {
+      "id": "led",
+      "type": "led",
+      "x": 40,
+      "y": 0
+    },
+    {
+      "id": "resistor",
+      "type": "resistor",
+      "x": 80,
+      "y": 44.114583333333336
+    }
+  ],
+  "wires": [
+    {
+      "id": "led:A resistor:1",
+      "from": {
+        "partId": "led",
+        "pin": "A"
+      },
+      "to": {
+        "partId": "resistor",
+        "pin": "1"
+      },
+      "points": [],
+      "color": "orange"
+    },
+    {
+      "id": "resistor:2 board:GPIO18",
+      "from": {
+        "partId": "resistor",
+        "pin": "2"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "GPIO18"
+      },
+      "points": [
+        {
+          "x": 140,
+          "y": 80
+        },
+        {
+          "x": 90,
+          "y": 80
+        }
+      ],
+      "color": "orange"
+    },
+    {
+      "id": "led:C board:GND.1",
+      "from": {
+        "partId": "led",
+        "pin": "C"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "GND.1"
+      },
+      "points": [
+        {
+          "x": 50,
+          "y": 90
+        },
+        {
+          "x": 60,
+          "y": 90
+        }
+      ],
+      "color": "black"
+    }
+  ],
+  "python": "# Blinks an LED on GPIO 18, through a resistor that protects it\nfrom gpiozero import LED\nfrom time import sleep\n\nled = LED(18)\n\nwhile True:\n    led.on()\n    sleep(0.5)\n    led.off()\n    sleep(0.5)\n"
+}

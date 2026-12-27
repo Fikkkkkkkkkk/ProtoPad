@@ -3,6 +3,7 @@ import { type Project, STARTER_PYTHON, STARTER_SKETCH } from './circuit';
 import { parseCircuit, serializeCircuit } from './persistence';
 
 const circuit: Project = {
+  name: 'Test',
   sketch: 'void setup() {}',
   python: 'print(1)',
   parts: [

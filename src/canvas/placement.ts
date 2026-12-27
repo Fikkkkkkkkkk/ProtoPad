@@ -20,6 +20,16 @@ export function boundsOf(part: Part, { width, height }: Size): Rect {
   };
 }
 
+/** The smallest area that covers all of the given ones, or null if there are none. */
+export function unionOf(areas: Rect[]): Rect | null {
+  if (areas.length === 0) return null;
+  const x = Math.min(...areas.map((a) => a.x));
+  const y = Math.min(...areas.map((a) => a.y));
+  const right = Math.max(...areas.map((a) => a.x + a.width));
+  const bottom = Math.max(...areas.map((a) => a.y + a.height));
+  return { x, y, width: right - x, height: bottom - y };
+}
+
 /** Turns a part clockwise around its middle. */
 export function quarterTurn({ x, y, rotation = 0 }: Placement, { width, height }: Size): Placement {
   const middle = { x: width / 2, y: height / 2 };
