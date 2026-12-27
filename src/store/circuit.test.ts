@@ -39,6 +39,19 @@ test('addWire ignores self-connections and duplicates in either direction', () =
   expect(useCircuit.getState().past).toHaveLength(1);
 });
 
+test('recolouring a wire is one undo step, and picking the same colour is none', () => {
+  const { addWire, setWireColor, undo } = useCircuit.getState();
+  addWire(led, uno, []);
+  const [wire] = useCircuit.getState().wires;
+  if (!wire) throw new Error('No wire was added');
+  setWireColor(wire.id, wire.color);
+  expect(useCircuit.getState().past).toHaveLength(1);
+  setWireColor(wire.id, 'pink');
+  expect(useCircuit.getState().wires).toEqual([{ ...wire, color: 'pink' }]);
+  undo();
+  expect(useCircuit.getState().wires).toEqual([wire]);
+});
+
 test('removing a part removes its wires, and one undo restores both', () => {
   useCircuit.getState().addWire(led, uno, []);
   const before = circuit();

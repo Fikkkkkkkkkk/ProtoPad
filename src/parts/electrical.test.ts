@@ -14,7 +14,7 @@ function circuit(ids: string[], connections: string[]): Circuit {
     parts: ids.map((id) => ({ id, type: id.replace(/\d/, '') as PartType, x: 0, y: 0 })),
     wires: connections.map((text) => {
       const [from = '', to = ''] = text.split(' ');
-      return { id: text, from: ref(from), to: ref(to), points: [] };
+      return { id: text, from: ref(from), to: ref(to), points: [], color: 'green' };
     }),
   };
 }

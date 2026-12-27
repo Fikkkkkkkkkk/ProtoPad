@@ -1,5 +1,6 @@
 import type { PointerEvent } from 'react';
 import { pinsOf } from '../parts/pins';
+import { WIRE_COLORS } from '../parts/wireColors';
 import type { Part, PinRef, Point, Wire } from '../store/circuit';
 
 /** A wire being drawn: its first pin, the bends so far, and the pointer position. */
@@ -49,7 +50,12 @@ export function Wires({ parts, wires, draft, selected, onSelect }: WiresProps) {
             onPointerDown={(e) => select(e, wire.id)}
           >
             <polyline className="wire-hit" points={points} />
-            <polyline className="wire-line" points={points} />
+            <polyline className="wire-outline" points={points} />
+            <polyline
+              className="wire-line"
+              points={points}
+              style={{ stroke: WIRE_COLORS[wire.color] }}
+            />
           </g>
         );
       })}

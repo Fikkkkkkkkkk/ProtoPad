@@ -29,8 +29,9 @@ export interface Divider {
  * Pins that share a prefix before the dot, such as GND.1 and GND.2, are joined inside the part.
  * The dot in a voltage is no such separator: 3.3V has nothing to do with pin 3.
  */
-const nodeOf = ({ partId, pin }: Pin) =>
-  JSON.stringify([partId, pin.replace(/\.(?!\d+V$)\w+$/, '')]);
+export const pinGroup = (pin: string) => pin.replace(/\.(?!\d+V$)\w+$/, '');
+
+const nodeOf = ({ partId, pin }: Pin) => JSON.stringify([partId, pinGroup(pin)]);
 
 /** Works out the level at every pin of the circuit. */
 export function solve({ wires, resistors, drivers, dividers }: Netlist): (pin: Pin) => Level {

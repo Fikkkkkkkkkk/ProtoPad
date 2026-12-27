@@ -84,6 +84,43 @@ test('deletes a selected wire, then a part with its wires, and undoes both', asy
   await expect(wires(page)).toHaveCount(1);
 });
 
+test('wires get a colour that can be changed, undone and saved', async ({ page }) => {
+  const colorOf = (index: number) =>
+    wires(page)
+      .nth(index)
+      .locator('.wire-line')
+      .evaluate((el) => getComputedStyle(el).stroke);
+  await pin(page, 'led-1:A').click();
+  await page.mouse.click(1000, 600);
+  await pin(page, 'uno-1:13').click();
+  await connect(page, 'led-1:C', 'uno-1:GND.1');
+  const [signal, ground] = [await colorOf(0), await colorOf(1)];
+  expect(signal).not.toBe(ground);
+
+  const picker = page.getByRole('group', { name: 'Wire colour' });
+  await expect(picker).toHaveCount(0);
+  await page.mouse.click(1000, 600);
+  await expect(picker.getByRole('button', { name: 'green' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await picker.getByRole('button', { name: 'black' }).click();
+  await expect(picker.getByRole('button', { name: 'black' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  expect(await colorOf(0)).toBe(ground);
+  await page.keyboard.press('Control+z');
+  expect(await colorOf(0)).toBe(signal);
+
+  await picker.getByRole('button', { name: 'pink' }).click();
+  const pink = await colorOf(0);
+  await page.reload();
+  await expect(wires(page)).toHaveCount(2);
+  expect(await colorOf(0)).toBe(pink);
+  expect(await colorOf(1)).toBe(ground);
+});
+
 test('an unreadable save falls back to the starter circuit and is kept', async ({ page }) => {
   await page.evaluate(() => localStorage.setItem('protopad.circuit', 'broken'));
   await page.reload();

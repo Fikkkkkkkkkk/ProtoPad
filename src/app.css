@@ -139,13 +139,18 @@ body {
 }
 
 .wire-line {
-  stroke: #1a7f37;
+  stroke: #57606a;
   stroke-width: 2.5;
 }
 
-.wire.selected .wire-line {
-  stroke: #1f6feb;
-  stroke-width: 4;
+/* Keeps wires apart where they cross each other or a part of the same colour. */
+.wire-outline {
+  stroke: #fff;
+  stroke-width: 4.5;
+}
+
+.wire.selected .wire-hit {
+  stroke: rgb(31 111 235 / 45%);
 }
 
 .wire-line.draft {
@@ -359,4 +364,25 @@ body {
   left: 50%;
   width: max-content;
   line-height: 0;
+}
+
+.swatches {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.canvas-bar .swatch {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  outline: 1px solid #afb8c1;
+}
+
+.canvas-bar .swatch[aria-pressed="true"] {
+  outline: 3px solid #1f6feb;
 }

@@ -11,6 +11,7 @@ import {
 import { solveCircuit } from '../parts/electrical';
 import { pinsOf } from '../parts/pins';
 import { type PartType, partDef } from '../parts/registry';
+import { WIRE_COLOR_NAMES, WIRE_COLORS } from '../parts/wireColors';
 import type { Level } from '../sim/netlist';
 import { type Part, type PinRef, type Point, samePin, useCircuit } from '../store/circuit';
 import { useSimulation } from '../store/simulation';
@@ -29,7 +30,17 @@ export function Canvas() {
   const [draftWire, setDraft] = useState<Draft | null>(null);
   // Kept out of the store until release, so that a whole drag is one undo step.
   const [moved, setMoved] = useState<(Point & { id: string }) | null>(null);
-  const { parts: savedParts, wires, addPart, movePart, addWire, remove, undo, redo } = useCircuit();
+  const {
+    parts: savedParts,
+    wires,
+    addPart,
+    movePart,
+    addWire,
+    setWireColor,
+    remove,
+    undo,
+    redo,
+  } = useCircuit();
 
   const parts = moved
     ? savedParts.map((p) => (p.id === moved.id ? { ...p, ...moved } : p))
@@ -42,6 +53,7 @@ export function Canvas() {
   );
   // Undo can remove the item that is selected or being wired.
   const selected = [...parts, ...wires].some((item) => item.id === selectedId) ? selectedId : null;
+  const selectedWire = wires.find((w) => w.id === selected);
   const draft = parts.some((p) => p.id === draftWire?.from.partId) ? draftWire : null;
 
   useEffect(() => {
@@ -223,9 +235,27 @@ export function Canvas() {
                 </button>
               </>
             ) : (
-              <button type="button" onClick={() => selected && remove(selected)}>
-                Delete selected
-              </button>
+              <>
+                {selectedWire && (
+                  <fieldset className="swatches" aria-label="Wire colour">
+                    {WIRE_COLOR_NAMES.map((color) => (
+                      <button
+                        key={color}
+                        type="button"
+                        className="swatch"
+                        style={{ background: WIRE_COLORS[color] }}
+                        title={color}
+                        aria-label={color}
+                        aria-pressed={color === selectedWire.color}
+                        onClick={() => setWireColor(selectedWire.id, color)}
+                      />
+                    ))}
+                  </fieldset>
+                )}
+                <button type="button" onClick={() => selected && remove(selected)}>
+                  Delete selected
+                </button>
+              </>
             )}
           </div>
         )}

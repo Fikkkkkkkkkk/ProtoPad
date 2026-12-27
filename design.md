@@ -30,6 +30,8 @@ parts tray, potentiometers, switches, joystick and simple displays work.
   edited afterwards yet.
 - Wires connect two pins and may have bend points. Endpoints are stored as pin references, not
   coordinates, so wires follow parts when they move.
+- A new wire is red if it carries power, black if ground, and otherwise the least used of the other
+  colours. The colour is saved by name, and users can change it.
 
 We chose this over Konva, which cannot draw HTML elements, and React Flow, whose node-graph model
 fits breadboards and free-form wire bends poorly.
@@ -68,7 +70,13 @@ Saved document shape:
 interface CircuitDoc {
   version: 1;
   parts: { id: string; type: PartType; x: number; y: number }[];
-  wires: { id: string; from: PinRef; to: PinRef; points: { x: number; y: number }[] }[];
+  wires: {
+    id: string;
+    from: PinRef;
+    to: PinRef;
+    points: { x: number; y: number }[];
+    color?: WireColor;
+  }[]; // always saved; older saves lack it
   sketch: string; // optional when loading: saves from before the editor lack it
 }
 interface PinRef {

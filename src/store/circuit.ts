@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { PartType } from '../parts/registry';
+import { pickWireColor, type WireColor } from '../parts/wireColors';
 
 export interface Point {
   x: number;
@@ -22,6 +23,7 @@ export interface Wire {
   to: PinRef;
   /** Bend points between the two pins. */
   points: Point[];
+  color: WireColor;
 }
 
 export interface Circuit {
@@ -40,6 +42,7 @@ interface CircuitState extends Project {
   addPart: (type: PartType, x: number, y: number) => void;
   movePart: (id: string, x: number, y: number) => void;
   addWire: (from: PinRef, to: PinRef, points: Point[]) => void;
+  setWireColor: (id: string, color: WireColor) => void;
   /** Removes a wire, or a part together with the wires attached to it. */
   remove: (id: string) => void;
   setSketch: (sketch: string) => void;
@@ -105,7 +108,14 @@ export const useCircuit = create<CircuitState>()((set) => ({
           (samePin(w.from, to) && samePin(w.to, from)),
       );
       if (exists || samePin(from, to)) return s;
-      return edit(s, { wires: [...s.wires, { id: crypto.randomUUID(), from, to, points }] });
+      const color = pickWireColor({ from, to }, s.parts, s.wires);
+      return edit(s, { wires: [...s.wires, { id: crypto.randomUUID(), from, to, points, color }] });
+    }),
+
+  setWireColor: (id, color) =>
+    set((s) => {
+      if (!s.wires.some((w) => w.id === id && w.color !== color)) return s;
+      return edit(s, { wires: s.wires.map((w) => (w.id === id ? { ...w, color } : w)) });
     }),
 
   remove: (id) =>

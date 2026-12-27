@@ -1,4 +1,5 @@
 import { PARTS, type PartType } from '../parts/registry';
+import { pickWireColor, WIRE_COLORS, type WireColor } from '../parts/wireColors';
 import {
   type Part,
   type PinRef,
@@ -20,7 +21,8 @@ export function parseCircuit(json: string): Project {
   const doc = record(JSON.parse(json));
   if (doc.version !== VERSION) throw new Error(`Unsupported circuit version: ${doc.version}`);
   const parts = array(doc.parts).map(part);
-  const wires = array(doc.wires).map(wire);
+  const wires: Wire[] = [];
+  for (const value of array(doc.wires)) wires.push(wire(value, parts, wires));
 
   const partIds = new Set(parts.map((p) => p.id));
   const ids = new Set([...partIds, ...wires.map((w) => w.id)]);
@@ -101,7 +103,19 @@ function pinRef(value: unknown): PinRef {
   return { partId: text(partId), pin: text(pin) };
 }
 
-function wire(value: unknown): Wire {
-  const { id, from, to, points } = record(value);
-  return { id: text(id), from: pinRef(from), to: pinRef(to), points: array(points).map(point) };
+function wire(value: unknown, parts: Part[], earlier: Wire[]): Wire {
+  const { id, from, to, points, color } = record(value);
+  const ends = { from: pinRef(from), to: pinRef(to) };
+  return {
+    id: text(id),
+    ...ends,
+    points: array(points).map(point),
+    // Circuits saved before wires had colours get the ones that new wires would.
+    color: color === undefined ? pickWireColor(ends, parts, earlier) : wireColor(color),
+  };
+}
+
+function wireColor(value: unknown): WireColor {
+  if (!Object.hasOwn(WIRE_COLORS, text(value))) throw new Error(`Unknown wire colour: ${value}`);
+  return value as WireColor;
 }
