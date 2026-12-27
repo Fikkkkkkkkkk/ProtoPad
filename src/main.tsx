@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import './parts/breadboard';
 import './parts/pico';
+import './parts/raspberryPi';
 import { startSound } from './sound';
 import { startPersistence } from './store/persistence';
 import './app.css';

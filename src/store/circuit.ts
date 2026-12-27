@@ -42,6 +42,8 @@ export interface Circuit {
 /** Everything that is saved. The sketch has its own undo history, in the editor. */
 export interface Project extends Circuit {
   sketch: string;
+  /** The program for boards that run Python. It is separate, so that changing boards loses nothing. */
+  python: string;
 }
 
 interface CircuitState extends Project {
@@ -57,6 +59,7 @@ interface CircuitState extends Project {
   /** Removes a wire, or a part together with the wires attached to it. */
   remove: (id: string) => void;
   setSketch: (sketch: string) => void;
+  setPython: (python: string) => void;
   undo: () => void;
   redo: () => void;
 }
@@ -76,8 +79,22 @@ void loop() {
 }
 `;
 
+export const STARTER_PYTHON = `# Blinks an LED on GPIO 17
+from gpiozero import LED
+from time import sleep
+
+led = LED(17)
+
+while True:
+    led.on()
+    sleep(1)
+    led.off()
+    sleep(1)
+`;
+
 const STARTER: Project = {
   sketch: STARTER_SKETCH,
+  python: STARTER_PYTHON,
   parts: [
     { id: 'uno-1', type: 'uno', x: 80, y: 220 },
     { id: 'led-1', type: 'led', x: 180, y: 90 },
@@ -146,6 +163,8 @@ export const useCircuit = create<CircuitState>()((set) => ({
     }),
 
   setSketch: (sketch) => set({ sketch }),
+
+  setPython: (python) => set({ python }),
 
   undo: () =>
     set((s) => {

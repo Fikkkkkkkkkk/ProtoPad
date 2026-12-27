@@ -8,8 +8,9 @@ export interface Diagnostic {
 }
 
 /**
- * The program is in the format that the board's emulator reads: a HEX file for the Uno, and the
- * contents of the flash memory in base64 for the Pico.
+ * The program is in the format that the board's emulator reads: a HEX file for the Uno, the
+ * contents of the flash memory in base64 for the Pico and the ESP32, and Python code for the
+ * Raspberry Pi.
  */
 export type CompileResult =
   { ok: true; program: string } | { ok: false; diagnostics: Diagnostic[] };
@@ -21,8 +22,18 @@ export interface Compiler {
 
 export const COMPILE_PATH = '/api/compile';
 
+/** Boards that run the source code itself, so that there is nothing to compile. */
+const isInterpreted = (board: BoardKind) => board === 'pi';
+
+export const compiler: Compiler = {
+  compile: async (source, board, signal) =>
+    isInterpreted(board)
+      ? { ok: true, program: source }
+      : localCompiler.compile(source, board, signal),
+};
+
 /** Compiles with the local service in `server/`. */
-export const localCompiler: Compiler = {
+const localCompiler: Compiler = {
   compile: async (source, board, signal) => {
     let response: Response;
     try {

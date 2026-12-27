@@ -14,10 +14,10 @@ sharing and public hosting.
  Component registry ──► Canvas ◄──► Circuit store ──► Netlist
                           ▲                              │
                           │ part states                  ▼
- Editor ──► Compiler ──► program ──────────► Simulation worker (avr8js, rp2040js, esp32sim)
+ Editor ──► Compiler ──► program ──────────► Simulation worker (avr8js, rp2040js, esp32sim, Python)
 ```
 
-**Status:** Phases 1 to 4 are built, and phase 5: the Pico and the ESP32.
+**Status:** Phases 1 to 4 are built, and phase 5: the Pico, the ESP32 and the Raspberry Pi.
 
 ## Canvas and wiring engine
 
@@ -57,8 +57,9 @@ attributes, and to its electrical behaviour:
 
 Pins come from each element's `pinInfo`. Names sharing a prefix before the dot, such as `GND.1` and
 `GND.2`, are connected internally. Voltages such as `3.3V` are the exception. The strips of the
-breadboard work the same way: `10t.a` to `10t.e` are one strip. Wokwi has no breadboard or
-Pico, so ours are custom elements of the same shape, in `src/parts/breadboard.ts` and `src/parts/pico.ts`.
+breadboard work the same way: `10t.a` to `10t.e` are one strip. Wokwi has no breadboard, Raspberry Pi or
+Pico, so ours are custom elements of the same shape, in `src/parts/breadboard.ts`,
+`src/parts/raspberryPi.ts` and `src/parts/pico.ts`.
 
 The parts tray lists the registry by category, so a new entry appears there by itself. Only parts that
 the simulator can run belong in it. Two entries may share an element, as the LED colours do. Saved
@@ -87,6 +88,7 @@ interface CircuitDoc {
     color?: WireColor;
   }[]; // always saved; older saves lack it
   sketch: string; // optional when loading: saves from before the editor lack it
+  python: string; // the program for boards that run Python; also optional
 }
 interface PinRef {
   partId: string;
@@ -147,6 +149,25 @@ checker then asks for its emulator in the worker and its compiler in `server/com
   `INPUT_PULLUP` works from the first moment.
 - The chip's report about starting up is hidden, except after a crash. Wi-Fi and Bluetooth are not connected.
 
+**Raspberry Pi (`src/sim/pi.ts`, `src/sim/pi/`):**
+
+- Nothing is emulated. Pyodide (MPL 2.0) runs the user's Python in the worker, with the real `gpiozero` and
+  `colorzero` (BSD, as the original wheels). Booting Linux in the browser would take far too long.
+- `kernel.py` replaces `lgpio`, the driver under `gpiozero`, by the virtual pins. `rpi_gpio.py` is our own
+  `RPi.GPIO` on top of the same.
+- Python in the browser has no threads, which `gpiozero` needs. `kernel.py` replaces the locks and starts
+  under Python's `threading` module, so that threads take turns on simulated time. A waiting thread pauses
+  with JavaScript Promise Integration (JSPI), which browsers have since September 2026.
+- Every loop and pin access takes a little simulated time, so that a loop without `sleep` cannot stop the
+  clock. One long calculation inside a library still can, until the user presses Stop.
+- Python takes 4 to 5 s to load. So a worker loads it as soon as the board is on the canvas, and another one
+  while a program runs, as each program needs a fresh Python.
+- A program can end, unlike a sketch. The simulation then stops, and an error is shown at its line.
+- With `lgpio`, `gpiozero` rounds PWM to whole percents. So servos move in steps of about 18 degrees.
+- Pins outside programs' reach, such as I2C, SPI and the serial pins, only work as plain GPIO.
+
+`src/sim/outputs.ts` carries out PWM signals for this board and the ESP32.
+
 Only one board can run at a time. An output wired to an input of the same Uno arrives there a slice
 later, about 16 ms, so sketches cannot measure their own fast signals. `analogRead` returns 0 on a
 pin that floats, where a real one gives noise.
@@ -156,11 +177,14 @@ cycles. Messages:
 
 ```ts
 type ToWorker =
+  | { type: 'prepare'; board: BoardKind } // loads what the board needs, before the user runs
   | { type: 'start'; board: BoardKind; program: string; devices: DeviceWiring[] }
   | { type: 'inputs'; inputs: Record<string, number> } // 1 is the supply; undriven pins are left out
   | { type: 'devices'; devices: DeviceWiring[] } // after rewiring
   | { type: 'serial'; text: string };
 type FromWorker =
+  | { type: 'started' }
+  | { type: 'ended'; end: ProgramEnd } // the program ended by itself, perhaps by an error
   | { type: 'pins'; levels: Record<string, number> } // duty cycle 0..1 since the last update
   | { type: 'devices'; states: Record<string, DeviceState> } // by part id
   | { type: 'serial'; text: string }
@@ -220,7 +244,7 @@ WebAssembly compiler could later replace the service through the same interface;
 | 2. Run code          | Worker with a precompiled Blink, then editor and compile service | An edited Blink sketch changes the LED's blink rate |
 | 3. Interaction (MVP) | Button input, serial monitor, PWM brightness                     | A button controls an LED through user code          |
 | 4. More parts        | Breadboard, potentiometer, buzzer, servo, display                | Each part is added through the registry             |
-| 5. More boards       | Pico via `rp2040js`; ESP32 via `esp32sim`                        | Both run Blink                                      |
+| 5. More boards       | Pico via `rp2040js`; ESP32 via `esp32sim`; Pi via Pyodide        | All run Blink                                       |
 | Later                | Raspberry Pi as Python with simulated GPIO                       | To be scoped                                        |
 
 ## Main risks

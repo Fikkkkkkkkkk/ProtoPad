@@ -1,5 +1,5 @@
-/** Boards that a sketch can be compiled for and run on. */
-export const BOARD_KINDS = ['uno', 'pico', 'esp32'] as const;
+/** Boards that a program can run on. */
+export const BOARD_KINDS = ['uno', 'pico', 'esp32', 'pi'] as const;
 export type BoardKind = (typeof BOARD_KINDS)[number];
 
 /** Share of the time each output pin was high, 0 to 1. Input pins are left out. */
@@ -8,10 +8,20 @@ export type PinLevels = Record<string, number>;
 /** What the circuit applies to input pins, where 1 is the board's supply voltage. Pins that nothing drives are left out. */
 export type PinInputs = Record<string, number>;
 
+/** How a program ended by itself. Without a message, there was no error. */
+export interface ProgramEnd {
+  message: string | null;
+  /** One-based position of the error in the program, if known. */
+  line: number | null;
+  column: number | null;
+}
+
 /** An emulated board running a program. Time is in microseconds, because clock speeds differ. */
 export interface Board {
   /** Runs for at least this long and returns how long it ran. */
-  run: (microseconds: number) => number;
+  run: (microseconds: number) => number | Promise<number>;
+  /** Whether the program has ended, on boards where it can. */
+  end?: () => ProgramEnd | null;
   /** Pin levels, averaged over the time since the previous call. */
   readLevels: () => PinLevels;
   /** Text sent over the serial port since the previous call. */

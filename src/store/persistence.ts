@@ -6,6 +6,7 @@ import {
   type Point,
   type Project,
   type Rotation,
+  STARTER_PYTHON,
   STARTER_SKETCH,
   useCircuit,
   type Wire,
@@ -15,8 +16,8 @@ const KEY = 'protopad.circuit';
 const VERSION = 1;
 const ROTATIONS: Rotation[] = [0, 90, 180, 270];
 
-export const serializeCircuit = ({ parts, wires, sketch }: Project) =>
-  JSON.stringify({ version: VERSION, parts, wires, sketch });
+export const serializeCircuit = ({ parts, wires, sketch, python }: Project) =>
+  JSON.stringify({ version: VERSION, parts, wires, sketch, python });
 
 /** Parses a saved circuit, throwing if any of it is malformed. */
 export function parseCircuit(json: string): Project {
@@ -34,8 +35,13 @@ export function parseCircuit(json: string): Project {
       throw new Error('Wire is attached to a missing part');
     }
   }
-  // Circuits saved before the editor existed have no sketch.
-  return { parts, wires, sketch: doc.sketch === undefined ? STARTER_SKETCH : text(doc.sketch) };
+  return {
+    parts,
+    wires,
+    // Circuits saved before the editor or the Raspberry Pi existed have no such program.
+    sketch: doc.sketch === undefined ? STARTER_SKETCH : text(doc.sketch),
+    python: doc.python === undefined ? STARTER_PYTHON : text(doc.python),
+  };
 }
 
 /** Loads the saved circuit, if any, then saves every later change. */
@@ -51,7 +57,8 @@ export function startPersistence() {
     if (
       state.parts === previous.parts &&
       state.wires === previous.wires &&
-      state.sketch === previous.sketch
+      state.sketch === previous.sketch &&
+      state.python === previous.python
     ) {
       return;
     }

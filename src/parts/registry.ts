@@ -2,7 +2,7 @@ import { fontA00 } from '@wokwi/elements/dist/esm/lcd1602-font-a00';
 import type { BoardKind } from '../sim/board';
 import type { DeviceKind, DeviceState, LcdState } from '../sim/devices';
 import type { Level } from '../sim/netlist';
-import { ESP32_PINS, PICO_PINS, UNO_PINS } from '../sim/pins';
+import { ESP32_PINS, PI_PINS, PICO_PINS, UNO_PINS } from '../sim/pins';
 
 /** How the user has set a part, such as a knob's position. Empty until it is first touched. */
 export type PartState = Record<string, number>;
@@ -20,6 +20,10 @@ export interface PartDef {
   board?: {
     kind: BoardKind;
     pins: string[];
+    /** What programs for it are written in, if not Arduino's C++. */
+    language?: 'python';
+    /** Whether it takes long to start, so that it is better prepared before the user runs a program. */
+    isSlowToStart?: boolean;
     /** What to expect of compiling for it, if that can take long. */
     compileNote?: string;
   };
@@ -178,6 +182,16 @@ const DEFINITIONS = {
     supplies: { GND: 0, '3V3': 1, VIN: 1 },
     visual: (level) => ({ led1: (level('D2') ?? 0) > 0 }),
   },
+  raspberryPi: {
+    label: 'Raspberry Pi 4',
+    category: 'Boards',
+    tag: 'protopad-raspberry-pi',
+    board: { kind: 'pi', pins: PI_PINS, language: 'python', isSlowToStart: true },
+    sockets: true,
+    // 5V counts as 3.3V here, as for the Pico.
+    supplies: { GND: 0, '3V3': 1, '5V': 1 },
+    visual: (level) => ({ power: level('3V3') === 1 }),
+  },
   breadboard: {
     label: 'Breadboard',
     category: 'Boards',
@@ -311,3 +325,14 @@ export const PARTS: Record<PartType, PartDef> = DEFINITIONS;
 export const PART_TYPES = Object.keys(PARTS) as PartType[];
 
 export const partDef = (type: PartType): PartDef => PARTS[type];
+
+export type Language = 'arduino' | 'python';
+
+/** The board that a circuit's program is for: the first one, as only one can run. */
+export const boardOf = <T extends { type: PartType }>(parts: T[]) =>
+  parts.find(({ type }) => partDef(type).board);
+
+export function languageOf(parts: { type: PartType }[]): Language {
+  const board = boardOf(parts);
+  return (board && partDef(board.type).board?.language) ?? 'arduino';
+}

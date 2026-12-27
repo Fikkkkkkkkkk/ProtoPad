@@ -1,6 +1,6 @@
 # ProtoPad
 
-A browser-based circuit simulator: wire an Arduino Uno, Raspberry Pi Pico or ESP32 to virtual parts, write a sketch, and run it live.
+A browser-based circuit simulator: wire an Arduino Uno, Raspberry Pi Pico, ESP32 or Raspberry Pi 4 to virtual parts, write a sketch or a Python program, and run it live.
 
 ## Setup
 
@@ -71,6 +71,13 @@ The emulator in `src/sim/esp32` is ready to use. To change it, install Rust in `
 `CARGO_HOME` to `.tools\rust\cargo` and `RUSTUP_HOME` to `.tools\rust\rustup` before running
 [rustup](https://rustup.rs) with the target `wasm32-unknown-unknown`. Then `node emulator/build.mjs`
 builds it in about 3 minutes.
+
+### Raspberry Pi 4
+
+This needs no setup, as `npm install` brings Python along. Programs can use `gpiozero`, `RPi.GPIO` and most
+of Python itself, and `print` and `input` use the serial monitor. There is no Linux: no terminal, `apt`,
+camera or other hardware. It needs a browser from September 2026 or later: Edge or Chrome 137, Firefox 153
+or Safari 27. Only Edge has been tested.
 
 Compiling works through `npm run dev` and `npx vite preview` on your own computer only. It is not
 safe to offer to strangers: see `design.md`.

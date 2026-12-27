@@ -1,37 +1,63 @@
 import { indentWithTab } from '@codemirror/commands';
 import { cpp } from '@codemirror/lang-cpp';
+import { python } from '@codemirror/lang-python';
+import { indentUnit } from '@codemirror/language';
 import { setDiagnostics } from '@codemirror/lint';
 import type { Text } from '@codemirror/state';
 import { keymap } from '@codemirror/view';
 import { basicSetup, EditorView } from 'codemirror';
 import { useEffect, useRef } from 'react';
 import type { Diagnostic } from '../compiler/compiler';
+import { type Language, languageOf } from '../parts/registry';
 import { useCircuit } from '../store/circuit';
 import { useSimulation } from '../store/simulation';
 
+/** What differs between the languages. The editor starts anew when the language changes. */
+const LANGUAGES = {
+  arduino: {
+    label: 'Arduino sketch',
+    extensions: [cpp()],
+    read: () => useCircuit.getState().sketch,
+    save: (text: string) => useCircuit.getState().setSketch(text),
+  },
+  python: {
+    label: 'Python program',
+    // Four spaces, as is usual in Python.
+    extensions: [python(), indentUnit.of('    ')],
+    read: () => useCircuit.getState().python,
+    save: (text: string) => useCircuit.getState().setPython(text),
+  },
+};
+
 export function Editor() {
+  const language = useCircuit((s) => languageOf(s.parts));
+  return <CodeEditor key={language} language={language} />;
+}
+
+function CodeEditor({ language }: { language: Language }) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView>(null);
   const diagnostics = useSimulation((s) => s.diagnostics);
 
   useEffect(() => {
     if (!host.current) return;
+    const { label, extensions, read, save } = LANGUAGES[language];
     const editor = new EditorView({
       parent: host.current,
-      doc: useCircuit.getState().sketch,
+      doc: read(),
       extensions: [
         basicSetup,
-        cpp(),
+        extensions,
         keymap.of([indentWithTab]),
-        EditorView.contentAttributes.of({ 'aria-label': 'Arduino sketch' }),
+        EditorView.contentAttributes.of({ 'aria-label': label }),
         EditorView.updateListener.of((update) => {
-          if (update.docChanged) useCircuit.getState().setSketch(update.state.doc.toString());
+          if (update.docChanged) save(update.state.doc.toString());
         }),
       ],
     });
     view.current = editor;
     return () => editor.destroy();
-  }, []);
+  }, [language]);
 
   useEffect(() => {
     const editor = view.current;

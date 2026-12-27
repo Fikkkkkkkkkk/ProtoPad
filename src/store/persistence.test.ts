@@ -1,9 +1,10 @@
 import { expect, test } from 'vitest';
-import { type Project, STARTER_SKETCH } from './circuit';
+import { type Project, STARTER_PYTHON, STARTER_SKETCH } from './circuit';
 import { parseCircuit, serializeCircuit } from './persistence';
 
 const circuit: Project = {
   sketch: 'void setup() {}',
+  python: 'print(1)',
   parts: [
     { id: 'a', type: 'uno', x: 1, y: 2 },
     { id: 'b', type: 'led', x: 3, y: 4, rotation: 90 },
@@ -23,9 +24,12 @@ test('a circuit survives a save and load', () => {
   expect(parseCircuit(serializeCircuit(circuit))).toEqual(circuit);
 });
 
-test('a circuit saved before sketches existed gets the starter sketch', () => {
-  const { sketch, ...old } = circuit;
-  expect(parseCircuit(JSON.stringify({ version: 1, ...old })).sketch).toBe(STARTER_SKETCH);
+test('a circuit saved before programs existed gets the starter ones', () => {
+  const { sketch, python, ...old } = circuit;
+  expect(parseCircuit(JSON.stringify({ version: 1, ...old }))).toMatchObject({
+    sketch: STARTER_SKETCH,
+    python: STARTER_PYTHON,
+  });
 });
 
 test('wires saved before they had colours are given some', () => {

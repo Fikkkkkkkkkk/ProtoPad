@@ -8,7 +8,9 @@ import { createFastCompiler, ESP32, PICO } from './fastCli.ts';
 const MAX_BODY_BYTES = 256 * 1024;
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 
-const COMPILE: Record<BoardKind, (source: string) => Promise<CompileResult>> = {
+type Compile = (source: string) => Promise<CompileResult>;
+
+const COMPILE: Partial<Record<BoardKind, Compile>> = {
   uno: compileSketch,
   pico: createFastCompiler(PICO),
   esp32: createFastCompiler(ESP32),
@@ -38,10 +40,10 @@ export async function handleCompile(req: IncomingMessage, res: ServerResponse) {
   };
   try {
     checkCaller(req);
-    const { source, board } = await readRequest(req);
+    const { source, compile } = await readRequest(req);
     await inTurn(async () => {
       // The user may have cancelled while an earlier sketch was compiling.
-      if (!res.destroyed) reply(200, await COMPILE[board](source));
+      if (!res.destroyed) reply(200, await compile(source));
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -58,7 +60,7 @@ function checkCaller({ method, headers, socket }: IncomingMessage) {
   }
 }
 
-async function readRequest(req: IncomingMessage): Promise<{ source: string; board: BoardKind }> {
+async function readRequest(req: IncomingMessage): Promise<{ source: string; compile: Compile }> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req as AsyncIterable<Buffer>) {
@@ -78,6 +80,7 @@ async function readRequest(req: IncomingMessage): Promise<{ source: string; boar
   if (typeof body.source !== 'string') throw new RequestError(400, 'The source must be text');
   const kind = 'board' in body ? body.board : undefined;
   const board = BOARD_KINDS.find((known) => known === kind);
-  if (!board) throw new RequestError(400, 'The board is not supported');
-  return { source: body.source, board };
+  const compile = board && COMPILE[board];
+  if (!compile) throw new RequestError(400, 'The board is not supported');
+  return { source: body.source, compile };
 }

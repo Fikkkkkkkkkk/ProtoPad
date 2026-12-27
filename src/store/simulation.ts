@@ -1,7 +1,7 @@
 import { create } from 'zustand';
-import { type Diagnostic, localCompiler } from '../compiler/compiler';
+import { compiler, type Diagnostic } from '../compiler/compiler';
 import { boardInputs, type Controls, deviceWiring, type RunningBoard } from '../parts/electrical';
-import { type PartState, partDef } from '../parts/registry';
+import { boardOf, languageOf, type PartState, partDef } from '../parts/registry';
 import type { BoardKind } from '../sim/board';
 import type { DeviceStates } from '../sim/devices';
 import type { FromWorker, ToWorker } from '../sim/messages';
@@ -11,11 +11,15 @@ interface SimulationState {
   /** Id of the board that a sketch is being compiled for. */
   compilingFor: string | null;
   running: RunningBoard | null;
+  /** Whether the running program has begun. Some boards take a while to load. */
+  hasStarted: boolean;
+  /** Whether the last program ended by itself. */
+  hasEnded: boolean;
   /** What signal-driven parts, such as displays, are doing. Empty while nothing runs. */
   devices: DeviceStates;
   /** 1 is real time. Null until it has been measured. */
   speed: number | null;
-  /** Problems in the sketch that was last compiled. */
+  /** Problems in the program that was last compiled or run. */
   diagnostics: Diagnostic[];
   error: string | null;
   /** What the program has printed, up to a limit. It stays readable after stopping. */
@@ -34,12 +38,31 @@ interface SimulationState {
 
 const SERIAL_LIMIT = 50_000;
 
-const STOPPED = { compilingFor: null, running: null, speed: null, devices: {} };
+const STOPPED = { compilingFor: null, running: null, hasStarted: false, speed: null, devices: {} };
 
 let worker: Worker | null = null;
+/** Already loading what a board needs, for the next time that a program runs on it. */
+let prepared: { board: BoardKind; worker: Worker } | null = null;
 let sentInputs = '';
 let sentDevices = '';
 let compiling: AbortController | null = null;
+
+const createWorker = () =>
+  new Worker(new URL('../sim/worker.ts', import.meta.url), { type: 'module' });
+
+/** Prepares the circuit's board if that is worth it, and drops preparations for any other. */
+function prepare() {
+  const part = boardOf(useCircuit.getState().parts);
+  const board = part && partDef(part.type).board;
+  const wanted = board?.isSlowToStart ? board.kind : null;
+  if (prepared && prepared.board !== wanted) {
+    prepared.worker.terminate();
+    prepared = null;
+  }
+  if (wanted === null || prepared) return;
+  prepared = { board: wanted, worker: createWorker() };
+  prepared.worker.postMessage({ type: 'prepare', board: wanted } satisfies ToWorker);
+}
 
 /** Live simulation state. It is separate from the circuit so that it is never saved or undone. */
 export const useSimulation = create<SimulationState>()((set, get) => {
@@ -49,15 +72,24 @@ export const useSimulation = create<SimulationState>()((set, get) => {
   };
 
   const start = (boardId: string, board: BoardKind, program: string) => {
-    worker = new Worker(new URL('../sim/worker.ts', import.meta.url), { type: 'module' });
+    worker = prepared?.board === board ? prepared.worker : createWorker();
+    prepared = null;
     worker.onmessage = ({ data }: MessageEvent<FromWorker>) => {
-      if (data.type === 'pins') set({ running: { id: boardId, levels: data.levels } });
+      if (data.type === 'started') {
+        set({ hasStarted: true });
+        // For the next run, because each program needs a fresh start.
+        prepare();
+      } else if (data.type === 'pins') set({ running: { id: boardId, levels: data.levels } });
       else if (data.type === 'devices') set({ devices: data.states });
       else if (data.type === 'serial') {
         const text = data.text.replaceAll('\r', '');
         set((s) => ({ serial: (s.serial + text).slice(-SERIAL_LIMIT) }));
       } else if (data.type === 'speed') set({ speed: data.ratio });
-      else fail(data.message);
+      else if (data.type === 'ended') {
+        get().stop();
+        const { message, line, column } = data.end;
+        set({ hasEnded: true, diagnostics: message === null ? [] : [{ message, line, column }] });
+      } else fail(data.message);
     };
     worker.onerror = (e) => fail(e.message || 'The simulator could not start');
     const running = { id: boardId, levels: {} };
@@ -70,6 +102,7 @@ export const useSimulation = create<SimulationState>()((set, get) => {
 
   return {
     ...STOPPED,
+    hasEnded: false,
     diagnostics: [],
     error: null,
     serial: '',
@@ -82,9 +115,9 @@ export const useSimulation = create<SimulationState>()((set, get) => {
       if (!board) throw new Error(`Part ${boardId} is not a board`);
       const attempt = new AbortController();
       compiling = attempt;
-      set({ compilingFor: boardId, diagnostics: [], error: null, serial: '' });
+      set({ compilingFor: boardId, diagnostics: [], error: null, hasEnded: false, serial: '' });
       try {
-        const result = await localCompiler.compile(sketch, board.kind, attempt.signal);
+        const result = await compiler.compile(sketch, board.kind, attempt.signal);
         if (attempt.signal.aborted) return;
         if (result.ok) start(boardId, board.kind, result.program);
         else set({ compilingFor: null, diagnostics: result.diagnostics });
@@ -99,6 +132,7 @@ export const useSimulation = create<SimulationState>()((set, get) => {
       worker?.terminate();
       worker = null;
       set(STOPPED);
+      prepare();
     },
 
     setControl: (partId, state) =>
@@ -138,6 +172,10 @@ useSimulation.subscribe((state, previous) => {
 
 useCircuit.subscribe(({ parts, wires }, previous) => {
   if (parts === previous.parts && wires === previous.wires) return;
+  if (languageOf(parts) !== languageOf(previous.parts)) {
+    // They are about a program that the editor no longer shows.
+    useSimulation.setState({ diagnostics: [], error: null, hasEnded: false });
+  }
   const exists = (id: string) => parts.some((p) => p.id === id);
   const { compilingFor, running, controls, setControl, stop } = useSimulation.getState();
   const boardId = running?.id ?? compilingFor;
@@ -145,4 +183,5 @@ useCircuit.subscribe(({ parts, wires }, previous) => {
   // If undo brings a deleted part back, it is drawn untouched again.
   for (const id of Object.keys(controls)) if (!exists(id)) setControl(id, null);
   sendCircuit();
+  prepare();
 });

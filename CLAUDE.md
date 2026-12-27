@@ -66,5 +66,6 @@ The MVP is an Arduino Uno with LEDs, resistors and buttons. Architecture and roa
   Other tests use the ready-made programs in `src/sim/*.fixture.ts`.
 - Everything ProtoPad needs stays inside this folder, in `.tools/`. Paths there are close to Windows' limit
   of 260 characters, so do not nest it deeper.
+- Each Python program needs a fresh worker: `src/sim/pi/kernel.py` changes Python for good.
 - React's wheel listeners are passive. Zoom needs a native listener.
 - The repo is in a OneDrive folder. If installs fail with `EPERM` or `EBUSY`, pause syncing and retry.

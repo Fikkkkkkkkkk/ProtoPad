@@ -29,3 +29,8 @@ export const ESP32_GPIOS: Record<string, number> = {
   VN: 39,
 };
 export const ESP32_PINS = Object.keys(ESP32_GPIOS);
+
+/** Raspberry Pi pins that a program can control, by GPIO number. */
+export const PI_GPIOS = Array.from({ length: 28 }, (_, i) => i);
+export const piPin = (gpio: number) => `GPIO${gpio}`;
+export const PI_PINS = PI_GPIOS.map(piPin);

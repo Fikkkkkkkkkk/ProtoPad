@@ -5,11 +5,23 @@ import type { FromWorker, ToWorker } from './messages';
 import { createPico } from './pico';
 import { createUno } from './uno';
 
-const CREATE: Record<BoardKind, (program: string) => Board | Promise<Board>> = {
+type Create = (program: string) => Board | Promise<Board>;
+
+const CREATE: Record<Exclude<BoardKind, 'pi'>, Create> = {
   uno: createUno,
   pico: createPico,
   esp32: loadEsp32,
 };
+
+let pi: Promise<Create> | null = null;
+
+/** Python is large, so only programs that need it load it. */
+const preparePi = () => {
+  pi ??= import('./pi').then(({ loadPi }) => loadPi());
+  return pi;
+};
+
+const creatorOf = (kind: BoardKind) => (kind === 'pi' ? preparePi() : CREATE[kind]);
 
 const FRAME_MS = 16;
 /** Longest stretch to catch up on. A slower computer runs slow instead of falling ever further behind. */
@@ -38,11 +50,15 @@ async function handle(data: ToWorker) {
       board?.sendSerial(data.text);
     } else if (data.type === 'devices') {
       devices?.setWiring(data.devices);
+    } else if (data.type === 'prepare') {
+      await creatorOf(data.board);
     } else {
-      board = await CREATE[data.board](data.program);
+      const create = await creatorOf(data.board);
+      board = await create(data.program);
       // Before the first instruction, because a display misses nothing of its setup.
       devices = createDevices(board);
       devices.setWiring(data.devices);
+      post({ type: 'started' });
       start(board, devices);
     }
   } catch (error) {
@@ -57,19 +73,19 @@ function start(board: Board, devices: ReturnType<typeof createDevices>) {
   let speedFrom = last;
   let simulated = 0;
 
-  const tick = () => {
+  const tick = async () => {
     try {
-      advance();
+      await advance();
     } catch (error) {
       report(error);
     }
   };
 
-  const advance = () => {
+  const advance = async () => {
     const now = performance.now();
     const slice = Math.min(now - last, MAX_SLICE_MS);
     last = now;
-    simulated += board.run(slice * 1000);
+    simulated += await board.run(slice * 1000);
 
     const levels = board.readLevels();
     if (!sameLevels(levels, sent)) {
@@ -84,6 +100,11 @@ function start(board: Board, devices: ReturnType<typeof createDevices>) {
     }
     const text = board.readSerial();
     if (text) post({ type: 'serial', text });
+    const end = board.end?.();
+    if (end) {
+      post({ type: 'ended', end });
+      return;
+    }
     if (now - speedFrom >= SPEED_INTERVAL_MS) {
       post({ type: 'speed', ratio: simulated / 1000 / (now - speedFrom) });
       speedFrom = now;
@@ -91,7 +112,7 @@ function start(board: Board, devices: ReturnType<typeof createDevices>) {
     }
     setTimeout(tick, Math.max(0, FRAME_MS - (performance.now() - now)));
   };
-  tick();
+  void tick();
 }
 
 function sameLevels(a: PinLevels, b: PinLevels) {
