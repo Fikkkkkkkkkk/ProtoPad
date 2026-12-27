@@ -98,7 +98,7 @@ const STARTER: Project = {
   parts: [
     { id: 'uno-1', type: 'uno', x: 80, y: 220 },
     { id: 'led-1', type: 'led', x: 180, y: 90 },
-    { id: 'button-1', type: 'button', x: 460, y: 110 },
+    { id: 'button-1', type: 'smallButton', x: 460, y: 110 },
   ],
   wires: [],
 };

@@ -1,0 +1,13 @@
+{
+  "repository": "fritzing/fritzing-parts",
+  "commit": "27535f2fd02097be9bed229b75aa8e9be282a4a0",
+  "file": "svg/core/breadboard/basic_pbutton.svg",
+  "unitsPerPitch": 10,
+  "turns": 1,
+  "connectors": {
+    "connector3": "1.l",
+    "connector1": "2.l",
+    "connector2": "1.r",
+    "connector0": "2.r"
+  }
+}

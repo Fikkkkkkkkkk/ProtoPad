@@ -1,0 +1,126 @@
+import unoArt from '../../components/arduino-uno/visual.svg?raw';
+import ledArt from '../../components/led-5mm/visual.svg?raw';
+import pushbuttonArt from '../../components/tactile-pushbutton/visual.svg?raw';
+import { COMPONENTS, type ComponentDefinition, type ComponentId, tagOf } from './components';
+import { GRID } from './grid';
+
+const ART: Record<ComponentId, string> = {
+  'arduino-uno': unoArt,
+  'led-5mm': ledArt,
+  'tactile-pushbutton': pushbuttonArt,
+};
+
+const STYLE = `
+  :host { display: block }
+  svg { display: block; overflow: visible }
+  text { user-select: none }
+  .lamp { opacity: 0 }
+  .halo { opacity: 0; filter: blur(5px); pointer-events: none }
+  [data-part="cap"] { cursor: pointer; transform-box: fill-box; transform-origin: center }
+  :host([data-pressed]) [data-part="cap"] { transform: scale(0.9); filter: brightness(0.75) }
+`;
+
+/** The changing lights, on top of the drawing. */
+function lightsOf({ lamps = [], light }: ComponentDefinition) {
+  const drawn = lamps.map(
+    ({ pin, x, y, width, height, color }) =>
+      `<rect class="lamp" data-pin-lamp="${pin}" x="${x * GRID}" y="${y * GRID}" width="${width * GRID}" height="${height * GRID}" fill="${color}" style="filter: drop-shadow(0 0 2px ${color})" />`,
+  );
+  if (light) {
+    drawn.push(
+      `<circle class="halo" cx="${light.x * GRID}" cy="${light.y * GRID}" r="${light.radius * GRID}" fill="var(--tint)" />`,
+    );
+  }
+  return drawn.join('');
+}
+
+/** Draws a component from its files. It has the shape of Wokwi's elements, so both work the same. */
+function createElementClass(id: ComponentId) {
+  const definition: ComponentDefinition = COMPONENTS[id];
+  const { pins, electrical, tints = {} } = definition;
+
+  return class extends HTMLElement {
+    static observedAttributes = ['color'];
+
+    readonly pinInfo = pins.map(({ name, x, y }) => ({
+      name,
+      x: x * GRID,
+      y: y * GRID,
+      signals: [],
+    }));
+    readonly #root = this.attachShadow({ mode: 'open' });
+    #brightness = 0;
+    #pressed = false;
+
+    constructor() {
+      super();
+      const art = ART[id].replace('</svg>', `${lightsOf(definition)}</svg>`);
+      this.#root.innerHTML = `<style>${STYLE}</style>${art}`;
+      this.#root.querySelector('[data-part="cap"]')?.addEventListener('mousedown', this.#press);
+      this.brightness = 0;
+    }
+
+    attributeChangedCallback(_: string, __: string | null, color: string | null) {
+      const tint = color === null ? undefined : tints[color];
+      if (tint) this.#root.querySelector('svg')?.style.setProperty('--tint', tint);
+    }
+
+    get color() {
+      return this.getAttribute('color');
+    }
+
+    set color(color: string | null) {
+      if (color === null) this.removeAttribute('color');
+      else this.setAttribute('color', color);
+    }
+
+    /** How strongly an LED shines, 0 to 1. */
+    get brightness() {
+      return this.#brightness;
+    }
+
+    set brightness(brightness: number) {
+      this.#brightness = brightness;
+      if (electrical.model !== 'led') return;
+      // Even a dim LED is clearly on.
+      const shown = brightness > 0 ? 0.35 + 0.65 * brightness : 0;
+      const art = this.#root.querySelector<SVGElement>('svg > g');
+      const halo = this.#root.querySelector<SVGElement>('.halo');
+      if (art)
+        art.style.filter = `brightness(${0.7 + 0.65 * shown}) saturate(${0.75 + 0.5 * shown})`;
+      if (halo) halo.style.opacity = String(0.6 * shown);
+    }
+
+    get value() {
+      return this.#brightness > 0;
+    }
+
+    /** The level at the pin of each lamp, by pin. */
+    set lamps(levels: Record<string, number>) {
+      for (const [pin, level] of Object.entries(levels)) {
+        const lamp = this.#root.querySelector<SVGElement>(`[data-pin-lamp="${pin}"]`);
+        if (lamp) lamp.style.opacity = String(level);
+      }
+    }
+
+    get pressed() {
+      return this.#pressed;
+    }
+
+    #press = (e: Event) => {
+      if (e instanceof MouseEvent && e.button !== 0) return;
+      this.#setPressed(true);
+      window.addEventListener('mouseup', () => this.#setPressed(false), { once: true });
+    };
+
+    #setPressed(pressed: boolean) {
+      this.#pressed = pressed;
+      this.toggleAttribute('data-pressed', pressed);
+      this.dispatchEvent(new Event(pressed ? 'button-press' : 'button-release'));
+    }
+  };
+}
+
+for (const id of Object.keys(COMPONENTS) as ComponentId[]) {
+  customElements.define(tagOf(id), createElementClass(id));
+}

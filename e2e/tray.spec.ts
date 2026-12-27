@@ -18,10 +18,10 @@ test('a part dragged from the tray lands under the pointer, also when zoomed', a
   await page
     .getByRole('button', add('Green LED'))
     .dragTo(canvas, { targetPosition: { x: 500, y: 80 } });
-  const led = await boxOf(page.locator('main wokwi-led').last());
-  expect(led.x + led.width / 2 - area.x).toBeCloseTo(500, -1);
-  expect(led.y + led.height / 2 - area.y).toBeCloseTo(80, -1);
-  const color = page.locator('main wokwi-led').last();
+  const led = await boxOf(page.locator('main protopad-led-5mm').last());
+  expect(Math.abs(led.x + led.width / 2 - area.x - 500)).toBeLessThan(9);
+  expect(Math.abs(led.y + led.height / 2 - area.y - 80)).toBeLessThan(9);
+  const color = page.locator('main protopad-led-5mm').last();
   expect(await color.evaluate((el) => (el as HTMLElement & { color: string }).color)).toBe('green');
 });
 
@@ -33,9 +33,9 @@ test('a clicked part appears in view, without covering others', async ({ page })
   await page.mouse.move(900, 100, { steps: 3 });
   await page.mouse.up();
   await page.getByRole('button', add('Button')).click();
-  await page.getByRole('button', add('Small button')).click();
+  await page.getByRole('button', add('Tactile pushbutton')).click();
   const big = await boxOf(page.locator('main wokwi-pushbutton').last());
-  const small = await boxOf(page.locator('main wokwi-pushbutton-6mm'));
+  const small = await boxOf(page.locator('main protopad-tactile-pushbutton').last());
   for (const box of [big, small]) {
     expect(box.x).toBeGreaterThan(canvas.x);
     expect(box.x + box.width).toBeLessThan(canvas.x + canvas.width);

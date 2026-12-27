@@ -1,0 +1,55 @@
+{
+  "repository": "fritzing/fritzing-parts",
+  "commit": "27535f2fd02097be9bed229b75aa8e9be282a4a0",
+  "file": "svg/core/breadboard/arduino_Uno_Rev3_breadboard.svg",
+  "unitsPerPitch": 7.2,
+  "shifts": [
+    {
+      "area": [9.3, 0.3, 19.5, 1.7],
+      "by": -0.4
+    },
+    {
+      "area": [11.35, 1.4, 19.5, 3.45],
+      "by": -0.4
+    }
+  ],
+  "patches": [
+    {
+      "area": [18.4, 0.4, 19.4, 1.6],
+      "color": "#0F7391"
+    }
+  ],
+  "connectors": {
+    "connector60": "A5.2",
+    "connector59": "A4.2",
+    "connector58": "AREF",
+    "connector57": "GND.1",
+    "connector56": "13",
+    "connector55": "12",
+    "connector54": "11",
+    "connector53": "10",
+    "connector52": "9",
+    "connector51": "8",
+    "connector68": "7",
+    "connector67": "6",
+    "connector66": "5",
+    "connector65": "4",
+    "connector64": "3",
+    "connector63": "2",
+    "connector62": "1",
+    "connector61": "0",
+    "connector84": "IOREF",
+    "connector85": "RESET",
+    "connector86": "3.3V",
+    "connector87": "5V",
+    "connector88": "GND.2",
+    "connector89": "GND.3",
+    "connector90": "VIN",
+    "connector0": "A0",
+    "connector1": "A1",
+    "connector2": "A2",
+    "connector3": "A3",
+    "connector4": "A4",
+    "connector5": "A5"
+  }
+}

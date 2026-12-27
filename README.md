@@ -2,6 +2,8 @@
 
 A browser-based circuit simulator: wire an Arduino Uno, Raspberry Pi Pico, ESP32 or Raspberry Pi 4 to virtual parts, write a sketch or a Python program, and run it live.
 
+Credits and licences of the drawings, font and libraries are in [CREDITS.md](CREDITS.md).
+
 ## Setup
 
 You need Node.js 24 and Arduino's command-line tools, which compile the sketches. On Windows:

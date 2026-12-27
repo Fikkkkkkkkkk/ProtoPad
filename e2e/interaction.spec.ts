@@ -31,7 +31,7 @@ test('a button dims an LED and prints, through user code', async ({ page }) => {
 
   const serial = page.getByRole('region', { name: 'Serial monitor' }).locator('pre');
   await expect(serial).toHaveText('ready\n', { timeout: 45_000 });
-  const led = page.locator('main wokwi-led');
+  const led = page.locator('main protopad-led-5mm');
   const brightness = () =>
     led.evaluate((el) => (el as HTMLElement & { brightness: number }).brightness);
   expect(await brightness()).toBe(0);

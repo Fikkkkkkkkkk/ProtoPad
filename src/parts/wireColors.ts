@@ -14,6 +14,9 @@ export const WIRE_COLORS = {
   pink: '#e85aad',
 };
 
+/** The thin edge that keeps a wire apart from what is behind it, also a black one on the canvas. */
+export const wireEdge = (color: WireColor) => (color === 'black' ? '#7b8696' : '#0a0d11');
+
 export type WireColor = keyof typeof WIRE_COLORS;
 
 export const WIRE_COLOR_NAMES = Object.keys(WIRE_COLORS) as WireColor[];

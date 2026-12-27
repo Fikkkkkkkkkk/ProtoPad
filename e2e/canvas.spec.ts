@@ -26,8 +26,9 @@ test('dragging a part follows the pointer, also when zoomed', async ({ page }) =
   await page.mouse.move(x + 200, y + 200);
 
   const after = await boxOf(led);
-  expect(after.x - before.x).toBeCloseTo(90, 0);
-  expect(after.y - before.y).toBeCloseTo(40, 0);
+  // It moves in steps of the grid, which are about 16 pixels at this zoom.
+  expect(Math.abs(after.x - before.x - 90)).toBeLessThan(9);
+  expect(Math.abs(after.y - before.y - 40)).toBeLessThan(9);
 });
 
 test('dragging the background pans every part', async ({ page }) => {
@@ -51,7 +52,7 @@ test('clicking a part in the tray adds it', async ({ page }) => {
 test('a pushbutton releases after it is pressed', async ({ page }) => {
   const pressed = () =>
     page
-      .locator('main wokwi-pushbutton')
+      .locator('main protopad-tactile-pushbutton')
       .evaluate((el) => (el as HTMLElement & { pressed: boolean }).pressed);
   const box = await boxOf(page.getByTestId('button-1'));
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);

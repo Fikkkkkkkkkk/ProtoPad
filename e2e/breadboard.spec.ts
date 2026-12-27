@@ -47,12 +47,14 @@ test('an LED plugged into a breadboard lights through its strips', async ({ page
   }
   await expect(page.getByTestId('wire')).toHaveCount(2);
   await page.getByRole('button', { name: 'Run', exact: true }).click();
-  const led = page.locator('main wokwi-led');
+  const led = page.locator('main protopad-led-5mm');
   const isLit = () => led.evaluate((el) => (el as HTMLElement & { value: boolean }).value);
   await expect.poll(isLit, { timeout: 45_000 }).toBe(true);
 
   // Pulled out, it goes dark. The other half of the blink is dark too, so watch a whole period.
-  const at = await middleOf(page.getByTestId('led-1'));
+  // Beside its middle, which the wires cross.
+  const middle = await middleOf(page.getByTestId('led-1'));
+  const at = { x: middle.x + 11, y: middle.y - 20 };
   await page.mouse.move(at.x, at.y);
   await page.mouse.down();
   await page.mouse.move(at.x, at.y - 330, { steps: 4 });
@@ -71,18 +73,19 @@ test('an LED plugged into a breadboard lights through its strips', async ({ page
 
 test('a turned button fits across the gutter and can still be pressed', async ({ page }) => {
   const button = page.getByTestId('button-1');
-  await button.click({ position: { x: 33, y: 5 } });
+  await button.click({ position: { x: 25, y: 8 } });
   const before = await middleOf(button);
   await page.keyboard.press('r');
   const after = await middleOf(button);
-  expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(1);
+  // It turns around its middle, and then goes to the nearest point of the grid.
+  expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(8);
 
-  await plug(page, button, 'button-1:1.l', `${board}:15t.d`);
+  await plug(page, button, 'button-1:1.l', `${board}:15t.e`);
   for (const [leg, hole] of [
-    ['1.l', '15t.d'],
-    ['1.r', '15b.i'],
-    ['2.l', '13t.d'],
-    ['2.r', '13b.i'],
+    ['1.l', '15t.e'],
+    ['1.r', '15b.f'],
+    ['2.l', '13t.e'],
+    ['2.r', '13b.f'],
   ]) {
     expect(await distance(page, `button-1:${leg}`, `${board}:${hole}`)).toBeLessThan(1.5);
   }
@@ -90,7 +93,7 @@ test('a turned button fits across the gutter and can still be pressed', async ({
   const at = await middleOf(button);
   const pressed = () =>
     page
-      .locator('main wokwi-pushbutton')
+      .locator('main protopad-tactile-pushbutton')
       .evaluate((el) => (el as HTMLElement & { pressed: boolean }).pressed);
   await page.mouse.move(at.x, at.y);
   await page.mouse.down();
@@ -99,7 +102,7 @@ test('a turned button fits across the gutter and can still be pressed', async ({
   expect(await pressed()).toBe(false);
 
   await page.reload();
-  expect(await distance(page, 'button-1:1.r', `${board}:15b.i`)).toBeLessThan(1.5);
+  expect(await distance(page, 'button-1:1.r', `${board}:15b.f`)).toBeLessThan(1.5);
 });
 
 test('moving a breadboard takes its parts along, as one undo step', async ({ page }) => {
@@ -119,4 +122,19 @@ test('moving a breadboard takes its parts along, as one undo step', async ({ pag
   expect(await distance(page, 'led-1:A', `${board}:10t.b`)).toBeLessThan(1);
   await page.keyboard.press('Control+z');
   expect(await middleOf(page.getByTestId('led-1'))).toEqual(led);
+});
+
+test('a circuit from before the 2.54 mm grid keeps its parts plugged in', async ({ page }) => {
+  await page.locator('main protopad-breadboard').evaluate((el) => {
+    const pins: { name: string; x: number; y: number }[] = Reflect.get(el, 'pinInfo');
+    const hole = pins.find((p) => p.name === '10t.b');
+    if (!hole) throw new Error('No such hole');
+    // The anode of the LED was drawn at (25, 42) then.
+    const led = { id: 'led', type: 'led', x: 100 + hole.x - 25, y: 100 + hole.y - 42 };
+    const parts = [{ id: 'board', type: 'breadboard', x: 100, y: 100 }, led];
+    localStorage.setItem('protopad.circuit', JSON.stringify({ version: 1, parts, wires: [] }));
+  });
+  await page.reload();
+  expect(await distance(page, 'led:A', 'board:10t.b')).toBeLessThan(2);
+  expect(await distance(page, 'led:C', 'board:9t.b')).toBeLessThan(2);
 });

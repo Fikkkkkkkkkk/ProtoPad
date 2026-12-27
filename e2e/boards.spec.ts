@@ -54,14 +54,14 @@ for (const { name, board, tag, led, pins } of BOARDS) {
     await expect.poll(read(page, tag, led), often).toBe(true);
     await expect.poll(read(page, tag, led), often).toBe(false);
 
-    await expect.poll(read(page, 'wokwi-led', 'value')).toBe(true);
+    await expect.poll(read(page, 'protopad-led-5mm', 'value')).toBe(true);
     const button = await page.getByTestId('button-1').boundingBox();
     if (!button) throw new Error('The button is not visible');
     await page.mouse.move(button.x + button.width / 2, button.y + button.height / 2);
     await page.mouse.down();
-    await expect.poll(read(page, 'wokwi-led', 'value')).toBe(false);
+    await expect.poll(read(page, 'protopad-led-5mm', 'value')).toBe(false);
     await page.mouse.up();
-    await expect.poll(read(page, 'wokwi-led', 'value')).toBe(true);
+    await expect.poll(read(page, 'protopad-led-5mm', 'value')).toBe(true);
   });
 }
 

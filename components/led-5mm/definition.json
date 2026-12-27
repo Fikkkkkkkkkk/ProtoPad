@@ -1,0 +1,39 @@
+{
+  "name": "5 mm LED",
+  "category": "Lights",
+  "size": {
+    "width": 3,
+    "height": 5
+  },
+  "pins": [
+    {
+      "name": "A",
+      "type": "passive",
+      "x": 2,
+      "y": 5
+    },
+    {
+      "name": "C",
+      "type": "passive",
+      "x": 1,
+      "y": 5
+    }
+  ],
+  "electrical": {
+    "model": "led",
+    "anode": "A",
+    "cathode": "C"
+  },
+  "light": {
+    "x": 1.36,
+    "y": 1.6,
+    "radius": 1.9
+  },
+  "tints": {
+    "red": "#d9201a",
+    "yellow": "#e0b000",
+    "green": "#1f9d3a",
+    "blue": "#1f5fe0",
+    "white": "#e4e8ee"
+  }
+}

@@ -45,7 +45,7 @@ const [wire] = circuit.wires;
 test.each([
   ['invalid JSON', '{'],
   ['null', 'null'],
-  ['another version', JSON.stringify({ version: 2, ...circuit })],
+  ['another version', JSON.stringify({ version: 3, ...circuit })],
   ['no wires', JSON.stringify({ version: 1, parts: [] })],
   [
     'an unknown part',
@@ -61,4 +61,17 @@ test.each([
   ['a duplicate id', JSON.stringify({ version: 1, parts: [uno, { ...led, id: 'a' }], wires: [] })],
 ])('rejects %s', (_, json) => {
   expect(() => parseCircuit(json)).toThrow();
+});
+
+test('a circuit from before the 2.54 mm grid grows, and its pins stay in place', () => {
+  const { parts, wires } = parseCircuit(JSON.stringify({ version: 1, ...circuit }));
+  const [oldUno, oldLed] = parts;
+  const scale = 10 / 9.6;
+  // Pin 0 was at (255.5, 9) in the old drawing, and is at (280, 10) in the new one.
+  expect((oldUno?.x ?? 0) + 280).toBeCloseTo((1 + 255.5) * scale);
+  expect((oldUno?.y ?? 0) + 10).toBeCloseTo((2 + 9) * scale);
+  // The cathode of an LED that is turned by 90 degrees went from (15, 42) to (10, 50).
+  expect((oldLed?.x ?? 0) - 50).toBeCloseTo((3 - 42) * scale);
+  expect((oldLed?.y ?? 0) + 10).toBeCloseTo((4 + 15) * scale);
+  expect(wires[0]?.points).toEqual([{ x: 5 * scale, y: 6 * scale }]);
 });

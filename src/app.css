@@ -1,11 +1,40 @@
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("./fonts/JetBrainsMono-Regular.woff2") format("woff2");
+  font-weight: 400;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("./fonts/JetBrainsMono-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+}
+
+:root {
+  color-scheme: dark;
+  --canvas: #12161c;
+  --surface: #171c23;
+  --raised: #1f252e;
+  --hover: #28303b;
+  --border: #2d3541;
+  --border-strong: #404b5a;
+  --text: #d3dae4;
+  --muted: #8d98a8;
+  --faint: #5d6877;
+  --accent: #4a8df0;
+  --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+
 * {
   box-sizing: border-box;
 }
 
 body {
   margin: 0;
-  font-family: system-ui, sans-serif;
-  color: #1d2733;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
 }
 
 .app {
@@ -20,45 +49,58 @@ body {
   align-items: center;
   gap: 8px;
   padding: 8px 16px;
-  border-bottom: 1px solid #cbd3dc;
+  border-bottom: 1px solid var(--border);
 }
 
 .toolbar h1 {
   margin: 0 12px 0 0;
-  font-size: 18px;
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.serial button,
+.serial select,
+.serial input {
+  padding: 4px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  background: var(--raised);
+  color: inherit;
+  font-size: 12px;
 }
 
 .toolbar button,
 .canvas-bar button {
   padding: 6px 10px;
-  border: 1px solid #aab5c1;
-  border-radius: 6px;
-  background: #fff;
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  background: var(--raised);
   color: inherit;
   font: inherit;
-  font-size: 14px;
+  font-size: 13px;
   cursor: pointer;
 }
 
 .toolbar button:hover,
 .canvas-bar button:hover {
-  background: #eef2f6;
+  background: var(--hover);
 }
 
 .toolbar button:disabled {
-  background: #fff;
+  background: var(--raised);
   opacity: 0.45;
   cursor: default;
 }
 
 .toolbar .run {
-  border-color: #1a7f37;
-  background: #1a7f37;
+  border-color: #2c7a4b;
+  background: #2c7a4b;
   color: #fff;
 }
 
 .toolbar .run:hover {
-  background: #15692d;
+  background: #348c57;
 }
 
 .toolbar output {
@@ -73,15 +115,17 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 13px;
-  color: #566473;
+  color: var(--muted);
 }
 
 .canvas {
   position: relative;
   flex: 1;
   overflow: hidden;
-  background-color: #f6f8fa;
-  background-image: radial-gradient(#b8c2cd 1px, transparent 1px);
+  background-color: var(--canvas);
+  /* The 2.54 mm grid. Its dots are drawn this way because CSS has no simpler one. */
+  background-image:
+    radial-gradient(#4a5564 1px, transparent 1px), radial-gradient(#262d37 0.8px, transparent 0.8px);
   touch-action: none;
   user-select: none;
 }
@@ -111,7 +155,7 @@ body {
 }
 
 .part.selected {
-  outline: 2px solid #1f6feb;
+  outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
 
@@ -140,18 +184,16 @@ body {
 }
 
 .wire-line {
-  stroke: #57606a;
+  stroke: #8d98a8;
   stroke-width: 2.5;
 }
 
-/* Keeps wires apart where they cross each other or a part of the same colour. */
 .wire-outline {
-  stroke: #fff;
   stroke-width: 4.5;
 }
 
 .wire.selected .wire-hit {
-  stroke: rgb(31 111 235 / 45%);
+  stroke: rgb(74 141 240 / 45%);
 }
 
 .wire-line.draft {
@@ -169,7 +211,7 @@ body {
   pointer-events: none;
 }
 
-/* Uno pins are 9.5px apart, so anything larger would overlap its neighbour. */
+/* Pins are 10px apart, so anything larger would overlap its neighbour. */
 .pin {
   position: absolute;
   width: 9px;
@@ -186,8 +228,8 @@ body {
 .pin:focus-visible,
 .pin.active {
   border-color: #fff;
-  background: #1f6feb;
-  outline: 1px solid #1f6feb;
+  background: var(--accent);
+  outline: 1px solid var(--accent);
 }
 
 .canvas-bar {
@@ -198,10 +240,10 @@ body {
   align-items: center;
   gap: 12px;
   padding: 8px 12px;
-  border: 1px solid #cbd3dc;
-  border-radius: 8px;
-  background: #fff;
-  font-size: 14px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--raised);
+  font-size: 13px;
   transform: translateX(-50%);
   flex-wrap: wrap;
   justify-content: center;
@@ -219,7 +261,7 @@ body {
   display: flex;
   flex-direction: column;
   width: clamp(260px, 34%, 480px);
-  border-right: 1px solid #cbd3dc;
+  border-right: 1px solid var(--border);
 }
 
 .editor {
@@ -233,7 +275,7 @@ body {
   display: flex;
   flex-direction: column;
   height: 30%;
-  border-top: 1px solid #cbd3dc;
+  border-top: 1px solid var(--border);
 }
 
 .serial header {
@@ -245,7 +287,12 @@ body {
 
 .serial h2 {
   margin: 0;
-  font-size: 14px;
+  font-size: 13px;
+}
+
+.serial pre,
+.serial input {
+  font-family: var(--mono);
 }
 
 .serial pre {
@@ -254,7 +301,7 @@ body {
   margin: 0;
   padding: 0 12px 8px;
   overflow: auto;
-  font-size: 13px;
+  font-size: 12px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -263,7 +310,7 @@ body {
   display: flex;
   gap: 6px;
   padding: 6px 12px;
-  border-top: 1px solid #dde3ea;
+  border-top: 1px solid var(--border);
 }
 
 .serial input {
@@ -278,7 +325,7 @@ body {
 
 .editor .cm-editor {
   height: 100%;
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .problems {
@@ -286,9 +333,9 @@ body {
   margin: 0;
   padding: 8px;
   overflow: auto;
-  border-top: 1px solid #cbd3dc;
-  background: #fff5f5;
-  color: #a40e26;
+  border-top: 1px solid var(--border);
+  background: #241a1d;
+  color: #f0868c;
   font-size: 13px;
   list-style: none;
 }
@@ -316,7 +363,7 @@ body {
 .tray {
   width: 196px;
   overflow-y: auto;
-  border-left: 1px solid #cbd3dc;
+  border-left: 1px solid var(--border);
 }
 
 .tray.closed {
@@ -327,16 +374,16 @@ body {
   width: 100%;
   padding: 8px 12px;
   border: 0;
-  border-bottom: 1px solid #cbd3dc;
-  background: #fff;
+  border-bottom: 1px solid var(--border);
+  background: var(--raised);
   color: inherit;
   font: inherit;
-  font-size: 14px;
+  font-size: 13px;
   cursor: pointer;
 }
 
 .tray-toggle:hover {
-  background: #eef2f6;
+  background: var(--hover);
 }
 
 .tray-body {
@@ -346,7 +393,7 @@ body {
 .tray-body h2 {
   margin: 10px 0 6px;
   font-size: 13px;
-  color: #566473;
+  color: var(--muted);
 }
 
 .tray-items {
@@ -361,9 +408,9 @@ body {
   align-items: center;
   gap: 6px;
   padding: 8px 2px;
-  border: 1px solid #dde3ea;
-  border-radius: 6px;
-  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--raised);
   color: inherit;
   font: inherit;
   font-size: 12px;
@@ -371,7 +418,7 @@ body {
 }
 
 .tray-item:hover {
-  border-color: #1f6feb;
+  border-color: var(--accent);
 }
 
 .preview {
@@ -400,24 +447,24 @@ body {
   width: 24px;
   height: 24px;
   padding: 0;
-  border: 2px solid #fff;
+  border: 2px solid var(--raised);
   border-radius: 50%;
-  outline: 1px solid #afb8c1;
+  outline: 1px solid var(--border-strong);
 }
 
 .canvas-bar .swatch[aria-pressed="true"] {
-  outline: 3px solid #1f6feb;
+  outline: 3px solid var(--accent);
 }
 
 .bend {
   fill: #fff;
-  stroke: #1f6feb;
+  stroke: var(--accent);
   pointer-events: all;
   cursor: move;
 }
 
 .bend.new {
-  fill: #1f6feb;
+  fill: var(--accent);
   opacity: 0.55;
 }
 
@@ -431,5 +478,9 @@ body {
   min-width: 100%;
   text-align: center;
   font-size: 13px;
-  color: #566473;
+  color: var(--muted);
+}
+
+:focus-visible {
+  outline: 1px solid var(--accent);
 }

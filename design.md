@@ -21,7 +21,10 @@ sharing and public hosting.
 
 ## Canvas and wiring engine
 
-- Parts are HTML custom elements from `@wokwi/elements`, inside one transformed "world" layer.
+- Parts are HTML custom elements, our own from `components/` or from `@wokwi/elements`, inside one transformed
+  "world" layer.
+- **Grid:** 10 px at zoom 1 are 2.54 mm (0.1 inch). Parts snap to it by their first pin, and so do the bends of
+  wires. Wokwi's drawings have 9.6 px per 2.54 mm, so the canvas enlarges them. Their pins may be a little off.
 - Wires are an SVG layer in the same world, so both share a single pan/zoom transform. Pin targets
   sit above the wires so that a connected pin stays clickable.
 - `screen = world * zoom + offset`; pan and zoom are local canvas state.
@@ -55,6 +58,31 @@ attributes, and to its electrical behaviour:
 - on breadboards, that its pins are holes for the legs of other parts (`holes`)
 - for parts that react to the timing of signals, which simulation they need (`device`)
 
+### Components
+
+A part that has a folder in `components/` is described by files instead of code:
+
+| File              | Contains                                                                          | Written by                               |
+| ----------------- | --------------------------------------------------------------------------------- | ---------------------------------------- |
+| `source.json`     | Which Fritzing file, at which commit, its scale, and our names for its connectors | Hand                                     |
+| `definition.json` | Name, category, size, pins with type and position in grid steps, electrical model | Hand; script fills in size and positions |
+| `visual.svg`      | The normalized drawing                                                            | `scripts/normalize.ts`                   |
+
+The script opens the original in a browser, as only that knows where shapes end up. It finds the connectors,
+moves and scales the drawing so that each is on a whole grid step, removes what is not needed, and stops if a pin
+does not fit. `src/parts/componentElement.ts` turns the files into a custom element, and `component()` in the
+registry turns the electrical model (`board`, `led` or `switch`) into behaviour.
+
+- The Uno's header from SCL to pin 8 is 1 mm off the 2.54 mm grid in reality. Ours is moved onto it, so that
+  every pin follows the same rule.
+- So far these are the Uno, the 5 mm LED and the tactile pushbutton. Other parts still use Wokwi's elements, or our
+  own older drawings of the breadboard, Pico and Raspberry Pi, which Fritzing's are to replace.
+- We chose files over code so that adding a part needs little more than data. The registry keeps what data cannot
+  say, such as how a joystick springs back.
+- Fritzing's drawings are CC BY-SA 3.0, which also covers our versions. `CREDITS.md` lists them.
+
+### Pins and tray
+
 Pins come from each element's `pinInfo`. Names sharing a prefix before the dot, such as `GND.1` and
 `GND.2`, are connected internally. Voltages such as `3.3V` are the exception. The strips of the
 breadboard work the same way: `10t.a` to `10t.e` are one strip. Wokwi has no breadboard, Raspberry Pi or
@@ -65,6 +93,13 @@ The parts tray lists the registry by category, so a new entry appears there by i
 the simulator can run belong in it. Two entries may share an element, as the LED colours do. Saved
 circuits refer to parts by registry key, so keys are never renamed. A clicked part goes to a free
 spot in view, using the size measured from its preview.
+
+## Interface design
+
+It is modelled after professional tools such as KiCad, Linear and VS Code: dark slate surfaces, 1 px borders,
+JetBrains Mono for code, serial text and pin labels, and muted colours. There are no decorative gradients or playful
+animations. What glows or moves shows the state of the circuit. The colours are variables in `src/app.css`, and
+`src/editor/theme.ts` uses them for the editor.
 
 ## State management
 
@@ -78,7 +113,7 @@ Saved document shape:
 
 ```ts
 interface CircuitDoc {
-  version: 1;
+  version: 2; // 1 had 9.6 px per 2.54 mm and other drawings; loading converts it
   parts: { id: string; type: PartType; x: number; y: number }[];
   wires: {
     id: string;
@@ -245,7 +280,7 @@ WebAssembly compiler could later replace the service through the same interface;
 | 3. Interaction (MVP) | Button input, serial monitor, PWM brightness                     | A button controls an LED through user code          |
 | 4. More parts        | Breadboard, potentiometer, buzzer, servo, display                | Each part is added through the registry             |
 | 5. More boards       | Pico via `rp2040js`; ESP32 via `esp32sim`; Pi via Pyodide        | All run Blink                                       |
-| Later                | Raspberry Pi as Python with simulated GPIO                       | To be scoped                                        |
+| 6. Real drawings     | `components/` with Fritzing's drawings, 2.54 mm grid, dark look  | Every hand-made drawing is replaced                 |
 
 ## Main risks
 

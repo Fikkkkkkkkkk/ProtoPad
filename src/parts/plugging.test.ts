@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { boundsOf, quarterTurn } from '../canvas/placement';
 import type { Part } from '../store/circuit';
-import { findPlugs, snapToHoles, turn } from './plugging';
+import { findPlugs, snap, snapToHoles, turn } from './plugging';
 import type { PartType } from './registry';
 
 const pin = (name: string, x: number, y: number) => ({ name, x, y });
@@ -29,6 +29,12 @@ test('a part near the holes is pulled in, sharing the misfit between its legs', 
 test('a part away from the holes stays where it is, unplugged', () => {
   expect(snapToHoles(led(300, 80), [board], pinsOf)).toEqual({ x: 300, y: 80 });
   expect(findPlugs([board, led(300, 80)], pinsOf)).toEqual([]);
+});
+
+test('away from the holes, the first pin of a part goes to the nearest point of the grid', () => {
+  expect(snap(led(303, 81), [board], pinsOf)).toEqual({ x: 305, y: 78 });
+  const plugged = snapToHoles(led(100, 80), [board], pinsOf);
+  expect(snap(led(100, 80), [board], pinsOf)).toEqual(plugged);
 });
 
 test('an Uno lying on a breadboard does not plug in', () => {

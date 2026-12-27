@@ -1,7 +1,7 @@
 import type { PointerEvent } from 'react';
 import { pinsOf } from '../parts/pins';
 import { toWorldPoint } from '../parts/plugging';
-import { WIRE_COLORS } from '../parts/wireColors';
+import { WIRE_COLORS, wireEdge } from '../parts/wireColors';
 import type { Part, PinRef, Point, Wire } from '../store/circuit';
 
 /** A wire being drawn: its first pin, the bends so far, and the pointer position. */
@@ -111,7 +111,11 @@ export function Wires({
             onPointerDown={(e) => select(e, wire.id)}
           >
             <polyline className="wire-hit" points={points} />
-            <polyline className="wire-outline" points={points} />
+            <polyline
+              className="wire-outline"
+              points={points}
+              style={{ stroke: wireEdge(wire.color) }}
+            />
             <polyline
               className="wire-line"
               points={points}

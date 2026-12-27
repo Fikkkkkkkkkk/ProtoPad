@@ -11,8 +11,9 @@ import {
   useState,
 } from 'react';
 import { solveCircuit } from '../parts/electrical';
+import { ART_SCALE, GRID, toGrid } from '../parts/grid';
 import { pinsOf } from '../parts/pins';
-import { partsOn, snapToHoles, toWorldPoint } from '../parts/plugging';
+import { partsOn, snap, toWorldPoint } from '../parts/plugging';
 import { type PartType, partDef } from '../parts/registry';
 import { WIRE_COLOR_NAMES, WIRE_COLORS } from '../parts/wireColors';
 import type { DeviceState } from '../sim/devices';
@@ -31,8 +32,6 @@ import { droppedPart, isPartDrag, PartsTray, partSize } from './PartsTray';
 import { boundsOf, findFreeSpot, quarterTurn } from './placement';
 import { type Viewport, zoomAt } from './viewport';
 import { type Draft, Wires } from './Wires';
-
-const GRID = 20;
 
 export function Canvas() {
   const ref = useRef<HTMLElement>(null);
@@ -102,7 +101,7 @@ export function Canvas() {
   const turnSelected = () => {
     if (!selectedPart || !canTurn) return;
     const turned = quarterTurn(selectedPart, partSize(selectedPart.type));
-    const { x, y } = snapToHoles({ ...selectedPart, ...turned }, savedParts);
+    const { x, y } = snap({ ...selectedPart, ...turned }, savedParts);
     placeParts({ [selectedPart.id]: { ...turned, x, y } });
   };
 
@@ -156,7 +155,8 @@ export function Canvas() {
       height: canvas.clientHeight / view.zoom,
     };
     const occupied = parts.map((part) => boundsOf(part, partSize(part.type)));
-    const { x, y } = findFreeSpot(partSize(type), visible, occupied);
+    const spot = findFreeSpot(partSize(type), visible, occupied);
+    const { x, y } = snap({ type, ...spot }, []);
     addPart(type, x, y);
   };
 
@@ -167,13 +167,14 @@ export function Canvas() {
     const at = toWorld(e);
     const { width, height } = partSize(type);
     const dropped = { type, x: at.x - width / 2, y: at.y - height / 2 };
-    const { x, y } = snapToHoles(dropped, savedParts);
+    const { x, y } = snap(dropped, savedParts);
     addPart(type, x, y);
   };
 
   const pressBackground = (e: PointerEvent) => {
     if (e.button !== 0) return;
-    const at = toWorld(e);
+    const { x, y } = toWorld(e);
+    const at = { x: toGrid(x), y: toGrid(y) };
     startDrag(e, {
       onMove: (dx, dy) => setView((v) => ({ ...v, x: view.x + dx, y: view.y + dy })),
       onClick: () => {
@@ -205,7 +206,7 @@ export function Canvas() {
     startDrag(e, {
       onMove: (dx, dy) => {
         const dragged = { ...part, x: part.x + dx / view.zoom, y: part.y + dy / view.zoom };
-        const { x, y } = snapToHoles(dragged, savedParts);
+        const { x, y } = snap(dragged, savedParts);
         placements = { [part.id]: { x, y } };
         for (const other of others) {
           placements[other.id] = { x: other.x + x - part.x, y: other.y + y - part.y };
@@ -227,7 +228,10 @@ export function Canvas() {
     let next = points;
     startDrag(e, {
       onMove: (dx, dy) => {
-        next = points.with(index, { x: start.x + dx / view.zoom, y: start.y + dy / view.zoom });
+        next = points.with(index, {
+          x: toGrid(start.x + dx / view.zoom),
+          y: toGrid(start.y + dy / view.zoom),
+        });
         setBent({ id, points: next });
       },
       onEnd: () => {
@@ -281,8 +285,14 @@ export function Canvas() {
         onDragOver={(e) => isPartDrag(e) && e.preventDefault()}
         onDrop={dropPart}
         style={{
-          backgroundPosition: `${view.x}px ${view.y}px`,
-          backgroundSize: `${GRID * view.zoom}px ${GRID * view.zoom}px`,
+          // Every fifth step has a brighter dot. Each is in the middle of its tile.
+          backgroundPosition: [5, 1]
+            .map((n) => (n * GRID * view.zoom) / 2)
+            .map((half) => `${view.x - half}px ${view.y - half}px`)
+            .join(),
+          backgroundSize: [5, 1]
+            .map((n) => `${n * GRID * view.zoom}px ${n * GRID * view.zoom}px`)
+            .join(),
         }}
       >
         <div
@@ -377,7 +387,7 @@ interface PartArtProps {
 
 function PartArt({ id, type, level, device }: PartArtProps) {
   const setControl = useSimulation((s) => s.setControl);
-  const { tag, attrs, visual, controls } = partDef(type);
+  const { tag, onGrid, attrs, visual, controls } = partDef(type);
   // React adds a listener on a custom element for any event, named after the "on".
   const listeners = controls?.events.map((event) => [
     `on${event}`,
@@ -385,6 +395,7 @@ function PartArt({ id, type, level, device }: PartArtProps) {
   ]);
   return createElement(tag, {
     ...attrs,
+    style: onGrid ? undefined : { zoom: ART_SCALE },
     ...visual?.(level, device),
     ...Object.fromEntries(listeners ?? []),
   });

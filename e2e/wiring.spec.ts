@@ -9,6 +9,13 @@ async function connect(page: Page, from: string, to: string) {
   await pin(page, to).click();
 }
 
+/** Clicks an empty point of the grid, where a bend stays exactly under the pointer. */
+async function clickCanvas(page: Page) {
+  const area = await page.getByRole('main').boundingBox();
+  if (!area) throw new Error('Canvas is not visible');
+  await page.mouse.click(area.x + 560, area.y + 540);
+}
+
 test.beforeEach(({ page }) => page.goto('/'));
 
 test('an Uno, LED and resistor circuit survives a reload', async ({ page }) => {
@@ -33,7 +40,7 @@ test('an Uno, LED and resistor circuit survives a reload', async ({ page }) => {
 
 test('a wire keeps its bends and follows a moved part, as one undo step', async ({ page }) => {
   await pin(page, 'led-1:A').click();
-  await page.mouse.click(1000, 600);
+  await clickCanvas(page);
   await pin(page, 'uno-1:13').click();
   const before = (await linePoints(page))?.split(' ') ?? [];
   expect(before).toHaveLength(3);
@@ -63,11 +70,11 @@ test('Escape cancels a wire that is being drawn', async ({ page }) => {
 
 test('deletes a selected wire, then a part with its wires, and undoes both', async ({ page }) => {
   await pin(page, 'led-1:A').click();
-  await page.mouse.click(1000, 600);
+  await clickCanvas(page);
   await pin(page, 'uno-1:13').click();
   await connect(page, 'led-1:C', 'uno-1:GND.1');
 
-  await page.mouse.click(1000, 600);
+  await clickCanvas(page);
   await page.keyboard.press('Delete');
   await expect(wires(page)).toHaveCount(1);
 
@@ -91,7 +98,7 @@ test('wires get a colour that can be changed, undone and saved', async ({ page }
       .locator('.wire-line')
       .evaluate((el) => getComputedStyle(el).stroke);
   await pin(page, 'led-1:A').click();
-  await page.mouse.click(1000, 600);
+  await clickCanvas(page);
   await pin(page, 'uno-1:13').click();
   await connect(page, 'led-1:C', 'uno-1:GND.1');
   const [signal, ground] = [await colorOf(0), await colorOf(1)];
@@ -99,7 +106,7 @@ test('wires get a colour that can be changed, undone and saved', async ({ page }
 
   const picker = page.getByRole('group', { name: 'Wire colour' });
   await expect(picker).toHaveCount(0);
-  await page.mouse.click(1000, 600);
+  await clickCanvas(page);
   await expect(picker.getByRole('button', { name: 'green' })).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -146,8 +153,10 @@ test('bends can be added, moved, removed and undone', async ({ page }) => {
   const [start, bend, end] = await points();
   expect([start, end]).toEqual(straight);
   const middle = [0, 1].map((axis) => ((start?.[axis] ?? 0) + (end?.[axis] ?? 0)) / 2);
-  expect(bend?.[0]).toBeCloseTo((middle[0] ?? 0) + 10, 0);
-  expect(bend?.[1]).toBeCloseTo((middle[1] ?? 0) + 60, 0);
+  // It goes to the nearest point of the grid.
+  expect(Math.abs((bend?.[0] ?? 0) - (middle[0] ?? 0) - 10)).toBeLessThan(6);
+  expect(Math.abs((bend?.[1] ?? 0) - (middle[1] ?? 0) - 60)).toBeLessThan(6);
+  expect(bend?.map((n) => n % 10)).toEqual([0, 0]);
 
   await drag(await middleOf('bend'), -30, 20);
   expect((await points())[1]?.[0]).toBeCloseTo((bend?.[0] ?? 0) - 30, 0);

@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
     "format": "biome check --write .",
+    "normalize": "node scripts/normalize.ts",
     "test": "vitest run",
     "test:e2e": "playwright test"
   },
@@ -20,6 +21,7 @@
     "@codemirror/lint": "^6.9.8",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.5",
+    "@lezer/highlight": "^1.2.5",
     "@wokwi/elements": "^1.9.2",
     "avr8js": "^0.21.2",
     "codemirror": "^6.0.2",

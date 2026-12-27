@@ -1,0 +1,38 @@
+{
+  "name": "Tactile pushbutton",
+  "category": "Controls",
+  "size": {
+    "width": 5,
+    "height": 4
+  },
+  "pins": [
+    {
+      "name": "1.l",
+      "type": "passive",
+      "x": 1,
+      "y": 1
+    },
+    {
+      "name": "2.l",
+      "type": "passive",
+      "x": 1,
+      "y": 3
+    },
+    {
+      "name": "1.r",
+      "type": "passive",
+      "x": 4,
+      "y": 1
+    },
+    {
+      "name": "2.r",
+      "type": "passive",
+      "x": 4,
+      "y": 3
+    }
+  ],
+  "electrical": {
+    "model": "switch",
+    "joins": ["1.l", "2.l"]
+  }
+}

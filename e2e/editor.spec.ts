@@ -22,7 +22,7 @@ test('editing the delay changes how fast a wired LED blinks', async ({ page }) =
   await run(page).click();
   await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible(COMPILE);
 
-  const interval = await page.locator('main wokwi-led').evaluate(async (el) => {
+  const interval = await page.locator('main protopad-led-5mm').evaluate(async (el) => {
     const led = el as HTMLElement & { value: boolean };
     const nextChange = async () => {
       const before = led.value;

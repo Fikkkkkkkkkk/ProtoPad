@@ -9,22 +9,25 @@ The MVP is an Arduino Uno with LEDs, resistors and buttons. Architecture and roa
 - `npm run typecheck`, `npm run lint`, `npm test`: fast checks
 - `npm run test:e2e`: Playwright against a production build, using the installed Microsoft Edge
 - `npm run format`: apply Biome formatting and safe fixes
+- `npm run normalize -- <component>`: make a component's `visual.svg` and pins from the original drawing
 - `npm run build`: type-check and production build
 
 ## Folder structure
 
-| Path            | Owns                                                                             |
-| --------------- | -------------------------------------------------------------------------------- |
-| `src/canvas/`   | Rendering, parts tray, pan/zoom, dragging, wiring                                |
-| `src/parts/`    | Component registry: what each part is and how it behaves                         |
-| `src/store/`    | Saved project (circuit and sketch), persistence, live simulation state (Zustand) |
-| `src/sim/`      | Netlist solver, AVR emulator, Web Worker and its messages                        |
-| `src/editor/`   | CodeMirror editor and compile diagnostics                                        |
-| `src/compiler/` | `Compiler` interface and its client                                              |
-| `server/`       | Local `arduino-cli` compile service, installed into Vite as a plugin             |
-| `emulator/`     | Rust wrapper that builds the ESP32 emulator in `src/sim/esp32/`. Rarely changes  |
-| `.tools/`       | Compilers and Rust, about 10 GB. Not in Git                                      |
-| `e2e/`          | Playwright tests. Unit tests sit beside their source as `*.test.ts`              |
+| Path            | Owns                                                                                 |
+| --------------- | ------------------------------------------------------------------------------------ |
+| `components/`   | One folder per part: `source.json`, `definition.json` and the generated `visual.svg` |
+| `scripts/`      | `normalize.ts`, which makes those drawings from Fritzing's                           |
+| `src/canvas/`   | Rendering, parts tray, pan/zoom, dragging, wiring                                    |
+| `src/parts/`    | Component registry: what each part is and how it behaves                             |
+| `src/store/`    | Saved project (circuit and sketch), persistence, live simulation state (Zustand)     |
+| `src/sim/`      | Netlist solver, AVR emulator, Web Worker and its messages                            |
+| `src/editor/`   | CodeMirror editor and compile diagnostics                                            |
+| `src/compiler/` | `Compiler` interface and its client                                                  |
+| `server/`       | Local `arduino-cli` compile service, installed into Vite as a plugin                 |
+| `emulator/`     | Rust wrapper that builds the ESP32 emulator in `src/sim/esp32/`. Rarely changes      |
+| `.tools/`       | Compilers and Rust, about 10 GB. Not in Git                                          |
+| `e2e/`          | Playwright tests. Unit tests sit beside their source as `*.test.ts`                  |
 
 ## Architectural boundaries
 
@@ -33,9 +36,34 @@ The MVP is an Arduino Uno with LEDs, resistors and buttons. Architecture and roa
 3. `useCircuit` holds the saved project only: circuit and sketch. Simulation state lives in `useSimulation`, and view
    state (pan, zoom, selection) in the canvas, so neither enters saves or undo history.
 4. Part-specific facts live in `src/parts/`. The tray lists the registry, so only add parts that really simulate. Canvas and simulator code must not branch on part type.
-5. Read pin names and positions from the Wokwi element's `pinInfo`. Do not copy them by hand.
+5. Read pin names and positions from the element's `pinInfo`. For `components/`, the script measures the
+   positions. Never copy or correct them by hand.
 6. Only `src/compiler/` knows how code gets compiled. Everything else uses the interface.
 7. Store positions in world coordinates. Convert from screen pixels at the event handler.
+
+## Component drawings
+
+- Never draw hardware by hand or make up SVG shapes for it. Use the breadboard view from
+  [Fritzing's parts](https://github.com/fritzing/fritzing-parts) (`svg/core/breadboard/`), or `@wokwi/elements`.
+- `src/parts/breadboard.ts`, `pico.ts` and `raspberryPi.ts` are older and break this rule. Do not add to them;
+  replace them by components.
+- The canvas has 10 px per 2.54 mm (`GRID` in `src/parts/grid.ts`). Every pin of a component is on a whole step of
+  that grid, and `npm run normalize` fails if one is not.
+- To add a component: write `source.json` (file, commit, scale, connector names) and `definition.json` (name,
+  category, pin types, electrical model), run the script, then list it in `src/parts/components.ts`,
+  `src/parts/componentElement.ts` and the registry. Look at the result, also on a breadboard.
+- Never edit `visual.svg`. Change `source.json` or the script instead.
+- Record every drawing, font and library in `CREDITS.md`, with its licence and our changes. Fritzing's drawings are
+  CC BY-SA 3.0, so ours made from them are too.
+
+## Interface design
+
+- Model it after professional tools such as KiCad, Linear and VS Code: dense, quiet and dark.
+- Take colours from the variables in `src/app.css`: neutral slate surfaces, one accent colour.
+- Crisp 1 px borders, corners of 3 px at most, no shadows on panels.
+- JetBrains Mono for code, the serial monitor and labels of pins.
+- Muted, authentic colours for circuit boards and parts.
+- No decorative gradients and no bouncy or playful animations. Movement and glow only show what the circuit does.
 
 ## Coding standards
 

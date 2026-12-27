@@ -39,7 +39,7 @@ async function open(page: Page, program?: string) {
 }
 
 const isLit = (page: Page) => () =>
-  page.locator('main wokwi-led').evaluate((el) => Reflect.get(el, 'value'));
+  page.locator('main protopad-led-5mm').evaluate((el) => Reflect.get(el, 'value'));
 
 test('a Python program reacts to a button, prints, and reads what is typed', async ({ page }) => {
   await open(

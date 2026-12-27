@@ -1,4 +1,5 @@
 import { createElement, type DragEvent, useLayoutEffect, useRef, useState } from 'react';
+import { ART_SCALE } from '../parts/grid';
 import { CATEGORIES, PART_TYPES, PARTS, type PartType, partDef } from '../parts/registry';
 import type { Size } from './placement';
 
@@ -65,7 +66,7 @@ export function PartsTray({ onAdd }: { onAdd: (type: PartType) => void }) {
 function Preview({ type }: { type: PartType }) {
   const art = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0);
-  const { tag, attrs } = partDef(type);
+  const { tag, attrs, onGrid } = partDef(type);
 
   useLayoutEffect(() => {
     const el = art.current;
@@ -88,7 +89,7 @@ function Preview({ type }: { type: PartType }) {
         className="preview-art"
         style={{ transform: `translate(-50%, -50%) scale(${scale})` }}
       >
-        {createElement(tag, attrs)}
+        {createElement(tag, { ...attrs, style: onGrid ? undefined : { zoom: ART_SCALE } })}
       </div>
     </span>
   );

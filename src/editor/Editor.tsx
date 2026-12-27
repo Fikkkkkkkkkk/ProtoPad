@@ -11,6 +11,7 @@ import type { Diagnostic } from '../compiler/compiler';
 import { type Language, languageOf } from '../parts/registry';
 import { useCircuit } from '../store/circuit';
 import { useSimulation } from '../store/simulation';
+import { theme } from './theme';
 
 /** What differs between the languages. The editor starts anew when the language changes. */
 const LANGUAGES = {
@@ -47,6 +48,7 @@ function CodeEditor({ language }: { language: Language }) {
       doc: read(),
       extensions: [
         basicSetup,
+        theme,
         extensions,
         keymap.of([indentWithTab]),
         EditorView.contentAttributes.of({ 'aria-label': label }),

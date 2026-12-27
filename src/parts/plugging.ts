@@ -1,14 +1,15 @@
 import type { ElementPin } from '@wokwi/elements';
 import type { Part, PinRef, Point, Rotation } from '../store/circuit';
+import { GRID, toGrid } from './grid';
 import { pinsOf } from './pins';
 import { type PartType, partDef } from './registry';
 
 type PinsOf = (type: PartType) => Pick<ElementPin, 'name' | 'x' | 'y'>[];
 
-/** How far a leg may be off its hole, as the pins of many parts are not exactly on a 2.54 mm grid. */
-const TOLERANCE = 3.5;
+/** How far a leg may be off its hole, as the pins of Wokwi's drawings are not exactly on the grid. */
+const TOLERANCE = 0.35 * GRID;
 /** How close a leg must come to a hole to be pulled in. */
-const REACH = 7;
+const REACH = 0.7 * GRID;
 
 /** Turns a point clockwise around the origin. */
 export function turn({ x, y }: Point, rotation: Rotation = 0): Point {
@@ -79,9 +80,21 @@ export const partsOn = (boardId: string, parts: Part[]) =>
   new Set(plugsOf(parts).flatMap(({ leg, hole }) => (hole.partId === boardId ? leg.partId : [])));
 
 /** Moves a part that is near the holes of a board so that as many legs as possible fit in one. */
-export function snapToHoles(part: Omit<Part, 'id'>, parts: Part[], pins: PinsOf = pinsOf): Point {
+export const snapToHoles = (part: Omit<Part, 'id'>, parts: Part[], pins: PinsOf = pinsOf): Point =>
+  plugIn(part, parts, pins) ?? { x: part.x, y: part.y };
+
+/** Puts a part in the holes near it, or else on the grid by its first pin. */
+export function snap(part: Omit<Part, 'id'>, parts: Part[], pins: PinsOf = pinsOf): Point {
+  const plugged = plugIn(part, parts, pins);
+  if (plugged) return plugged;
+  const [first] = place(part, pins);
+  if (!first) return { x: toGrid(part.x), y: toGrid(part.y) };
+  return { x: part.x + toGrid(first.x) - first.x, y: part.y + toGrid(first.y) - first.y };
+}
+
+function plugIn(part: Omit<Part, 'id'>, parts: Part[], pins: PinsOf): Point | null {
   const holes = parts.filter((p) => partDef(p.type).holes).flatMap((board) => place(board, pins));
-  if (holes.length === 0 || !hasLegs(part)) return { x: part.x, y: part.y };
+  if (holes.length === 0 || !hasLegs(part)) return null;
 
   const legs = place(part, pins);
   let best = { fitting: 0, distance: 0, dx: 0, dy: 0 };
@@ -102,5 +115,5 @@ export function snapToHoles(part: Omit<Part, 'id'>, parts: Part[], pins: PinsOf 
       best = { fitting, distance, dx: dx + mean('x'), dy: dy + mean('y') };
     }
   }
-  return { x: part.x + best.dx, y: part.y + best.dy };
+  return best.fitting > 0 ? { x: part.x + best.dx, y: part.y + best.dy } : null;
 }

@@ -3,6 +3,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import './parts/breadboard';
+import './parts/componentElement';
 import './parts/pico';
 import './parts/raspberryPi';
 import { startSound } from './sound';

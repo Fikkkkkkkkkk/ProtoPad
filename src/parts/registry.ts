@@ -3,6 +3,7 @@ import type { BoardKind } from '../sim/board';
 import type { DeviceKind, DeviceState, LcdState } from '../sim/devices';
 import type { Level } from '../sim/netlist';
 import { ESP32_PINS, PI_PINS, PICO_PINS, UNO_PINS } from '../sim/pins';
+import { COMPONENTS, type ComponentDefinition, type ComponentId, tagOf } from './components';
 
 /** How the user has set a part, such as a knob's position. Empty until it is first touched. */
 export type PartState = Record<string, number>;
@@ -14,6 +15,8 @@ export interface PartDef {
   category: (typeof CATEGORIES)[number];
   /** Custom element that draws the part and exposes its `pinInfo`. */
   tag: string;
+  /** Whether it comes from `components/`, so that its drawing already has the canvas's scale. */
+  onGrid?: boolean;
   /** Attributes passed to the element. */
   attrs?: Record<string, string>;
   /** For boards that run the user's program: which one it is, and the pins that the program controls. */
@@ -60,16 +63,47 @@ function glow(anode: Level, cathode: Level) {
 
 const numberOf = (element: HTMLElement, property: string) => Number(Reflect.get(element, property));
 
+/** A part that is described by its files in `components/`. */
+function component(id: ComponentId, label?: string) {
+  const { name, category, electrical, lamps = [] }: ComponentDefinition = COMPONENTS[id];
+  const known = CATEGORIES.find((c) => c === category);
+  if (!known) throw new Error(`Component ${id} has unknown category ${category}`);
+  const base = { label: label ?? name, category: known, tag: tagOf(id), onGrid: true };
+  switch (electrical.model) {
+    case 'board':
+      return {
+        ...base,
+        sockets: true,
+        supplies: electrical.supplies,
+        visual: (level) => ({
+          lamps: Object.fromEntries(lamps.map(({ pin }) => [pin, level(pin) ?? 0])),
+        }),
+      } satisfies PartDef;
+    case 'led':
+      return {
+        ...base,
+        visual: (level) => ({
+          brightness: glow(level(electrical.anode), level(electrical.cathode)),
+        }),
+      } satisfies PartDef;
+    case 'switch':
+      return {
+        ...base,
+        contacts: ({ pressed }) => (pressed ? [electrical.joins] : []),
+        controls: PRESSABLE,
+      } satisfies PartDef;
+  }
+}
+
 const led = (label: string, color: string): PartDef => ({
-  label,
-  category: 'Lights',
-  tag: 'wokwi-led',
+  ...component('led-5mm', label),
   attrs: { color },
-  visual: (level) => {
-    const brightness = glow(level('A'), level('C'));
-    return { value: brightness > 0, brightness };
-  },
 });
+
+const PRESSABLE: PartDef['controls'] = {
+  events: ['button-press', 'button-release'],
+  read: (el) => ({ pressed: numberOf(el, 'pressed') }),
+};
 
 const resistor = (label: string, ohms: number): PartDef => ({
   label,
@@ -77,18 +111,6 @@ const resistor = (label: string, ohms: number): PartDef => ({
   tag: 'wokwi-resistor',
   attrs: { value: String(ohms) },
   resistance: ['1', '2'],
-});
-
-const pushbutton = (label: string, tag: string): PartDef => ({
-  label,
-  category: 'Controls',
-  tag,
-  attrs: { color: 'green' },
-  contacts: ({ pressed }) => (pressed ? [['1.l', '2.l']] : []),
-  controls: {
-    events: ['button-press', 'button-release'],
-    read: (el) => ({ pressed: numberOf(el, 'pressed') }),
-  },
 });
 
 const potentiometer = (
@@ -148,13 +170,8 @@ const DIP_SWITCHES = Array.from({ length: 8 }, (_, i) => i + 1);
 /** Saved circuits refer to parts by these keys, so do not rename them. */
 const DEFINITIONS = {
   uno: {
-    label: 'Arduino Uno',
-    category: 'Boards',
-    tag: 'wokwi-arduino-uno',
+    ...component('arduino-uno'),
     board: { kind: 'uno', pins: UNO_PINS },
-    sockets: true,
-    supplies: { GND: 0, '5V': 1, '3.3V': 3.3 / 5, IOREF: 1 },
-    visual: (level) => ({ ledPower: level('5V') === 1, led13: (level('13') ?? 0) > 0 }),
   },
   pico: {
     label: 'Raspberry Pi Pico',
@@ -229,8 +246,15 @@ const DEFINITIONS = {
       values: BARS.map((n) => (glow(level(`A${n}`), level(`C${n}`)) > 0 ? 1 : 0)),
     }),
   },
-  button: pushbutton('Button', 'wokwi-pushbutton'),
-  smallButton: pushbutton('Small button', 'wokwi-pushbutton-6mm'),
+  smallButton: component('tactile-pushbutton'),
+  button: {
+    label: 'Button',
+    category: 'Controls',
+    tag: 'wokwi-pushbutton',
+    attrs: { color: 'green' },
+    contacts: ({ pressed }) => (pressed ? [['1.l', '2.l']] : []),
+    controls: PRESSABLE,
+  },
   slideSwitch: {
     label: 'Slide switch',
     category: 'Controls',
