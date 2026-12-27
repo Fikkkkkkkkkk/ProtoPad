@@ -1,5 +1,5 @@
 /** Boards that a program can run on. */
-export const BOARD_KINDS = ['uno', 'pico', 'esp32', 'pi'] as const;
+export const BOARD_KINDS = ['uno', 'nano', 'mega', 'pico', 'esp32', 'pi'] as const;
 export type BoardKind = (typeof BOARD_KINDS)[number];
 
 /** Share of the time each output pin was high, 0 to 1. Input pins are left out. */

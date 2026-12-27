@@ -1,8 +1,9 @@
 import { fontA00 } from '@wokwi/elements/dist/esm/lcd1602-font-a00';
 import type { BoardKind } from '../sim/board';
 import type { DeviceKind, DeviceState, LcdState } from '../sim/devices';
+import { KEYPAD_KEYS, KEYPAD_PINS } from '../sim/keypad';
 import type { Level } from '../sim/netlist';
-import { ESP32_PINS, PI_PINS, PICO_PINS, UNO_PINS } from '../sim/pins';
+import { ESP32_PINS, MEGA_PINS, NANO_PINS, PI_PINS, PICO_PINS, UNO_PINS } from '../sim/pins';
 import { COMPONENTS, type ComponentDefinition, type ComponentId, tagOf } from './components';
 import { oledImage } from './oledImage';
 
@@ -191,11 +192,62 @@ const SEGMENTS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'DP'];
 const BARS = Array.from({ length: 10 }, (_, i) => i + 1);
 const DIP_SWITCHES = Array.from({ length: 8 }, (_, i) => i + 1);
 
+const ARDUINO_SUPPLIES = { GND: 0, '5V': 1, '3.3V': 0.66 };
+const ARDUINO_LAMPS: PartDef['visual'] = (level) => ({
+  ledPower: level('5V') === 1,
+  led13: (level('13') ?? 0) > 0,
+});
+
+const isPowered = (level: (pin: string) => Level) => glow(level('VCC'), level('GND')) > 0;
+
+/** The digital output of a sensor module, which a comparator pulls low once the sensor detects enough. */
+const comparator = (detected: boolean): [string, string] => ['DOUT', detected ? 'GND' : 'VCC'];
+
+/** A thermistor of 10 kOhm at 25 degrees between the output and ground, with a resistor of 10 kOhm above it. */
+function thermistorPosition(celsius: number) {
+  const BETA = 3950;
+  const ratio = Math.exp(BETA * (1 / (celsius + 273.15) - 1 / 298.15));
+  return ratio / (ratio + 1);
+}
+
+/** Something that a sensor either notices or does not. */
+const yesOrNo = (name: string, label: string): Setting => ({
+  name,
+  label,
+  unit: '',
+  min: 0,
+  max: 1,
+  step: 1,
+  initial: 0,
+});
+
 /** Saved circuits refer to parts by these keys, so do not rename them. */
 const DEFINITIONS = {
   uno: {
     ...component('arduino-uno'),
     board: { kind: 'uno', pins: UNO_PINS },
+  },
+  nano: {
+    label: 'Arduino Nano',
+    category: 'Boards',
+    tag: 'wokwi-arduino-nano',
+    board: { kind: 'nano', pins: NANO_PINS },
+    supplies: ARDUINO_SUPPLIES,
+    visual: ARDUINO_LAMPS,
+  },
+  mega: {
+    label: 'Arduino Mega',
+    category: 'Boards',
+    tag: 'wokwi-arduino-mega',
+    sockets: true,
+    board: { kind: 'mega', pins: MEGA_PINS },
+    supplies: { ...ARDUINO_SUPPLIES, IOREF: 1 },
+    // Two more holes for the same two pins.
+    contacts: () => [
+      ['SDA', '20'],
+      ['SCL', '21'],
+    ],
+    visual: ARDUINO_LAMPS,
   },
   pico: {
     // VBUS and VSYS carry 5V, which counts as 3.3V in its supplies: no more may reach a pin anyway.
@@ -286,6 +338,20 @@ const DEFINITIONS = {
       },
     },
   },
+  keypad: {
+    label: 'Keypad',
+    category: 'Controls',
+    tag: 'wokwi-membrane-keypad',
+    attrs: { connector: 'true' },
+    device: { kind: 'keypad', pins: KEYPAD_PINS },
+    controls: {
+      events: ['button-press', 'button-release'],
+      read: (el) => {
+        const pressed: Set<string> = Reflect.get(el, 'pressedKeys');
+        return Object.fromEntries(KEYPAD_KEYS.map((key) => [key, Number(pressed.has(key))]));
+      },
+    },
+  },
   potentiometer: potentiometer('Potentiometer', 'wokwi-potentiometer', {
     area: '#knob',
     release: (el) => Reflect.set(el, 'pressed', false),
@@ -334,6 +400,64 @@ const DEFINITIONS = {
       return { ledPower, ledDO: ledPower && level('DO') === 0 };
     },
   },
+  thermistor: {
+    label: 'Temperature probe (NTC)',
+    category: 'Sensors',
+    tag: 'wokwi-ntc-temperature-sensor',
+    settings: [
+      {
+        name: 'temperature',
+        label: 'Temperature',
+        unit: '°C',
+        min: -24,
+        max: 80,
+        step: 1,
+        initial: 24,
+      },
+    ],
+    dividers: ({ temperature = 24 }) => [
+      { ends: ['GND', 'VCC'], tap: 'OUT', position: thermistorPosition(temperature) },
+    ],
+  },
+  gasSensor: {
+    label: 'Gas sensor',
+    category: 'Sensors',
+    tag: 'wokwi-gas-sensor',
+    settings: [{ name: 'gas', label: 'Gas', unit: '%', min: 0, max: 100, step: 1, initial: 10 }],
+    dividers: ({ gas = 10 }) => [{ ends: ['GND', 'VCC'], tap: 'AOUT', position: gas / 100 }],
+    contacts: ({ gas = 10 }) => [comparator(gas > 50)],
+    visual: (level) => ({
+      ledPower: isPowered(level),
+      ledD0: isPowered(level) && level('DOUT') === 0,
+    }),
+  },
+  flameSensor: {
+    label: 'Flame sensor',
+    category: 'Sensors',
+    tag: 'wokwi-flame-sensor',
+    settings: [{ name: 'flame', label: 'Flame', unit: '%', min: 0, max: 100, step: 1, initial: 0 }],
+    // The brighter the flame, the lower the voltage.
+    dividers: ({ flame = 0 }) => [{ ends: ['GND', 'VCC'], tap: 'AOUT', position: 1 - flame / 100 }],
+    contacts: ({ flame = 0 }) => [comparator(flame > 50)],
+    visual: (level) => ({
+      ledPower: isPowered(level),
+      ledSignal: isPowered(level) && level('DOUT') === 0,
+    }),
+  },
+  presenceSensor: {
+    label: 'Presence sensor (PIR)',
+    category: 'Sensors',
+    tag: 'wokwi-pir-motion-sensor',
+    settings: [yesOrNo('presence', 'Someone moves')],
+    contacts: ({ presence }) => [['OUT', presence ? 'VCC' : 'GND']],
+  },
+  tiltSwitch: {
+    label: 'Tilt switch',
+    category: 'Sensors',
+    tag: 'wokwi-tilt-switch',
+    settings: [yesOrNo('tilted', 'Tilted')],
+    contacts: ({ tilted }) => [['OUT', tilted ? 'VCC' : 'GND']],
+  },
   dht22: {
     label: 'Temperature and humidity',
     category: 'Sensors',
@@ -360,6 +484,26 @@ const DEFINITIONS = {
       { name: 'distance', label: 'Distance', unit: 'cm', min: 2, max: 400, step: 1, initial: 50 },
     ],
     device: { kind: 'hcsr04', pins: ['VCC', 'TRIG', 'ECHO', 'GND'] },
+  },
+  motionSensor: {
+    label: 'Motion sensor (MPU6050)',
+    category: 'Sensors',
+    tag: 'wokwi-mpu6050',
+    settings: [
+      { name: 'roll', label: 'Roll', unit: '°', min: -180, max: 180, step: 1, initial: 0 },
+      { name: 'pitch', label: 'Pitch', unit: '°', min: -90, max: 90, step: 1, initial: 0 },
+      { name: 'turnX', label: 'Turn X', unit: '°/s', min: -500, max: 500, step: 5, initial: 0 },
+      { name: 'turnY', label: 'Turn Y', unit: '°/s', min: -500, max: 500, step: 5, initial: 0 },
+      { name: 'turnZ', label: 'Turn Z', unit: '°/s', min: -500, max: 500, step: 5, initial: 0 },
+    ],
+    device: { kind: 'mpu6050', pins: ['VCC', 'GND', 'SDA', 'SCL', 'AD0'] },
+    visual: (level) => ({ led1: level('VCC') === 1 && level('GND') === 0 }),
+  },
+  clock: {
+    label: 'Clock (DS1307)',
+    category: 'Sensors',
+    tag: 'wokwi-ds1307',
+    device: { kind: 'ds1307', pins: ['5V', 'GND', 'SDA', 'SCL', 'SQW'] },
   },
   servo: {
     label: 'Servo',

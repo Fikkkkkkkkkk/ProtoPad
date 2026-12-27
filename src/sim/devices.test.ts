@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import type { I2cBus } from './board';
 import { createDevices, type DeviceState, type DeviceWiring, type PinSource } from './devices';
 import { createTimers } from './timers';
@@ -33,6 +33,8 @@ function setUp(
   devices.setWiring([{ id: 'x', kind, pins, settings }]);
   return {
     devices,
+    operate: (next: Record<string, number>) =>
+      devices.setWiring([{ id: 'x', kind, pins, settings: next }]),
     state: () => devices.read().x,
     wait: (microseconds: number) => {
       const until = now + microseconds;
@@ -49,6 +51,15 @@ function setUp(
       for (const byte of bytes) i2c?.write(byte);
       i2c?.stop();
       return isThere;
+    },
+    /** Reads registers of a part at pins 1 and 2, as hexadecimal numbers. */
+    receive: (address: number, register: number, count: number) => {
+      i2c?.start('1', '2', address, false);
+      i2c?.write(register);
+      i2c?.start('1', '2', address, true);
+      const bytes = Array.from({ length: count }, () => i2c?.read() ?? 0);
+      i2c?.stop();
+      return bytes.map((byte) => byte.toString(16).padStart(2, '0')).join(' ');
     },
     /** Holds a pin low, or lets go of it. */
     hold: (pin: string, isHeld: boolean) => {
@@ -359,5 +370,101 @@ test('a part also follows a program that sets the I2C pins itself', () => {
   start();
   expect(send(0x26 << 1)).toBe(false);
   stop();
+  expect(signals()).toEqual({});
+});
+
+const CLOCK = { '5V': 1, GND: 0, SDA: '1', SCL: '2', SQW: '3' };
+afterEach(() => void vi.useRealTimers());
+
+function clockAt(...time: [number, number, number, number, number, number]) {
+  vi.useFakeTimers({ now: new Date(...time) });
+  return setUp('ds1307', CLOCK);
+}
+
+test("a clock starts at the computer's time and goes on in simulated time", () => {
+  // A Thursday, one second before a leap day.
+  const { receive, wait } = clockAt(2024, 1, 28, 23, 59, 59);
+  expect(receive(0x68, 0, 7)).toBe('59 59 23 03 28 02 24');
+  wait(999_999);
+  expect(receive(0x68, 0, 1)).toBe('59');
+  wait(1);
+  expect(receive(0x68, 0, 7)).toBe('00 00 00 04 29 02 24');
+  wait(86_400_000_000);
+  expect(receive(0x68, 0, 7)).toBe('00 00 00 05 01 03 24');
+});
+
+test('a clock can be set, stopped and used with 12 hours, and has free memory', () => {
+  const { receive, send, wait } = clockAt(2026, 0, 1, 12, 0, 0);
+  wait(700_000);
+  // 11:59:58 PM on the last day of the week. Setting the seconds begins a new one.
+  send(0x68, 0, 0x58, 0x59, 0x71, 7, 0x31, 0x12, 0x25);
+  wait(1_000_000);
+  expect(receive(0x68, 0, 3)).toBe('59 59 71');
+  wait(1_000_000);
+  expect(receive(0x68, 0, 7)).toBe('00 00 52 01 01 01 26');
+  send(0x68, 0, 0x80);
+  wait(5_000_000);
+  expect(receive(0x68, 0, 1)).toBe('80');
+  send(0x68, 0x3f, 0xab);
+  expect(receive(0x68, 0x3f, 2)).toBe('ab 80');
+});
+
+test('a clock pulls its output low at each new second', () => {
+  const { send, signals, wait } = clockAt(2026, 0, 1, 12, 0, 0);
+  expect(signals()).toEqual({});
+  send(0x68, 7, 0x10);
+  wait(400_000);
+  expect(signals()).toEqual({ 3: false });
+  wait(200_000);
+  expect(signals()).toEqual({});
+  wait(500_000);
+  expect(signals()).toEqual({ 3: false });
+  send(0x68, 7, 0x80);
+  wait(1_000_000);
+  expect(signals()).toEqual({});
+});
+
+test('a motion sensor measures gravity and rotation once it is awake', () => {
+  const pins = { VCC: 1, GND: 0, SDA: '1', SCL: '2', AD0: null };
+  const settings = { roll: 90, pitch: 0, turnX: 0, turnY: -100, turnZ: 500 };
+  const { receive, send } = setUp('mpu6050', pins, settings);
+  const all = () => receive(0x68, 0x3b, 14);
+  expect(receive(0x68, 0x75, 1)).toBe('68');
+  expect(all()).toBe(Array(14).fill('00').join(' '));
+  send(0x68, 0x6b, 0);
+  // 500 degrees a second are too fast for the most sensitive range.
+  expect(all()).toBe('00 00 40 00 00 00 f0 b0 00 00 cc d4 7f ff');
+  send(0x68, 0x1b, 0x18, 0x18);
+  expect(all()).toBe('00 00 08 00 00 00 f0 b0 00 00 f9 9b 1f fc');
+  send(0x68, 0x6b, 0x80);
+  expect(receive(0x68, 0x6b, 1)).toBe('40');
+  expect(receive(0x68, 0x1c, 1)).toBe('00');
+});
+
+test('a motion sensor moves to another address, next to a clock', () => {
+  const pins = { VCC: 1, GND: 0, SDA: '1', SCL: '2', AD0: 1 };
+  expect(setUp('mpu6050', pins).send(0x68)).toBe(false);
+  expect(setUp('mpu6050', pins).send(0x69)).toBe(true);
+  expect(setUp('mpu6050', { ...pins, AD0: 0 }).send(0x68)).toBe(true);
+});
+
+test('a keypad joins the row and column of each key that is held', () => {
+  const pins = { R1: '1', R2: '2', R3: '3', R4: '4', C1: '5', C2: '6', C3: '7', C4: '8' };
+  const { hold, operate, signals } = setUp('keypad', pins);
+  hold('2', true);
+  expect(signals()).toEqual({});
+  operate({ 5: 1 });
+  expect(signals()).toEqual({ 6: false });
+  hold('2', false);
+  expect(signals()).toEqual({});
+  // Libraries also scan the other way around.
+  hold('6', true);
+  expect(signals()).toEqual({ 2: false });
+  hold('6', false);
+  // Three keys at the corners of a rectangle also show the fourth one.
+  operate({ 1: 1, 2: 1, 5: 1 });
+  hold('2', true);
+  expect(signals()).toEqual({ 1: false, 5: false, 6: false });
+  operate({});
   expect(signals()).toEqual({});
 });

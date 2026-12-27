@@ -49,3 +49,43 @@ test("Adafruit's library reads the temperature and humidity", async ({ page }) =
   await slider(page, 'Humidity').fill('91');
   await expect.poll(() => lastLine(page), { timeout: 10_000 }).toBe('-12.5 C, 91.0 %');
 });
+
+test('a motion sensor tilts with its slider', async ({ page }) => {
+  test.slow();
+  const pins = { VCC: '3V3.1', GND: 'GND.1', SDA: 'GPIO2', SCL: 'GPIO3' };
+  const saved = {
+    version: 4,
+    parts: [
+      { id: 'board', type: 'raspberryPi', x: 100, y: 300 },
+      { id: 'sensor', type: 'motionSensor', x: 100, y: 150 },
+    ],
+    wires: Object.entries(pins).map(([sensorPin, pin]) => ({
+      id: sensorPin,
+      from: { partId: 'sensor', pin: sensorPin },
+      to: { partId: 'board', pin },
+      points: [],
+      color: 'green',
+    })),
+    sketch: '',
+    python: `
+from time import sleep
+from smbus2 import SMBus
+bus = SMBus(1)
+bus.write_byte_data(0x68, 0x6B, 0)
+while True:
+    print(bus.read_word_data(0x68, 0x3D))
+    sleep(0.2)
+`,
+  };
+  await page.addInitScript(
+    (json) => localStorage.setItem('protopad.circuit', json),
+    JSON.stringify(saved),
+  );
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect.poll(() => lastLine(page), { timeout: 40_000 }).toBe('0');
+  await page.getByTestId('sensor').click();
+  await slider(page, 'Roll').fill('90');
+  // 0x4000 is 1 g. The chip sends the high byte first, and this function expects it last.
+  await expect.poll(() => lastLine(page), { timeout: 10_000 }).toBe('64');
+});

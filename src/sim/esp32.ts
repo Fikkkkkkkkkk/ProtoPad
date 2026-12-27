@@ -121,7 +121,12 @@ export function createEsp32(program: string, files: Esp32Files): Board {
   const timers = createTimers();
   let inputs: PinInputs = {};
   let signals: Record<string, boolean> = {};
+  /** The emulator accepts no calls while it runs. A part can want to set a pin then, when it gets a byte over I2C. */
+  let isRunning = false;
+  let isWaiting = false;
   const applyInputs = () => {
+    isWaiting = isRunning;
+    if (isRunning) return;
     for (const [name, gpio] of pins) {
       const signal = signals[name];
       emulator.set_input(gpio, (signal === undefined ? inputs[name] : Number(signal)) ?? -1);
@@ -140,12 +145,16 @@ export function createEsp32(program: string, files: Esp32Files): Board {
       toReceive = toReceive.subarray(room);
     }
     let failed: number;
+    isRunning = true;
     try {
       failed = emulator.run(Math.ceil(microseconds * CYCLES_PER_MICROSECOND));
     } catch {
       throw fail();
+    } finally {
+      isRunning = false;
     }
     if (failed) throw fail();
+    if (isWaiting) applyInputs();
 
     const end = emulator.cycles() / CYCLES_PER_MICROSECOND;
     // A copy, because the result is only valid until the next call.

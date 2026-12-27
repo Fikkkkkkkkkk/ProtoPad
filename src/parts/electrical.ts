@@ -100,10 +100,11 @@ export function deviceWiring(
     return levelAt(at);
   };
   return circuit.parts.flatMap(({ id, type }) => {
-    const { device, settings } = partDef(type);
+    const { device, settings, controls: operated } = partDef(type);
     if (!device) return [];
     const pins = device.pins.map((pin) => [pin, sourceOf({ partId: id, pin })]);
     const wiring = { id, kind: device.kind, pins: Object.fromEntries(pins) };
-    return settings ? { ...wiring, settings: settingsOf(type, controls[id]) } : wiring;
+    if (!settings && !operated) return wiring;
+    return { ...wiring, settings: { ...controls[id], ...settingsOf(type, controls[id]) } };
   });
 }

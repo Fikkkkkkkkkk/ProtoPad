@@ -7,6 +7,30 @@ export const UNO_PORTS = {
 
 export const UNO_PINS = Object.values(UNO_PORTS).flat();
 
+/** The Nano has two more, which can only be read with `analogRead`. */
+export const NANO_PINS = [...UNO_PINS, 'A6', 'A7'];
+
+const numbered = (...pins: number[]) => pins.map(String);
+const analog = (...pins: number[]) => pins.map((pin) => `A${pin}`);
+
+/** Pins of the Mega by port, starting at bit 0. Empty ones are not connected. */
+export const MEGA_PORTS = {
+  A: numbered(22, 23, 24, 25, 26, 27, 28, 29),
+  B: numbered(53, 52, 51, 50, 10, 11, 12, 13),
+  C: numbered(37, 36, 35, 34, 33, 32, 31, 30),
+  D: ['21', '20', '19', '18', '', '', '', '38'],
+  E: ['0', '1', '', '5', '2', '3', '', ''],
+  F: analog(0, 1, 2, 3, 4, 5, 6, 7),
+  G: ['41', '40', '39', '', '', '4'],
+  H: ['17', '16', '', '6', '7', '8', '9', ''],
+  J: ['15', '14'],
+  K: analog(8, 9, 10, 11, 12, 13, 14, 15),
+  L: numbered(49, 48, 47, 46, 45, 44, 43, 42),
+};
+export const MEGA_PINS = Object.values(MEGA_PORTS)
+  .flat()
+  .filter((pin) => pin !== '');
+
 /** Pico pins that a program can control, by GPIO number. GPIO 25 is only connected to the LED on the board. */
 export const PICO_GPIOS = [...Array.from({ length: 23 }, (_, i) => i), 25, 26, 27, 28];
 

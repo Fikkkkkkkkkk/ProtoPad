@@ -2,6 +2,8 @@
 export function parseHex(hex: string, flashBytes: number): Uint16Array {
   const flash = new Uint8Array(flashBytes);
   let ended = false;
+  /** Where the addresses of the next lines start, as those have only 16 bits. */
+  let base = 0;
   for (const line of hex.split(/\r?\n/).map((l) => l.trim())) {
     if (!line) continue;
     if (ended) throw new Error('HEX has data after its end record');
@@ -15,13 +17,16 @@ export function parseHex(hex: string, flashBytes: number): Uint16Array {
     }
 
     if (type === 0) {
-      const address = (high << 8) | low;
+      const address = base + ((high << 8) | low);
       if (address + length > flashBytes) throw new Error('Program does not fit in flash memory');
       flash.set(bytes.subarray(4, 4 + length), address);
     } else if (type === 1) {
       ended = true;
+    } else if (type === 2 || type === 4) {
+      const value = ((bytes[4] ?? 0) << 8) | (bytes[5] ?? 0);
+      base = type === 2 ? value * 16 : value * 0x10000;
     } else if (type !== 3) {
-      // Type 3 only names a start address. Others extend addresses past the Uno's 32 KB.
+      // Type 3 only names a start address.
       throw new Error(`Unsupported HEX record type: ${type}`);
     }
   }

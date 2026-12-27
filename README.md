@@ -1,6 +1,6 @@
 # ProtoPad
 
-A browser-based circuit simulator: wire an Arduino Uno, Raspberry Pi Pico, ESP32 or Raspberry Pi 4 to virtual parts, write a sketch or a Python program, and run it live.
+A browser-based circuit simulator: wire an Arduino Uno, Nano or Mega, Raspberry Pi Pico, ESP32 or Raspberry Pi 4 to virtual parts, write a sketch or a Python program, and run it live.
 
 Credits and licences of the drawings, font and libraries are in [CREDITS.md](CREDITS.md).
 
@@ -17,7 +17,7 @@ a copy in `.tools\bin`.
 
 The compilers go into `.tools` in this folder, which Git ignores. Each board has its own folder there. Run
 the commands below in a new terminal in this folder, and close it afterwards, as they change where
-`arduino-cli` keeps its files. The first ones are for the Uno, and for the
+`arduino-cli` keeps its files. The first ones are for the Uno, Nano and Mega, and for the
 libraries for servos, displays and the DHT22:
 
 ```powershell
@@ -43,16 +43,25 @@ writes it to a file ending in `.protopad.json` among your downloads, and **Open*
 LED for each board, a button that controls an LED, and four circuits
 with sensors, one of them with a display. To change what a sensor measures, click it and move its slider.
 
-## Displays over I2C
+## Parts with I2C
 
-The OLED display answers at address `0x3C` and the LCD at `0x27`. Both can share the same two pins:
+All of them can share the same two pins, as each has its own address:
 
 | Board          | SDA (`Data` on the OLED) | SCL (`Clk` on the OLED) |
 | -------------- | ------------------------ | ----------------------- |
-| Uno            | A4                       | A5                      |
+| Uno, Nano      | A4                       | A5                      |
+| Mega           | 20                       | 21                      |
 | Pico           | GP4                      | GP5                     |
 | ESP32          | D21                      | D22                     |
 | Raspberry Pi 4 | GPIO2                    | GPIO3                   |
+
+| Part                                                 | Address |
+| ---------------------------------------------------- | ------- |
+| OLED display                                         | `0x3C`  |
+| LCD 16×2 (I2C)                                       | `0x27`  |
+| Clock (DS1307), which starts at the computer's time  | `0x68`  |
+| Motion sensor (MPU6050)                              | `0x68`  |
+| Motion sensor with its AD0 pin at the supply voltage | `0x69`  |
 
 Sketches can use `Adafruit_SSD1306` and `LiquidCrystal_I2C`. Python has `smbus2` and `smbus`, but no libraries for
 displays.

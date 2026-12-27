@@ -7,7 +7,6 @@ import type { CompileResult, Diagnostic } from '../src/compiler/compiler.ts';
 import type { BoardKind } from '../src/sim/board.ts';
 import { cliEnv, packageDir, TOOLS_DIR } from './tools.ts';
 
-const BOARD = 'arduino:avr:uno';
 const TIMEOUT_MS = 60_000;
 const MAX_OUTPUT_BYTES = 10 * 1024 * 1024;
 
@@ -47,8 +46,8 @@ export function inTurn<T>(task: () => Promise<T>): Promise<T> {
   return result;
 }
 
-/** Compiles a sketch for the Uno in its own temporary directory. */
-export async function compileSketch(source: string): Promise<CompileResult> {
+/** Compiles a sketch for a board of the package `arduino:avr` in its own temporary directory. */
+export async function compileSketch(source: string, board = 'uno'): Promise<CompileResult> {
   const dir = await mkdtemp(join(tmpdir(), 'protopad-'));
   try {
     const sketchDir = join(dir, 'sketch');
@@ -56,10 +55,11 @@ export async function compileSketch(source: string): Promise<CompileResult> {
     const out = join(dir, 'out');
     await mkdir(sketchDir);
     await writeFile(sketch, source);
+    // The Uno's folder has the package.
     const report = await runCli('uno', [
       'compile',
       '--fqbn',
-      BOARD,
+      `arduino:avr:${board}`,
       '--json',
       '--output-dir',
       out,

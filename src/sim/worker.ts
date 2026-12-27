@@ -1,14 +1,16 @@
+import { createMega, createNano, createUno } from './avr';
 import type { Board, BoardKind, PinLevels } from './board';
 import { createDevices } from './devices';
 import { loadEsp32 } from './esp32';
 import type { FromWorker, ToWorker } from './messages';
 import { createPico } from './pico';
-import { createUno } from './uno';
 
 type Create = (program: string) => Board | Promise<Board>;
 
 const CREATE: Record<Exclude<BoardKind, 'pi'>, Create> = {
   uno: createUno,
+  nano: createNano,
+  mega: createMega,
   pico: createPico,
   esp32: loadEsp32,
 };

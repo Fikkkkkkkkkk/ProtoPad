@@ -17,7 +17,7 @@ sharing and public hosting.
  Editor ──► Compiler ──► program ──────────► Simulation worker (avr8js, rp2040js, esp32sim, Python)
 ```
 
-**Status:** Phases 1 to 4 are built, and phase 5: the Pico, the ESP32 and the Raspberry Pi.
+**Status:** Phases 1 to 4 are built, and phase 5: the Nano, the Mega, the Pico, the ESP32 and the Raspberry Pi.
 
 ## Canvas and wiring engine
 
@@ -172,6 +172,14 @@ Every emulated board implements `Board` in `src/sim/board.ts`. Its time is in mi
 worker and the devices do not depend on a clock speed. To add a board, list it in `BOARD_KINDS`; the type
 checker then asks for its emulator in the worker and its compiler in `server/compilePlugin.ts`.
 
+**Uno, Nano and Mega (`src/sim/avr.ts`):**
+
+- `src/sim/avrChips.ts` says which pins, timers and registers each has. `avr8js` only comes with the Uno's chip.
+  The numbers of the Mega's ATmega2560 are those in avr-libc's `iomxx0_1.h`.
+- Of the Mega's four serial ports, only the one to the computer is connected. Its input capture pins, and
+  counting pulses from outside, are not simulated.
+- All three use the package `arduino:avr`, in `.tools/uno`.
+
 **Pico (`src/sim/pico.ts`):**
 
 - The processor runs at 12 MHz instead of 200, because a browser cannot keep up. Timers, PWM, serial and PIO
@@ -248,7 +256,12 @@ type FromWorker =
 
 **Sensors:** what one measures is set with sliders, which the bar below the canvas shows while the sensor is
 selected. The registry lists them as `settings`. Like the position of a knob, they are not saved with the project.
-The light sensor is only a voltage divider with a switch, so it needs nothing in the worker.
+The sensors for light, gas, flame, presence and tilt, and the NTC, are only voltage dividers and switches, so they
+need nothing in the worker. Wokwi's sound and heartbeat sensors are left out, as they put out a wave, not a level.
+The keypad (`src/sim/keypad.ts`) is in the worker, because programs scan it within microseconds.
+The DS1307 clock and the MPU6050 motion sensor (`src/sim/registerParts.ts`) are read over I2C. The clock starts at the
+computer's time and then follows simulated time. Of the motion sensor, tilt and rotation are set separately. Its
+FIFO, interrupt pin and motion processor are not simulated.
 
 **Electrical model:** a net has a level from 0 (ground) to 1 (the board's supply, 5V for the Uno and 3.3V
 for the others), which is a voltage or a duty cycle, or no level when it floats or is shorted. An analog input sees the average of a PWM signal.
@@ -302,7 +315,7 @@ WebAssembly compiler could later replace the service through the same interface;
 | 2. Run code          | Worker with a precompiled Blink, then editor and compile service | An edited Blink sketch changes the LED's blink rate |
 | 3. Interaction (MVP) | Button input, serial monitor, PWM brightness                     | A button controls an LED through user code          |
 | 4. More parts        | Breadboard, potentiometer, buzzer, servo, display                | Each part is added through the registry             |
-| 5. More boards       | Pico via `rp2040js`; ESP32 via `esp32sim`; Pi via Pyodide        | All run Blink                                       |
+| 5. More boards       | Nano, Mega; Pico via `rp2040js`; ESP32 via `esp32sim`; Pi        | All run Blink                                       |
 | 6. Real drawings     | `components/` with Fritzing's drawings, 2.54 mm grid, dark look  | Every hand-made drawing is replaced                 |
 
 ## Main risks

@@ -1,21 +1,32 @@
 import type { Board } from './board';
 import { createI2cLcd, createLcd, createOled } from './displays';
 import { createI2cWires } from './i2cWires';
+import { createKeypad } from './keypad';
 import type { Level } from './netlist';
+import { createClock, createMotionSensor } from './registerParts';
 import { createDht, createSonar } from './sensors';
 
 /** What a device pin is connected to: a pin that the program controls, by name, or a fixed level. */
 export type PinSource = string | Level;
 
 export type DeviceKind =
-  'servo' | 'buzzer' | 'lcd1602' | 'lcd1602i2c' | 'ssd1306' | 'dht22' | 'hcsr04';
+  | 'servo'
+  | 'buzzer'
+  | 'lcd1602'
+  | 'lcd1602i2c'
+  | 'ssd1306'
+  | 'dht22'
+  | 'hcsr04'
+  | 'ds1307'
+  | 'mpu6050'
+  | 'keypad';
 
 /** A part that reacts to the timing of signals, which levels averaged for the screen do not show. */
 export interface DeviceWiring {
   id: string;
   kind: DeviceKind;
   pins: Record<string, PinSource>;
-  /** What a sensor measures, by the names of the part's settings. */
+  /** What a sensor measures, or how the user operates the part, by name. */
   settings?: Record<string, number>;
 }
 
@@ -68,6 +79,8 @@ export interface DeviceIo {
   drive: (pin: string, level: boolean | null) => void;
   /** See `Board`. */
   slack: number;
+  /** The current time in microseconds. */
+  now: () => number;
   /** Calls back at a time in microseconds. */
   at: (time: number, callback: () => void) => void;
 }
@@ -86,6 +99,10 @@ export interface I2cPart {
 
 export interface Device {
   i2c?: I2cPart;
+  /** Whether it works without power. */
+  isPassive?: boolean;
+  /** Called after its wires or settings changed. */
+  onRewire?: () => void;
   /** Called after any pin of the board changed, at a time in microseconds. */
   update: (isHigh: IsHigh, at: number) => void;
   /** What to show, or null if the part looks the same. */
@@ -124,7 +141,8 @@ export function createDevices(
     const signals: Record<string, boolean> = {};
     for (const { wiring, device, driven } of devices.values()) {
       if (driven.size === 0) continue;
-      if (!(device.i2c?.isOn() ?? isPowered(wiring)('VCC', 'GND'))) continue;
+      const isOn = device.isPassive || (device.i2c?.isOn() ?? isPowered(wiring)('VCC', 'GND'));
+      if (!isOn) continue;
       for (const [pin, level] of driven) {
         const source = wiring.pins[pin];
         if (typeof source === 'string') signals[source] = level;
@@ -140,6 +158,7 @@ export function createDevices(
     const wiring = () => devices.get(id)?.wiring ?? first;
     const io: DeviceIo = {
       slack: board.slack ?? 0,
+      now: board.time,
       isLow: (pin) => {
         const source = wiring().pins[pin];
         return typeof source === 'string' && board.isLow(source);
@@ -185,8 +204,8 @@ export function createDevices(
       for (const part of addressed) part.write(byte);
       return addressed.length > 0;
     },
-    // Without an answer, the wires stay high.
-    read: () => addressed[0]?.read() ?? 0xff,
+    // Without an answer, the wires stay high. Of several, each can pull them low.
+    read: () => addressed.reduce((byte, part) => byte & part.read(), 0xff),
     stop: () => {
       addressed = [];
     },
@@ -201,6 +220,7 @@ export function createDevices(
           return [wiring.id, { ...entry, wiring }];
         }),
       );
+      for (const { device } of devices.values()) device.onRewire?.();
       sendSignals();
     },
     read: (): DeviceStates =>
@@ -221,6 +241,9 @@ const CREATE: Record<DeviceKind, (io: DeviceIo) => Device> = {
   ssd1306: createOled,
   dht22: createDht,
   hcsr04: createSonar,
+  ds1307: createClock,
+  mpu6050: createMotionSensor,
+  keypad: createKeypad,
 };
 
 /** Pulse lengths in microseconds at 0 and 180 degrees, as Arduino's Servo library sends them. */

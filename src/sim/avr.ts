@@ -5,43 +5,38 @@ import {
   AVRTimer,
   AVRTWI,
   AVRUSART,
-  adcConfig,
   avrInstruction,
   CPU,
   PinState,
-  portBConfig,
-  portCConfig,
-  portDConfig,
-  timer0Config,
-  timer1Config,
-  timer2Config,
-  twiConfig,
-  usart0Config,
 } from 'avr8js';
+import { type AvrBoard, MEGA, NANO, UNO } from './avrChips';
 import type { Board, I2cBus, PinInputs, PinLevels } from './board';
 import { parseHex } from './hex';
 import { createMeter } from './meter';
-import { UNO_PORTS } from './pins';
 
 const CLOCK_HZ = 16_000_000;
 const CYCLES_PER_MICROSECOND = CLOCK_HZ / 1e6;
-const FLASH_BYTES = 32 * 1024;
 const SUPPLY_VOLTS = 5;
 /** Share of the supply from which a digital input reads high. */
 const HIGH_THRESHOLD = 0.5;
 
 const I2C_BYTE_BEATS = 9;
-const SDA = 'A4';
-const SCL = 'A5';
 
-/** Emulates an Arduino Uno. The program is the compiler's HEX file. */
-export function createUno(hex: string): Board {
-  const cpu = new CPU(parseHex(hex, FLASH_BYTES));
-  for (const config of [timer0Config, timer1Config, timer2Config]) new AVRTimer(cpu, config);
-  const adc = new AVRADC(cpu, adcConfig);
+export const createUno = (hex: string) => createAvr(UNO, hex);
+export const createNano = (hex: string) => createAvr(NANO, hex);
+export const createMega = (hex: string) => createAvr(MEGA, hex);
+
+/** Emulates an Arduino with an AVR chip. The program is the compiler's HEX file. */
+function createAvr(chip: AvrBoard, hex: string): Board {
+  const cpu = new CPU(parseHex(hex, chip.flashBytes), chip.ramBytes);
+  for (const config of chip.timers) new AVRTimer(cpu, config);
+  const adc = new AVRADC(cpu, chip.adc);
+  const setAnalog = (channel: number, level: number) => {
+    adc.channelValues[channel] = level * SUPPLY_VOLTS;
+  };
 
   let i2c: I2cBus | null = null;
-  const twi = new AVRTWI(cpu, twiConfig, CLOCK_HZ);
+  const twi = new AVRTWI(cpu, chip.twi, CLOCK_HZ);
   /** A byte and its acknowledgement take nine beats of the clock that the program has set. */
   const afterByte = (callback: () => void) =>
     cpu.addClockEvent(callback, Math.round((I2C_BYTE_BEATS * CLOCK_HZ) / twi.sclFrequency));
@@ -52,14 +47,16 @@ export function createUno(hex: string): Board {
       twi.completeStop();
     },
     connectToSlave: (address, isWrite) =>
-      afterByte(() => twi.completeConnect(i2c?.start(SDA, SCL, address, !isWrite) ?? false)),
+      afterByte(() =>
+        twi.completeConnect(i2c?.start(chip.sda, chip.scl, address, !isWrite) ?? false),
+      ),
     writeByte: (byte) => afterByte(() => twi.completeWrite(i2c?.write(byte) ?? false)),
     readByte: () => afterByte(() => twi.completeRead(i2c?.read() ?? 0xff)),
   };
 
   let sent: number[] = [];
   const decoder = new TextDecoder();
-  const usart = new AVRUSART(cpu, usart0Config, CLOCK_HZ);
+  const usart = new AVRUSART(cpu, chip.usart, CLOCK_HZ);
   usart.onByteTransmit = (byte) => sent.push(byte);
   /** Waits here until the program opens the port and has received what came before. */
   let toReceive: number[] = [];
@@ -73,13 +70,15 @@ export function createUno(hex: string): Board {
   const onChange = () => {
     for (const listener of listeners) listener();
   };
-  const ports = [
-    createPort(cpu, portDConfig, UNO_PORTS.D, onChange),
-    createPort(cpu, portBConfig, UNO_PORTS.B, onChange),
-    createPort(cpu, portCConfig, UNO_PORTS.C, onChange, (bit, level) => {
-      adc.channelValues[bit] = level * SUPPLY_VOLTS;
-    }),
-  ];
+  const ports = chip.ports.map(({ config, names, analogFrom }) =>
+    createPort(
+      cpu,
+      config,
+      names,
+      onChange,
+      analogFrom === undefined ? undefined : (bit, level) => setAnalog(analogFrom + bit, level),
+    ),
+  );
 
   return {
     run: (microseconds) => {
@@ -104,6 +103,9 @@ export function createUno(hex: string): Board {
     },
     setInputs: (inputs) => {
       for (const port of ports) port.setInputs(inputs);
+      for (const [name, channel] of Object.entries(chip.analogOnly)) {
+        setAnalog(channel, inputs[name] ?? 0);
+      }
     },
     isHigh: (pin) => ports.some((port) => port.isHigh(pin)),
     isLow: (pin) => ports.some((port) => port.isLow(pin)),
@@ -182,7 +184,7 @@ function createPort(
       const levels: PinLevels = {};
       for (const { name, read } of meters) {
         const level = read();
-        if (level !== null) levels[name] = level;
+        if (level !== null && name) levels[name] = level;
       }
       return levels;
     },

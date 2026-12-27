@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
+import { createMega, createNano, createUno } from './avr';
+import { MEGA_HEX, NANO_HEX } from './avrBoards.fixture';
 import { BLINK_HEX } from './blink.fixture';
 import { parseHex } from './hex';
-import { createUno } from './uno';
 
 /** For tests whose timing matters to the clock cycle. */
 const CYCLES_PER_MICROSECOND = 16;
@@ -178,4 +179,45 @@ test('a program receives all serial text, also what was sent before it opened th
   // In slices, like the worker: waiting text is handed over at the start of each.
   for (let i = 0; i < 10; i++) uno.run(0.01 * 1e6);
   expect(uno.readSerial()).toBe('Hi → there\n');
+});
+
+const PWM_PINS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '44', '45', '46'];
+
+test('a Mega reads its 16 analog inputs, reacts to other pins, and dims 15 of them', () => {
+  const mega = createMega(MEGA_HEX);
+  mega.run(100_000);
+  expect(mega.readSerial()).toBe('ready\r\n');
+  const analog = Object.fromEntries(Array.from({ length: 16 }, (_, i) => [`A${i}`, i / 16]));
+  const edges = ['2', '3', '18', '19', '20', '21', '15', '53'];
+  for (const level of [0, 1]) {
+    mega.setInputs({ ...analog, ...Object.fromEntries(edges.map((pin) => [pin, level])) });
+    mega.run(1000);
+  }
+  // A8 has a pin change interrupt, and its level crossed the middle.
+  mega.sendSerial('a');
+  mega.run(100_000);
+  const [readings, interrupts, time] = mega.readSerial().split('\r\n');
+  expect(readings?.trim()).toBe(Array.from({ length: 16 }, (_, i) => i * 64).join(' '));
+  expect(interrupts).toBe('6 7');
+  expect(time).toBe('1');
+
+  mega.readLevels();
+  mega.run(100_000);
+  const levels = mega.readLevels();
+  PWM_PINS.forEach((pin, i) => {
+    expect(Math.abs((levels[pin] ?? -1) - (15 * (i + 1)) / 255), `pin ${pin}`).toBeLessThan(0.01);
+  });
+  for (let pin = 22; pin < 44; pin++) expect(levels[pin], `pin ${pin}`).toBe(pin % 3 ? 0 : 1);
+});
+
+test('a Nano has two more analog inputs than the Uno', () => {
+  const nano = createNano(NANO_HEX);
+  nano.run(100_000);
+  nano.setInputs(Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`A${i}`, i / 8])));
+  nano.sendSerial('a');
+  nano.run(100_000);
+  expect(nano.readSerial()).toContain('0 128 256 384 512 640 768 896');
+  nano.readLevels();
+  nano.run(50_000);
+  expect(nano.readLevels()['9']).toBeCloseTo(0.2, 2);
 });
