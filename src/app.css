@@ -187,6 +187,10 @@ body {
   color: var(--muted);
 }
 
+.hint a {
+  color: var(--accent);
+}
+
 .canvas {
   position: relative;
   flex: 1;

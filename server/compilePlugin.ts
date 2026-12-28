@@ -17,7 +17,7 @@ const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 
 type Compile = (source: string) => Promise<CompileResult>;
 
-const COMPILE: Partial<Record<BoardKind, Compile>> = {
+export const COMPILE: Partial<Record<BoardKind, Compile>> = {
   uno: (source) => compileSketch(source),
   nano: (source) => compileSketch(source, 'nano'),
   mega: (source) => compileSketch(source, 'mega'),

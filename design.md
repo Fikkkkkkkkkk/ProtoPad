@@ -403,6 +403,11 @@ ESP32, whose program is much larger. When the result could differ, `arduino-cli`
 has its own data folder in `.tools/`, because `arduino-cli` reads every installed package on each run, and
 large ones made Uno builds three times slower.
 
+**Demo (`npm run build:demo`):** a build of files only, for a website. `server/demoPlugin.ts` compiles every example, and
+the starter sketch for every board, and stores each program under a hash of its board and exact text. The app looks a
+sketch up by the same hash, so it never runs a program that differs from what the editor shows. ESP32 builds put paths
+of source files into programs, so these are replaced, and the build fails if the user's folder is in one.
+
 This is for local use. Compiling strangers' code publicly needs real sandboxing. An in-browser
 WebAssembly compiler could later replace the service through the same interface; the one we found,
 `@horang-corp/avr-gcc-wasm`, was a 55 MB proof of concept in December 2026.

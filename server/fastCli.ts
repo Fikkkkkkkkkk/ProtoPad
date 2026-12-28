@@ -41,6 +41,9 @@ export const FEATHER_RP2040: LargeBoard = {
   fqbn: 'rp2040:rp2040:adafruit_feather',
 };
 
+/** Keeps the name of the user's folder out of programs, which others may get with the demo. */
+const PATHLESS = `"-fmacro-prefix-map=${TOOLS_DIR}=.tools"`;
+
 /** The parts of the ESP32's flash, by address. The first finds and starts the last. */
 const ESP32_FLASH = [
   [0x1000, 'sketch.ino.bootloader.bin'],
@@ -54,7 +57,11 @@ export const ESP32: LargeBoard = {
   // The board in the drawing. The generic one does not define LED_BUILTIN.
   fqbn: 'esp32:esp32:esp32doit-devkit-v1',
   // The slowest of its normal speeds, because the emulator has to keep up.
-  properties: ['build.f_cpu=80000000L'],
+  properties: [
+    'build.f_cpu=80000000L',
+    `compiler.c.extra_flags=${PATHLESS}`,
+    `compiler.cpp.extra_flags=${PATHLESS}`,
+  ],
   replacements: { 'Servo.h': 'ESP32Servo.h' },
   isExtract: (command) => command.includes('elf2image'),
   readProgram: async (build) => {

@@ -1,15 +1,20 @@
 node_modules/
 dist/
+dist-demo/
 test-results/
 playwright-report/
 *.local
 .env
 .env.*
 .DS_Store
-# Compilers and other tools, about 10 GB. See "Setup" in README.md.
+# Compilers and other tools, about 12 GB. See "Setup" in README.md.
 .tools/
 # Private: keys, logs, settings of one person's editor or Claude, and projects saved from the app.
 *.pem
+.npmrc
+*.bundle
+Thumbs.db
+desktop.ini
 *.key
 *.log
 .vscode/

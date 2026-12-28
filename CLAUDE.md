@@ -8,6 +8,7 @@ The MVP is an Arduino Uno with LEDs, resistors and buttons. Architecture and roa
 - `npm run dev`: dev server on http://localhost:5173
 - `npm run typecheck`, `npm run lint`, `npm test`: fast checks
 - `npm run test:e2e`: Playwright against a production build, using the installed Microsoft Edge
+- `npm run build:demo`, `npm run test:demo`: the version for a website, in `dist-demo/`, and its tests in `e2e/demo/`
 - `npm run format`: apply Biome formatting and safe fixes
 - `npm run normalize -- <component>`: make a component's `visual.svg` and pins from the original drawing
 - `npm run screenshots`: take the pictures for `README.md` from the running dev server
@@ -27,9 +28,9 @@ The MVP is an Arduino Uno with LEDs, resistors and buttons. Architecture and roa
 | `src/editor/`   | CodeMirror editor and compile diagnostics                                               |
 | `src/compiler/` | `Compiler` interface and its client                                                     |
 | `server/`       | Local `arduino-cli` compile service, installed into Vite as a plugin                    |
-| `docs/images/`  | Screenshots in `README.md`, made by `scripts/screenshots.ts`                            |
+| `docs/`         | `guide.md` and `setup.md` for users, and `images/`, made by `scripts/screenshots.ts`    |
 | `emulator/`     | Rust wrapper that builds the ESP32 emulator in `src/sim/esp32/`. Rarely changes         |
-| `.tools/`       | Compilers and Rust, about 10 GB. Not in Git                                             |
+| `.tools/`       | Compilers and Rust, about 12 GB. Not in Git                                             |
 | `e2e/`          | Playwright tests. Unit tests sit beside their source as `*.test.ts`                     |
 
 ## Architectural boundaries
@@ -86,8 +87,8 @@ The MVP is an Arduino Uno with LEDs, resistors and buttons. Architecture and roa
 - Logic gets unit tests. Canvas interactions get a Playwright test.
 - Before calling work done, run typecheck, lint, unit tests and e2e, and look at UI changes in a browser.
 - Update `design.md` in the same change when a decision in it changes.
-- `README.md` is for people who browse the repo. When boards, parts or features are added, update its lists there and
-  run `npm run screenshots` while the dev server runs, then look at the pictures in `docs/images/`.
+- `README.md` is for people who browse the repo, so keep it short: details go into `docs/`. When boards, parts or
+  features are added, update its lists there and run `npm run screenshots` while the dev server runs, then look at the pictures in `docs/images/`.
 - Commit or push only when asked. Work on a branch once `main` has its first commit.
 
 ## Gotchas
@@ -104,4 +105,4 @@ The MVP is an Arduino Uno with LEDs, resistors and buttons. Architecture and roa
   of 260 characters, so do not nest it deeper.
 - Each Python program needs a fresh worker: `src/sim/pi/kernel.py` changes Python for good.
 - React's wheel listeners are passive. Zoom needs a native listener.
-- The repo is in a OneDrive folder. If installs fail with `EPERM` or `EBUSY`, pause syncing and retry.
+- If the repo is in a synced folder, such as OneDrive, and installs fail with `EPERM` or `EBUSY`, pause syncing and retry.

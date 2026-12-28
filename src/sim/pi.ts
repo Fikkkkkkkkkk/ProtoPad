@@ -33,7 +33,7 @@ interface Task {
 const SDA = piPin(2);
 const SCL = piPin(3);
 /** Where `server/pyodidePlugin.ts` puts Python. */
-const PYTHON_PATH = '/pyodide/';
+const PYTHON_PATH = `${import.meta.env.BASE_URL}pyodide/`;
 /** Where Raspberry Pi OS keeps Python libraries, which shows in error messages. */
 const LIBRARIES = '/usr/lib/python3/dist-packages';
 

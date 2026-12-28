@@ -22,6 +22,9 @@ export interface Compiler {
 
 export const COMPILE_PATH = '/api/compile';
 
+/** The build that runs without the compile service, for a website. */
+export const DEMO_MODE = 'demo';
+
 /** Boards that run the source code itself, so that there is nothing to compile. */
 const isInterpreted = (board: BoardKind) => board === 'pi';
 
@@ -29,7 +32,31 @@ export const compiler: Compiler = {
   compile: async (source, board, signal) =>
     isInterpreted(board)
       ? { ok: true, program: source }
-      : localCompiler.compile(source, board, signal),
+      : (import.meta.env.MODE === DEMO_MODE ? readyMade : localCompiler).compile(
+          source,
+          board,
+          signal,
+        ),
+};
+
+/** Where the demo has the program of a sketch. Its name is a fingerprint of the exact text. */
+export async function programPath(source: string, board: BoardKind) {
+  const bytes = new TextEncoder().encode(`${board}\n${source}`);
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).slice(0, 16);
+  return `programs/${Array.from(hash, (byte) => byte.toString(16).padStart(2, '0')).join('')}.json`;
+}
+
+/** Looks up what `server/demoPlugin.ts` compiled when the demo was built. */
+const readyMade: Compiler = {
+  compile: async (source, board, signal) => {
+    const path = `${import.meta.env.BASE_URL}${await programPath(source, board)}`;
+    const response = await fetch(path, { signal });
+    // Some servers answer with the start page instead of an error.
+    const body: unknown = response.ok ? await response.json().catch(() => null) : null;
+    if (isCompileResult(body)) return body;
+    if (response.status >= 500) throw new Error('The program could not be loaded. Try again.');
+    throw new Error('The demo cannot compile changed Arduino code. Install ProtoPad to run it.');
+  },
 };
 
 /** Compiles with the local service in `server/`. */

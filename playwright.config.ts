@@ -2,6 +2,8 @@ import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
   testDir: 'e2e',
+  // It has its own build: see `playwright.demo.config.ts`.
+  testIgnore: '**/demo/**',
   fullyParallel: true,
   workers: 2,
   // Edge ships with Windows, so no browser download is needed.

@@ -68,6 +68,34 @@ not affiliated with them or with Fritzing.
 - [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), SIL Open Font License 1.1: see
   `src/fonts/OFL.txt`.
 
+## Emulators
+
+- [avr8js](https://github.com/wokwi/avr8js) and [rp2040js](https://github.com/wokwi/rp2040js), MIT License.
+- [esp32sim](https://github.com/mikroverk/esp32sim), MIT License, and the ESP32's ROM by Espressif, Apache License 2.0.
+  Both licences are in `src/sim/esp32/`.
+
+## Programs in the online demo
+
+The demo comes with the examples as compiled programs. Their sketches are ours, and show in its editor. The rest is
+from these projects, which have the source code and the full licences:
+
+- [Arduino's core for AVR](https://github.com/arduino/ArduinoCore-avr) and
+  [Servo](https://github.com/arduino-libraries/Servo), LGPL 2.1
+- [SD](https://github.com/arduino-libraries/SD), GPL 3.0, only in the data logger
+- [arduino-pico](https://github.com/earlephilhower/arduino-pico) and
+  [arduino-esp32](https://github.com/espressif/arduino-esp32), LGPL 2.1, with the
+  [Pico SDK](https://github.com/raspberrypi/pico-sdk), BSD 3-Clause License, and
+  [ESP-IDF](https://github.com/espressif/esp-idf), Apache License 2.0
+- [Adafruit NeoPixel](https://github.com/adafruit/Adafruit_NeoPixel), LGPL 3.0
+- [Adafruit GFX](https://github.com/adafruit/Adafruit-GFX-Library),
+  [SSD1306](https://github.com/adafruit/Adafruit_SSD1306) and
+  [ILI9341](https://github.com/adafruit/Adafruit_ILI9341), BSD License
+- [Adafruit BusIO](https://github.com/adafruit/Adafruit_BusIO),
+  [DHT](https://github.com/adafruit/DHT-sensor-library) and [HX711](https://github.com/bogde/HX711), MIT License
+- [Adafruit Unified Sensor](https://github.com/adafruit/Adafruit_Sensor), Apache License 2.0
+
+The licences of the JavaScript libraries are in `licenses.md` beside the demo.
+
 ## Python for the Raspberry Pi
 
 - [Pyodide](https://pyodide.org), Mozilla Public License 2.0.
