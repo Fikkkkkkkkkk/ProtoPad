@@ -15,6 +15,8 @@ const SAME_PACKAGE: Partial<Record<BoardKind, BoardKind>> = {
   nano: 'uno',
   mega: 'uno',
   nanoRp2040: 'pico',
+  featherRp2040: 'pico',
+  featherEsp32: 'esp32',
 };
 
 /** Makes arduino-cli keep its files inside ProtoPad. */

@@ -34,6 +34,10 @@ export const DESCRIPTIONS: Record<PartType, Description> = {
     about: 'A small Uno that plugs into a breadboard, with two more analog inputs.',
     tip: '5V pins. A6 and A7 can only be read with analogRead. I2C is on A4 (SDA) and A5 (SCL).',
   },
+  metroMini: {
+    about: 'An Uno by Adafruit, small enough to plug into a breadboard.',
+    tip: '5V pins. Its programs are the same as for an Uno. I2C is on A4 (SDA) and A5 (SCL).',
+  },
   mega: {
     about: 'A large Arduino for projects that need many pins: 54 digital and 16 analog.',
     tip: '5V pins. I2C is on 20 (SDA) and 21 (SCL). Of its serial ports, only Serial works here.',
@@ -46,12 +50,24 @@ export const DESCRIPTIONS: Record<PartType, Description> = {
     about: 'An Arduino in the size of a Nano, with the chip of the Pico.',
     tip: '3.3V pins. In a sketch, write D8, not 8. I2C is on A4 (SDA) and A5 (SCL). Only its pins and serial port work here.',
   },
+  featherRp2040: {
+    about: 'A slim board by Adafruit with the chip of the Pico, for a breadboard.',
+    tip: '3.3V pins. In a sketch, write D5, not 5. I2C is on SDA and SCL. Its colour LED does not work here.',
+  },
   esp32: {
     about: 'A fast board that is popular for connected projects. Runs Arduino sketches here.',
     tip: '3.3V pins. In a sketch, D4 is just 4. I2C is on D21 (SDA) and D22 (SCL).',
   },
+  featherEsp32: {
+    about: 'A slim ESP32 board by Adafruit, for a breadboard.',
+    tip: '3.3V pins. In a sketch, D13 is just 13. I2C is on SDA and SCL. Wi-Fi and its colour LED do not work here.',
+  },
   raspberryPi: {
     about: 'A small computer. Here it runs Python programs that use its pins.',
+    tip: '3.3V pins, and no analog inputs. I2C is on GPIO2 (SDA) and GPIO3 (SCL).',
+  },
+  raspberryPiZero: {
+    about: 'The smallest Raspberry Pi. Runs the same Python programs as the Pi 4.',
     tip: '3.3V pins, and no analog inputs. I2C is on GPIO2 (SDA) and GPIO3 (SCL).',
   },
   breadboard: {
@@ -123,6 +139,14 @@ export const DESCRIPTIONS: Record<PartType, Description> = {
     about: 'Measures temperature with a resistor that changes with heat.',
     tip: 'Select it to set the temperature. OUT goes to an analog pin, and falls as it gets warmer.',
   },
+  tmp36: {
+    about: 'Gives a voltage that rises by 10 mV with every degree. 0.75 V is 25 °C.',
+    tip: 'Connect VOUT to an analog pin. Set the temperature while it is selected.',
+  },
+  soilSensor: {
+    about: 'Tells how wet the soil is. The wetter it is, the higher the voltage.',
+    tip: 'Connect SIG to an analog pin. Set the moisture while it is selected.',
+  },
   gasSensor: {
     about: 'Notices gas and smoke in the air.',
     tip: 'Select it to set the gas. AOUT rises with more gas, and DOUT goes low when there is much.',
@@ -162,6 +186,10 @@ export const DESCRIPTIONS: Record<PartType, Description> = {
   weightSensor: {
     about: 'Weighs up to 5 kg, with a load cell and the HX711 chip that reads it.',
     tip: 'Connect DT and SCK to two digital pins, and set the weight with its slider. A scale of 419.4 in HX711.h gives grams.',
+  },
+  reedSwitch: {
+    about: 'A switch that closes when a magnet is near, as in door alarms.',
+    tip: 'Connect it between a pin and GND, and use INPUT_PULLUP. Set the magnet while it is selected.',
   },
   dht22: {
     about: 'Measures temperature and humidity of the air.',
@@ -204,6 +232,10 @@ export const DESCRIPTIONS: Record<PartType, Description> = {
   colorScreen: {
     about: 'A screen of 240 × 320 pixels in colour, over SPI. Works with Adafruit ILI9341.',
     tip: 'Power LED too, or it stays dark. The SPI pins are 11 and 13 on an Uno, 51 and 52 on a Mega, D23 and D18 on an ESP32, GP19 and GP18 on a Pico (MOSI and SCK).',
+  },
+  shiftRegister: {
+    about: 'Gives you eight more outputs for three pins. Works with shiftOut.',
+    tip: 'DS is data, SHCP the clock and STCP the latch. Connect MR to VCC and OE to GND. Q7S leads to the DS of the next one. For LEDs and relays, not displays.',
   },
   oled: {
     about: 'A sharp little screen of 128 × 64 dots for text and drawings.',

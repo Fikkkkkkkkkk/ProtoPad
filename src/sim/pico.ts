@@ -2,7 +2,7 @@ import { GPIOPinState, I2CMode, Simulator, USBCDC } from 'rp2040js';
 import type { Board, I2cBus, PinInputs, PinLevels, PinSignals, SpiTransfer } from './board';
 import { BOOTROM, callBootrom } from './bootrom';
 import { createMeter } from './meter';
-import { NANO_RP2040_GPIOS, PICO_GPIOS, picoPin } from './pins';
+import { FEATHER_RP2040_GPIOS, NANO_RP2040_GPIOS, PICO_GPIOS, picoPin } from './pins';
 import { pacePio } from './pioPacer';
 
 /**
@@ -34,11 +34,10 @@ const isOutput = (state: GPIOPinState) => isHigh(state) || state === GPIOPinStat
 
 export const createPico = (program: string) =>
   createRp2040(new Map(PICO_GPIOS.map((gpio) => [gpio, picoPin(gpio)])), program);
-export const createNanoRp2040 = (program: string) =>
-  createRp2040(
-    new Map(Object.entries(NANO_RP2040_GPIOS).map(([name, gpio]) => [gpio, name])),
-    program,
-  );
+const createNamed = (gpios: Record<string, number>) => (program: string) =>
+  createRp2040(new Map(Object.entries(gpios).map(([name, gpio]) => [gpio, name])), program);
+export const createNanoRp2040 = createNamed(NANO_RP2040_GPIOS);
+export const createFeatherRp2040 = createNamed(FEATHER_RP2040_GPIOS);
 
 /** Emulates a board with an RP2040, given its pins by GPIO number. The program is its flash, in base64. */
 function createRp2040(names: Map<number, string>, program: string): Board {

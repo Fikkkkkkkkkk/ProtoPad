@@ -35,6 +35,12 @@ export const NANO_RP2040: LargeBoard = {
   fqbn: 'rp2040:rp2040:arduino_nano_connect',
 };
 
+export const FEATHER_RP2040: LargeBoard = {
+  ...PICO,
+  kind: 'featherRp2040',
+  fqbn: 'rp2040:rp2040:adafruit_feather',
+};
+
 /** The parts of the ESP32's flash, by address. The first finds and starts the last. */
 const ESP32_FLASH = [
   [0x1000, 'sketch.ino.bootloader.bin'],
@@ -60,6 +66,19 @@ export const ESP32: LargeBoard = {
     for (const { at, data } of parts) data.copy(flash, at);
     return flash;
   },
+};
+
+export const FEATHER_ESP32: LargeBoard = {
+  ...ESP32,
+  kind: 'featherEsp32',
+  fqbn: 'esp32:esp32:adafruit_feather_esp32_v2',
+  // The emulated chip has 4 MB of flash, not 8, and no extra memory.
+  properties: [
+    ...(ESP32.properties ?? []),
+    'build.flash_size=4MB',
+    'build.partitions=default',
+    'build.defines=',
+  ],
 };
 
 /** The first build also compiles the board's whole core, which takes minutes. */

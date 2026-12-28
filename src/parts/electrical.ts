@@ -3,7 +3,7 @@ import type { DeviceWiring, PinSource } from '../sim/devices';
 import { connect, type Divider, type Level, type Pin, type Resistor, solve } from '../sim/netlist';
 import type { Circuit } from '../store/circuit';
 import { plugsOf } from './plugging';
-import { type PartState, partDef, settingsOf } from './registry';
+import { boardOf, type PartState, partDef, settingsOf } from './registry';
 
 export interface RunningBoard {
   id: string;
@@ -15,6 +15,19 @@ type PinPair = [Pin, Pin];
 /** How the user has set each part, by part id. Parts that were never touched are left out. */
 export type Controls = Record<string, PartState>;
 
+/** The voltage of the board's supply that a part's VCC is wired to. */
+function supplyVolts(parts: Circuit['parts'], wires: PinPair[], partId: string) {
+  const board = boardOf(parts);
+  if (!board) return 5;
+  const { supplies = {}, board: { volts = 3.3 } = {} } = partDef(board.type);
+  const { netOf } = connect(wires, []);
+  const net = netOf({ partId, pin: 'VCC' });
+  const supply = Object.entries(supplies).find(
+    ([pin, level]) => level > 0 && netOf({ partId: board.id, pin }) === net,
+  );
+  return volts * (supply?.[1] ?? 1);
+}
+
 /** Everything that joins pins, given how the user has set the parts. */
 export function connectionsOf({ parts, wires }: Circuit, controls: Controls) {
   const wirePairs = [
@@ -24,7 +37,7 @@ export function connectionsOf({ parts, wires }: Circuit, controls: Controls) {
   const resistors: Resistor[] = [];
   const dividers: Divider[] = [];
   for (const { id: partId, type, ohms } of parts) {
-    const { resistance, contacts, dividers: dividersOf } = partDef(type);
+    const { resistance, contacts } = partDef(type);
     const state = controls[partId] ?? {};
     const pair = ([a, b]: [string, string]): PinPair => [
       { partId, pin: a },
@@ -34,8 +47,20 @@ export function connectionsOf({ parts, wires }: Circuit, controls: Controls) {
       resistors.push({ ends: pair(resistance.pins), ohms: ohms ?? resistance.ohms });
     }
     wirePairs.push(...(contacts?.(state) ?? []).map(pair));
-    for (const { ends, tap, position } of dividersOf?.(state) ?? []) {
-      dividers.push({ ends: pair(ends), tap: { partId, pin: tap }, position });
+  }
+  for (const { id: partId, type } of parts) {
+    const volts = () => supplyVolts(parts, wirePairs, partId);
+    for (const { ends, tap, position } of partDef(type).dividers?.(controls[partId] ?? {}, volts) ??
+      []) {
+      const [from, to] = ends;
+      dividers.push({
+        ends: [
+          { partId, pin: from },
+          { partId, pin: to },
+        ],
+        tap: { partId, pin: tap },
+        position,
+      });
     }
   }
   return { wires: wirePairs, resistors, dividers };

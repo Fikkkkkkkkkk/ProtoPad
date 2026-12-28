@@ -1,0 +1,24 @@
+{
+  "repository": "fritzing/fritzing-parts",
+  "commit": "27535f2fd02097be9bed229b75aa8e9be282a4a0",
+  "file": "svg/core/breadboard/74HC595.svg",
+  "unitsPerPitch": 7.2,
+  "connectors": {
+    "connector0": "Q1",
+    "connector1": "Q2",
+    "connector2": "Q3",
+    "connector3": "Q4",
+    "connector4": "Q5",
+    "connector5": "Q6",
+    "connector6": "Q7",
+    "connector7": "GND",
+    "connector8": "Q7S",
+    "connector9": "MR",
+    "connector10": "SHCP",
+    "connector11": "STCP",
+    "connector12": "OE",
+    "connector13": "DS",
+    "connector14": "Q0",
+    "connector15": "VCC"
+  }
+}

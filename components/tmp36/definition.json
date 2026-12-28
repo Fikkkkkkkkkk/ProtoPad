@@ -1,0 +1,16 @@
+{
+  "name": "Temperature sensor (TMP36)",
+  "category": "Sensors",
+  "size": {
+    "width": 4,
+    "height": 5
+  },
+  "pins": [
+    { "name": "VCC", "type": "power", "x": 1, "y": 5 },
+    { "name": "VOUT", "type": "analog", "x": 2, "y": 5 },
+    { "name": "GND", "type": "ground", "x": 3, "y": 5 }
+  ],
+  "electrical": {
+    "model": "module"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "Soil moisture sensor",
+  "category": "Sensors",
+  "size": {
+    "width": 10,
+    "height": 25
+  },
+  "pins": [
+    { "name": "VCC", "type": "power", "x": 4, "y": 3 },
+    { "name": "GND", "type": "ground", "x": 5, "y": 3 },
+    { "name": "SIG", "type": "analog", "x": 6, "y": 3 }
+  ],
+  "electrical": {
+    "model": "module"
+  }
+}

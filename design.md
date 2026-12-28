@@ -72,12 +72,11 @@ A part that has a folder in `components/` is described by files instead of code:
 The script opens the original in a browser, as only that knows where shapes end up. It finds the connectors,
 moves and scales the drawing so that each is on a whole grid step, removes what is not needed, and stops if a pin
 does not fit. `src/parts/componentElement.ts` turns the files into a custom element, and `component()` in the
-registry turns the electrical model (`board`, `led`, `switch` or `holes`) into behaviour.
+registry turns the electrical model (`board`, `led`, `switch` or `holes`) into behaviour. A `module` says in the registry what it does.
 
 - The Uno's header from SCL to pin 8 is 1 mm off the 2.54 mm grid in reality. Ours is moved onto it, so that
   every pin follows the same rule.
-- So far these are the Uno, the 5 mm LED, the tactile pushbutton, the breadboard, the Raspberry Pi 4 and the
-  Pico. Other parts still use Wokwi's elements. The Pico is Raspberry Pi's own drawing, as neither Fritzing's nor
+- Parts without a folder there use Wokwi's elements. The Pico is Raspberry Pi's own drawing, as neither Fritzing's nor
   Adafruit's library has one. They also lack the Pico W, Pi 5 and Pi Zero 2 W.
 - The holes of the breadboard's rails are also moved by 1 mm, to be in line with the columns.
 - We chose files over code so that adding a part needs little more than data. The registry keeps what data cannot
@@ -201,6 +200,10 @@ checker then asks for its emulator in the worker and its compiler in `server/com
 The Nano RP2040 Connect is the same chip with other names for its pins. Its Wi-Fi chip, sensors and the RGB LED and
 analog inputs behind them are not simulated.
 
+The Feather RP2040 also only has other names. The Metro Mini has the Uno's chip and pins, so it is the board kind `uno`,
+and the Pi Zero is the kind `pi`. The Feather ESP32 V2 has 8 MB of flash and extra memory in reality. Its sketches are
+compiled for 4 MB and without it, which is what the emulator has.
+
 **ESP32 (`src/sim/esp32.ts`):**
 
 - The emulator is `esp32sim` (MIT), written in Rust and built to WebAssembly. `emulator/` wraps the parts we
@@ -267,7 +270,7 @@ type FromWorker =
 
 **Sensors:** what one measures is set with sliders, which the bar below the canvas shows while the sensor is
 selected. The registry lists them as `settings`. Like the position of a knob, they are not saved with the project.
-The sensors for light, gas, flame, presence and tilt, and the NTC, are only voltage dividers and switches, so they
+The sensors for light, gas, flame, presence, tilt, soil and magnets, the NTC and the TMP36 are only voltage dividers and switches, so they
 need nothing in the worker. The sound and heartbeat sensors (`src/sim/waves.ts`) put out a wave, so they drive their
 pin with a share of the supply voltage, again and again. A sound is always a tone of 440 Hz, and its loudness sets
 how far it swings. Their digital output stays high while it is loud, where a real one would flicker with the wave.
@@ -286,6 +289,15 @@ The keypad (`src/sim/keypad.ts`) is in the worker, because programs scan it with
 - The stepper motor (`src/sim/stepper.ts`) takes power straight from the pins, as no driver has a drawing yet.
 - A relay is a part with a `coil`: `solveCircuit` finds the levels, moves the contacts, and repeats until it settles.
 - Real relays and motors need more current than a pin gives. Current is not simulated, so their cards say it.
+
+**Shift register (`src/sim/shiftRegister.ts`):**
+
+- The 74HC595 is in the worker, as programs send its bits within microseconds. Its state has `switches`, which the store
+  puts where the user's settings of other parts are. Its `contacts` then join each output to VCC or GND.
+- So its outputs change with the screen, not with the program. That is too slow for digits that take turns, or for parts
+  that need exact signals.
+- Several in a row work like colour lights: all read the first one's data pin and skip the bits of those before.
+- Without a wire at MR or OE it works anyway. A real one then does as it likes, so its card says to connect them.
 
 **Remote, weight and colour screen:**
 

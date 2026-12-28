@@ -1,13 +1,29 @@
+import featherEsp32Art from '../../components/adafruit-feather-esp32-v2/visual.svg?raw';
+import featherRp2040Art from '../../components/adafruit-feather-rp2040/visual.svg?raw';
+import metroMiniArt from '../../components/adafruit-metro-mini/visual.svg?raw';
 import unoArt from '../../components/arduino-uno/visual.svg?raw';
 import breadboardArt from '../../components/half-breadboard/visual.svg?raw';
 import ledArt from '../../components/led-5mm/visual.svg?raw';
 import raspberryPiArt from '../../components/raspberry-pi-4b/visual.svg?raw';
 import picoArt from '../../components/raspberry-pi-pico/visual.svg?raw';
+import raspberryPiZeroArt from '../../components/raspberry-pi-zero/visual.svg?raw';
+import reedSwitchArt from '../../components/reed-switch/visual.svg?raw';
+import shiftRegisterArt from '../../components/shift-register-74hc595/visual.svg?raw';
+import soilSensorArt from '../../components/soil-moisture-sensor/visual.svg?raw';
 import pushbuttonArt from '../../components/tactile-pushbutton/visual.svg?raw';
+import tmp36Art from '../../components/tmp36/visual.svg?raw';
 import { COMPONENTS, type ComponentDefinition, type ComponentId, tagOf } from './components';
 import { GRID } from './grid';
 
 const ART: Record<ComponentId, string> = {
+  'adafruit-feather-esp32-v2': featherEsp32Art,
+  'adafruit-feather-rp2040': featherRp2040Art,
+  'adafruit-metro-mini': metroMiniArt,
+  'raspberry-pi-zero': raspberryPiZeroArt,
+  'reed-switch': reedSwitchArt,
+  'shift-register-74hc595': shiftRegisterArt,
+  'soil-moisture-sensor': soilSensorArt,
+  tmp36: tmp36Art,
   'arduino-uno': unoArt,
   'half-breadboard': breadboardArt,
   'led-5mm': ledArt,

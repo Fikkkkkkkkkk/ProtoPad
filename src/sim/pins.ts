@@ -62,6 +62,32 @@ export const NANO_RP2040_GPIOS: Record<string, number> = {
 };
 export const NANO_RP2040_PINS = Object.keys(NANO_RP2040_GPIOS);
 
+/** Pins of Adafruit's Feather RP2040, by GPIO number. */
+export const FEATHER_RP2040_GPIOS: Record<string, number> = {
+  TX: 0,
+  RX: 1,
+  SDA: 2,
+  SCL: 3,
+  D4: 6,
+  D5: 7,
+  D6: 8,
+  D9: 9,
+  D10: 10,
+  D11: 11,
+  D12: 12,
+  D13: 13,
+  SCK: 18,
+  MOSI: 19,
+  MISO: 20,
+  D24: 24,
+  D25: 25,
+  A0: 26,
+  A1: 27,
+  A2: 28,
+  A3: 29,
+};
+export const FEATHER_RP2040_PINS = Object.keys(FEATHER_RP2040_GPIOS);
+
 /** Pins of the ESP32 DevKit V1 that a program can use: their names on the board and GPIO numbers. */
 export const ESP32_GPIOS: Record<string, number> = {
   ...Object.fromEntries(
@@ -78,6 +104,32 @@ export const ESP32_GPIOS: Record<string, number> = {
   VN: 39,
 };
 export const ESP32_PINS = Object.keys(ESP32_GPIOS);
+
+/** Pins of Adafruit's Feather ESP32 V2, by GPIO number. */
+export const FEATHER_ESP32_GPIOS: Record<string, number> = {
+  A5: 4,
+  SCK: 5,
+  RX: 7,
+  TX: 8,
+  D12: 12,
+  D13: 13,
+  D14: 14,
+  D15: 15,
+  MOSI: 19,
+  SCL: 20,
+  MISO: 21,
+  SDA: 22,
+  A1: 25,
+  A0: 26,
+  D27: 27,
+  D32: 32,
+  D33: 33,
+  A2: 34,
+  A4: 36,
+  D37: 37,
+  A3: 39,
+};
+export const FEATHER_ESP32_PINS = Object.keys(FEATHER_ESP32_GPIOS);
 
 /** Raspberry Pi pins that a program can control, by GPIO number. */
 export const PI_GPIOS = Array.from({ length: 28 }, (_, i) => i);

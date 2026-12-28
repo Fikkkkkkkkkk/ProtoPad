@@ -72,6 +72,12 @@ real parts, such as `Servo`, `Adafruit_NeoPixel` or `IRremote`, work here too.
     <td colspan="2">The multimeter: this LED takes 2 V, and its resistor the rest</td>
   </tr>
   <tr>
+    <td colspan="2"><img src="docs/images/shift.png" alt="Eight LEDs on a 74HC595 shift register and an Adafruit Metro Mini"></td>
+  </tr>
+  <tr>
+    <td colspan="2">A running light: a shift register controls eight LEDs with three pins</td>
+  </tr>
+  <tr>
     <td colspan="2"><img src="docs/images/graph.png" alt="Two sensors on an Arduino Uno. The serial monitor draws the heartbeat and two claps as lines"></td>
   </tr>
   <tr>
@@ -84,20 +90,23 @@ real parts, such as `Servo`, `Adafruit_NeoPixel` or `IRremote`, work here too.
 | Board                       | Program in  | How it runs                                                    |
 | --------------------------- | ----------- | -------------------------------------------------------------- |
 | Arduino Uno, Nano and Mega  | Arduino C++ | Emulated with [avr8js](https://github.com/wokwi/avr8js)        |
+| Adafruit Metro Mini         | Arduino C++ | The same as an Uno                                             |
 | Raspberry Pi Pico           | Arduino C++ | Emulated with [rp2040js](https://github.com/wokwi/rp2040js)    |
 | Arduino Nano RP2040 Connect | Arduino C++ | Emulated with rp2040js, without its Wi-Fi and built-in sensors |
+| Adafruit Feather RP2040     | Arduino C++ | Emulated with rp2040js, without its colour LED                 |
 | ESP32                       | Arduino C++ | Emulated with esp32sim, without Wi-Fi and Bluetooth            |
-| Raspberry Pi 4              | Python      | Python runs in the browser on virtual pins, without Linux      |
+| Adafruit Feather ESP32 V2   | Arduino C++ | The same, without its colour LED and with 4 MB of memory       |
+| Raspberry Pi 4 and Zero     | Python      | Python runs in the browser on virtual pins, without Linux      |
 
 ## Parts
 
-| Kind     | Parts                                                                                                                                                                                                         |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Lights   | LEDs in five colours, RGB LED, 7-segment digit, LED bar, and WS2812 colour lights: single, strip, ring and matrix                                                                                             |
-| Controls | Buttons, slide switch, DIP switch, rotary knob, keypad, infrared remote, telephone dial, potentiometers, joystick                                                                                             |
-| Sensors  | Light, temperature (NTC), temperature and humidity (DHT22), gas, flame, presence, tilt, sound (two sizes), heartbeat, distance (HC-SR04), infrared receiver, weight (HX711), motion (MPU6050), clock (DS1307) |
-| Outputs  | Servo, stepper motor, relay, buzzer, LCD 16×2 and 20×4, OLED display, colour screen (ILI9341), microSD card                                                                                                   |
-| Others   | Breadboard, resistors of any value                                                                                                                                                                            |
+| Kind     | Parts                                                                                                                                                                                                                                                        |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Lights   | LEDs in five colours, RGB LED, 7-segment digit, LED bar, and WS2812 colour lights: single, strip, ring and matrix                                                                                                                                            |
+| Controls | Buttons, slide switch, DIP switch, rotary knob, keypad, infrared remote, telephone dial, potentiometers, joystick                                                                                                                                            |
+| Sensors  | Light, temperature (NTC and TMP36), soil moisture, magnet (reed switch), temperature and humidity (DHT22), gas, flame, presence, tilt, sound (two sizes), heartbeat, distance (HC-SR04), infrared receiver, weight (HX711), motion (MPU6050), clock (DS1307) |
+| Outputs  | Servo, stepper motor, relay, shift register (74HC595), buzzer, LCD 16×2 and 20×4, OLED display, colour screen (ILI9341), microSD card                                                                                                                        |
+| Others   | Breadboard, resistors of any value                                                                                                                                                                                                                           |
 
 **What it is not:** ProtoPad simulates logic levels, timing and simple voltages. Of current it knows only
 how much an LED roughly gets. It does not notice when a motor needs more power than a pin can give, and its warnings about wiring do not cover every mistake.
@@ -105,7 +114,7 @@ how much an LED roughly gets. It does not notice when a motor needs more power t
 ## Setup
 
 ProtoPad runs on your own computer, and has only been tried on Windows with Microsoft Edge. You need Node.js 24 and
-Arduino's command-line tools, which compile the sketches. For the Raspberry Pi 4, Node.js is enough.
+Arduino's command-line tools, which compile the sketches. For the Raspberry Pis, Node.js is enough.
 
 ```powershell
 winget install ArduinoSA.CLI
@@ -116,7 +125,7 @@ a copy in `.tools\bin`.
 
 The compilers go into `.tools` in this folder, which Git ignores. Each board has its own folder there. Run
 the commands below in a new terminal in this folder, and close it afterwards, as they change where
-`arduino-cli` keeps its files. The first ones are for the Uno, Nano and Mega, and for the
+`arduino-cli` keeps its files. The first ones are for the Uno, Nano, Mega and Metro Mini, and for the
 libraries for servos, displays, lights and sensors:
 
 ```powershell
@@ -145,7 +154,7 @@ writes it to a file ending in `.protopad.json` among your downloads, and **Open*
 **Open** or an example replaces a project with changes that are in no file, ProtoPad asks. **Examples** has a blinking
 LED for four of the boards, a button that controls an LED, four circuits with sensors, one of them with a
 display, a ring of colour lights with a knob, a kitchen scale with a remote and a colour screen, a servo with a knob, a
-keypad lock, a reaction game, a data logger with a memory card, a clap switch, a heart monitor, a telephone dial and a graph of two sensors. To change what a sensor measures, click it and move its slider.
+keypad lock, a reaction game, a data logger with a memory card, a clap switch, a heart monitor, a telephone dial, a graph of two sensors and a running light. To change what a sensor measures, click it and move its slider.
 
 ## The multimeter
 
@@ -167,13 +176,14 @@ name to hide its line. It shows up to six lines, which share one scale.
 
 All of them can share the same two pins, as each has its own address:
 
-| Board          | SDA (`Data` on the OLED) | SCL (`Clk` on the OLED) |
-| -------------- | ------------------------ | ----------------------- |
-| Uno, Nanos     | A4                       | A5                      |
-| Mega           | 20                       | 21                      |
-| Pico           | GP4                      | GP5                     |
-| ESP32          | D21                      | D22                     |
-| Raspberry Pi 4 | GPIO2                    | GPIO3                   |
+| Board                  | SDA (`Data` on the OLED) | SCL (`Clk` on the OLED) |
+| ---------------------- | ------------------------ | ----------------------- |
+| Uno, Nanos, Metro Mini | A4                       | A5                      |
+| Feathers               | SDA                      | SCL                     |
+| Mega                   | 20                       | 21                      |
+| Pico                   | GP4                      | GP5                     |
+| ESP32                  | D21                      | D22                     |
+| Raspberry Pis          | GPIO2                    | GPIO3                   |
 
 | Part                                                 | Address |
 | ---------------------------------------------------- | ------- |
@@ -191,19 +201,29 @@ displays. It has none for the colour lights either, whose signal is too fast for
 Both use SPI, and can share its pins. On the card, `DI` is `MOSI` and `DO` is `MISO`. Their other pins, CS, D/C and
 RST, can go to any digital pins. Power the screen's `LED` too, or it stays dark.
 
-| Board      | `MOSI` | `SCK` | `MISO`, for the card |
-| ---------- | ------ | ----- | -------------------- |
-| Uno, Nanos | 11     | 13    | 12                   |
-| Mega       | 51     | 52    | 50                   |
-| Pico       | GP19   | GP18  | GP16                 |
-| ESP32      | D23    | D18   | D19                  |
+| Board                  | `MOSI` | `SCK` | `MISO`, for the card |
+| ---------------------- | ------ | ----- | -------------------- |
+| Uno, Nanos, Metro Mini | 11     | 13    | 12                   |
+| Feathers               | MOSI   | SCK   | MISO                 |
+| Mega                   | 51     | 52    | 50                   |
+| Pico                   | GP19   | GP18  | GP16                 |
+| ESP32                  | D23    | D18   | D19                  |
 
-They do not work with the Raspberry Pi 4, whose Python has no library for them here.
+They do not work with the Raspberry Pis, whose Python has no library for them here.
 
 The card holds 32 MB and works with the `SD` library. Click it to read its files, to put your own files on it, or
 to download them. File names on it have at most 8 letters and an extension of 3, so longer ones are cut. It keeps them after **Stop**, but not
 after you reload the page or open another project, and they are not saved with the project. On the ESP32, `FILE_WRITE`
 starts a file anew, as on a real one. Use `FILE_APPEND` to add to it.
+
+## The shift register
+
+A 74HC595 gives you eight outputs for three pins. Connect `DS` to the data pin, `SHCP` to the clock and `STCP` to the
+latch, `MR` to VCC and `OE` to GND. `shiftOut` and `SPI.transfer` both work. For more outputs, lead `Q7S` to the `DS`
+of the next one and give both the same clock and latch.
+
+Its outputs follow the screen, about 60 times a second. That is enough for LEDs and relays, but not for a display, a
+servo or digits that take turns.
 
 ## Remote and weight sensor
 
@@ -215,7 +235,7 @@ only read the weight while `IrReceiver.isIdle()`, as the example does.
 
 ## Other boards
 
-### Raspberry Pi Pico
+### Raspberry Pi Pico, Nano RP2040 Connect and Feather RP2040
 
 This package takes about 1.5 GB:
 
@@ -229,7 +249,7 @@ arduino-cli core install rp2040:rp2040 --additional-urls $index
 The first sketch takes about 2 minutes to compile, the first after a restart about 35 seconds, and later
 ones about 3 seconds.
 
-### ESP32
+### ESP32 and Feather ESP32 V2
 
 This package is a download of 2.4 GB and takes about 8 GB:
 
@@ -255,7 +275,7 @@ The emulator in `src/sim/esp32` is ready to use. To change it, install Rust in `
 [rustup](https://rustup.rs) with the target `wasm32-unknown-unknown`. Then `node emulator/build.mjs`
 builds it in about 3 minutes.
 
-### Raspberry Pi 4
+### Raspberry Pi 4 and Zero
 
 This needs no setup, as `npm install` brings Python along. Programs can use `gpiozero`, `RPi.GPIO` and most
 of Python itself, and `print` and `input` use the serial monitor. There is no Linux: no terminal, `apt`,
@@ -273,5 +293,6 @@ explains how it works and why. `npm run screenshots` takes the pictures above ag
 ## Credits
 
 The drawings of the parts come from [Fritzing](https://github.com/fritzing/fritzing-parts),
+[Adafruit](https://github.com/adafruit/Fritzing-Library),
 [Wokwi](https://github.com/wokwi/wokwi-elements) and Raspberry Pi. [CREDITS.md](CREDITS.md) lists everything that
-ProtoPad uses, with its licences. ProtoPad is not affiliated with Arduino, Raspberry Pi or Espressif.
+ProtoPad uses, with its licences. ProtoPad is not affiliated with Arduino, Adafruit, Raspberry Pi or Espressif.

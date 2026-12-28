@@ -12,6 +12,7 @@ import { createPixels } from './pixels';
 import { createClock, createMotionSensor } from './registerParts';
 import { createSdCard } from './sdCard';
 import { createDht, createSonar } from './sensors';
+import { createShiftRegister } from './shiftRegister';
 import { createSignalMeter } from './signalMeter';
 import { createSpiWires } from './spiWires';
 import { createStepper } from './stepper';
@@ -43,7 +44,8 @@ export type DeviceKind =
   | 'smallMicrophone'
   | 'bigMicrophone'
   | 'pulseSensor'
-  | 'dialer';
+  | 'dialer'
+  | 'shiftRegister';
 
 /** What parts keep without power, by part id. */
 export type Memories = Record<string, Sectors>;
@@ -65,6 +67,8 @@ export type DeviceState =
   | { kind: 'stepper'; angle: number }
   /** As 0xRRGGBB. Empty while they have no power. */
   | { kind: 'pixels'; colors: number[] }
+  /** What it does to the part's `contacts`, as the user does with `controls`. */
+  | { kind: 'shiftRegister'; switches: Record<string, number> }
   | LcdState
   | OledState
   | ColorScreenState;
@@ -146,8 +150,10 @@ export interface SpiPart {
   sck: string;
   mosi: string;
   miso: string;
-  /** The part only listens while this is low. */
-  cs: string;
+  /** The part only listens while this is low. Without it, it always does. */
+  cs?: string;
+  /** Whether it follows the wires itself, bit by bit, if a program sets the pins without the SPI hardware. */
+  isBitwise?: boolean;
   isOn: () => boolean;
   /** Takes a byte, and gives the one that the part sends in the meantime. */
   transfer: (byte: number) => number;
@@ -265,7 +271,7 @@ export function createDevices(
     };
     const device = CREATE[first.kind](io);
     const listen = device.i2c ? createI2cWires(device.i2c, io) : null;
-    const spiWires = device.spi ? createSpiWires(device.spi) : null;
+    const spiWires = device.spi && !device.spi.isBitwise ? createSpiWires(device.spi) : null;
     return { wiring: first, device, driven, listen, spiWires };
   };
 
@@ -273,23 +279,23 @@ export function createDevices(
    * The SPI parts that listen now. Found when a pin changes and not for each byte, as a screen gets a
    * million of them in a second.
    */
-  let selected: { wiring: DeviceWiring; spi: SpiPart; spiWires: NonNullable<Entry['spiWires']> }[] =
-    [];
+  let selected: { wiring: DeviceWiring; spi: SpiPart; spiWires: Entry['spiWires'] }[] = [];
   const select = () => {
     selected = [];
     for (const { wiring, device, spiWires } of devices.values()) {
-      if (!device.spi || !spiWires) continue;
-      const source = wiring.pins[device.spi.cs] ?? null;
+      if (!device.spi) continue;
+      const { cs } = device.spi;
+      const source = cs === undefined ? 0 : (wiring.pins[cs] ?? null);
       const isSelected = typeof source === 'string' ? board.isLow(source) : source === 0;
       if (isSelected && device.spi.isOn()) selected.push({ wiring, spi: device.spi, spiWires });
-      else spiWires.reset();
+      else spiWires?.reset();
     }
   };
   board.setSpi((wires, byte) => {
     let answer = 0xff;
     for (const { wiring, spi, spiWires } of selected) {
       if (wiring.pins[spi.sck] !== wires.sck || wiring.pins[spi.mosi] !== wires.mosi) continue;
-      spiWires.reset();
+      spiWires?.reset();
       const sent = spi.transfer(byte);
       if (wiring.pins[spi.miso] === wires.miso) answer &= sent;
     }
@@ -303,7 +309,7 @@ export function createDevices(
       listen?.();
     }
     select();
-    for (const { wiring, spiWires } of selected) spiWires.update(isHighAt(wiring));
+    for (const { wiring, spiWires } of selected) spiWires?.update(isHighAt(wiring));
   });
 
   board.onMessage?.((pin, bits) => {
@@ -396,6 +402,7 @@ const CREATE: Record<DeviceKind, (io: DeviceIo) => Device> = {
   bigMicrophone: createMicrophone(2),
   pulseSensor: createPulseSensor,
   dialer: createDialer,
+  shiftRegister: createShiftRegister,
 };
 
 /** Pulse lengths in microseconds at 0 and 180 degrees, as Arduino's Servo library sends them. */

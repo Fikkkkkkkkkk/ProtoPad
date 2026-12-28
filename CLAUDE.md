@@ -51,6 +51,7 @@ The MVP is an Arduino Uno with LEDs, resistors and buttons. Architecture and roa
 - For Raspberry Pi boards, use `fritzing/fritzing-parts` or `adafruit/Fritzing-Library`, not Wokwi. As of December
   2026 neither has a Pico, Pico W, Pi 5 or Pi Zero 2 W. Fritzing's `controller_pico` is another product.
   Our Pico comes from Raspberry Pi's own download, whose terms are in `CREDITS.md`.
+- Adafruit's parts are zip files (`.fzpz`). Put their breadboard drawing into the component's folder as `original.svg`.
 - The canvas has 10 px per 2.54 mm (`GRID` in `src/parts/grid.ts`). Every pin of a component is on a whole step of
   that grid, and `npm run normalize` fails if one is not.
 - To add a component: write `source.json` (file, commit, scale, connector names) and `definition.json` (name,
@@ -96,7 +97,7 @@ The MVP is an Arduino Uno with LEDs, resistors and buttons. Architecture and roa
 - If the dev page goes blank with "does not provide an export" after a save, but the build passes,
   Vite cached a half-written file. Restart the dev server.
 - `vite.config.ts` loads `server/`, so imports there need their `.ts` extension.
-- `card`, `editor`, `examples`, `sensors`, `displays`, `lights`, `mega`, `graph`, `multimeter` and `screen` in `e2e/` compile for real and need `arduino-cli` with `arduino:avr` and
+- `card`, `editor`, `examples`, `sensors`, `displays`, `lights`, `mega`, `graph`, `moreParts`, `multimeter` and `screen` in `e2e/` compile for real and need `arduino-cli` with `arduino:avr` and
   the libraries in `README.md`.
   Other tests use the ready-made programs in `src/sim/*.fixture.ts`.
 - Everything ProtoPad needs stays inside this folder, in `.tools/`. Paths there are close to Windows' limit

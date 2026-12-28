@@ -5,6 +5,8 @@ import { KEYPAD_KEYS, KEYPAD_PINS } from '../sim/keypad';
 import type { Level } from '../sim/netlist';
 import {
   ESP32_PINS,
+  FEATHER_ESP32_PINS,
+  FEATHER_RP2040_PINS,
   MEGA_PINS,
   NANO_PINS,
   NANO_RP2040_PINS,
@@ -81,7 +83,11 @@ export interface PartDef {
   /** Pairs of pins that the part joins in its current state. */
   contacts?: (state: PartState) => [string, string][];
   /** Resistances between two ends, each with a tap somewhere from the first end (0) to the second (1). */
-  dividers?: (state: PartState) => { ends: [string, string]; tap: string; position: number }[];
+  dividers?: (
+    state: PartState,
+    /** The voltage of its supply, for sensors whose output does not depend on it. */
+    supplyVolts: () => number,
+  ) => { ends: [string, string]; tap: string; position: number }[];
   /** Whether the part's pins are holes that the legs of other parts plug into. */
   holes?: boolean;
   /** Simulates the part from the exact signals at these pins, instead of only their levels. */
@@ -175,6 +181,8 @@ function component(id: ComponentId, label?: string) {
           brightness: litThrough(level, ohms, electrical.anode, electrical.cathode),
         }),
       } satisfies PartDef;
+    case 'module':
+      return base;
     case 'holes':
       return { ...base, holes: true } satisfies PartDef;
     case 'switch':
@@ -258,7 +266,11 @@ function lcdFont(custom: number[]) {
 
 const SEGMENTS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'DP'];
 const BARS = Array.from({ length: 10 }, (_, i) => i + 1);
+const REGISTER_OUTPUTS = Array.from({ length: 8 }, (_, i) => `Q${i}`);
 const DIP_SWITCHES = Array.from({ length: 8 }, (_, i) => i + 1);
+
+/** What a TMP36 puts out, in volts. */
+const tmp36Volts = (celsius: number) => 0.5 + celsius / 100;
 
 const ARDUINO_SUPPLIES = { GND: 0, '5V': 1, '3.3V': 0.66 };
 const ARDUINO_LAMPS: PartDef['visual'] = (level) => ({
@@ -350,6 +362,10 @@ const DEFINITIONS = {
     supplies: ARDUINO_SUPPLIES,
     visual: ARDUINO_LAMPS,
   },
+  metroMini: {
+    ...component('adafruit-metro-mini'),
+    board: { kind: 'uno', pins: UNO_PINS, volts: 5 },
+  },
   mega: {
     label: 'Arduino Mega',
     category: 'Boards',
@@ -391,6 +407,15 @@ const DEFINITIONS = {
       ledBuiltIn: (level('D13') ?? 0) > 0,
     }),
   },
+  featherRp2040: {
+    ...component('adafruit-feather-rp2040'),
+    board: {
+      kind: 'featherRp2040',
+      pins: FEATHER_RP2040_PINS,
+      fiveVolts: ['USB'],
+      compileNote: 'The first time takes about 2 minutes.',
+    },
+  },
   esp32: {
     label: 'ESP32',
     category: 'Boards',
@@ -405,9 +430,28 @@ const DEFINITIONS = {
     supplies: { GND: 0, '3V3': 1, VIN: 1 },
     visual: (level) => ({ led1: (level('D2') ?? 0) > 0 }),
   },
+  featherEsp32: {
+    ...component('adafruit-feather-esp32-v2'),
+    board: {
+      kind: 'featherEsp32',
+      pins: FEATHER_ESP32_PINS,
+      fiveVolts: ['USB'],
+      compileNote: 'The first time takes about 2 minutes, later ones about 20 seconds.',
+    },
+  },
   raspberryPi: {
     // 5V counts as 3.3V in its supplies, as for the Pico.
     ...component('raspberry-pi-4b'),
+    board: {
+      kind: 'pi',
+      pins: PI_PINS,
+      fiveVolts: ['5V'],
+      language: 'python',
+      isSlowToStart: true,
+    },
+  },
+  raspberryPiZero: {
+    ...component('raspberry-pi-zero'),
     board: {
       kind: 'pi',
       pins: PI_PINS,
@@ -664,6 +708,35 @@ const DEFINITIONS = {
       { ends: ['GND', 'VCC'], tap: 'OUT', position: thermistorPosition(temperature) },
     ],
   },
+  tmp36: {
+    ...component('tmp36'),
+    power: VCC_GND,
+    settings: [
+      {
+        name: 'temperature',
+        label: 'Temperature',
+        unit: '°C',
+        min: -40,
+        max: 125,
+        step: 1,
+        initial: 24,
+      },
+    ],
+    dividers: ({ temperature = 24 }, supplyVolts) => [
+      { ends: ['GND', 'VCC'], tap: 'VOUT', position: tmp36Volts(temperature) / supplyVolts() },
+    ],
+  },
+  soilSensor: {
+    ...component('soil-moisture-sensor'),
+    power: VCC_GND,
+    settings: [
+      { name: 'moisture', label: 'Moisture', unit: '%', min: 0, max: 100, step: 1, initial: 30 },
+    ],
+    // Its transistor keeps a part of the voltage, so that even in water it gives about 880 of 1023.
+    dividers: ({ moisture = 30 }) => [
+      { ends: ['GND', 'VCC'], tap: 'SIG', position: 0.86 * (moisture / 100) },
+    ],
+  },
   gasSensor: {
     label: 'Gas sensor',
     category: 'Sensors',
@@ -740,6 +813,11 @@ const DEFINITIONS = {
     power: VCC_GND,
     settings: [yesOrNo('tilted', 'Tilted')],
     contacts: ({ tilted }) => [['OUT', tilted ? 'VCC' : 'GND']],
+  },
+  reedSwitch: {
+    ...component('reed-switch'),
+    settings: [yesOrNo('magnet', 'Magnet nearby')],
+    contacts: ({ magnet }) => (magnet ? [['1', '2']] : []),
   },
   dht22: {
     label: 'Temperature and humidity',
@@ -882,6 +960,18 @@ const DEFINITIONS = {
       ['P1', on ? 'NO1' : 'NC1'],
       ['P2', on ? 'NO2' : 'NC2'],
     ],
+  },
+  shiftRegister: {
+    ...component('shift-register-74hc595'),
+    power: VCC_GND,
+    device: {
+      kind: 'shiftRegister',
+      pins: ['VCC', 'GND', 'DS', 'SHCP', 'STCP', 'MR', 'OE'],
+      chain: { input: 'DS', output: 'Q7S', count: 8 },
+    },
+    // shortcut: they follow the screen, about 60 times a second, which is enough for LEDs and relays.
+    contacts: (state) =>
+      state.on ? REGISTER_OUTPUTS.map((q): [string, string] => [q, state[q] ? 'VCC' : 'GND']) : [],
   },
   oled: {
     label: 'OLED display',

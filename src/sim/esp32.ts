@@ -1,6 +1,6 @@
 import type { Board, I2cBus, PinInputs, PinSignals, SpiTransfer } from './board';
 import { createOutputs } from './outputs';
-import { ESP32_GPIOS } from './pins';
+import { ESP32_GPIOS, FEATHER_ESP32_GPIOS } from './pins';
 import { createTimers } from './timers';
 
 /** What the emulator needs besides the program. */
@@ -72,22 +72,25 @@ const SHORTEST_STEP = 1;
 const START_REPORT = /^[\s\S]*?\nentry 0x[0-9a-f]+\r?\n/;
 const LONGEST_START_REPORT = 4096;
 
+export const loadEsp32 = (program: string) => load(program, ESP32_GPIOS);
+export const loadFeatherEsp32 = (program: string) => load(program, FEATHER_ESP32_GPIOS);
+
 /** Loads the emulator's files and starts it. */
-export async function loadEsp32(program: string): Promise<Board> {
+async function load(program: string, gpios: Record<string, number>): Promise<Board> {
   const [emulator, rom] = await Promise.all([
     WebAssembly.compileStreaming(fetch(new URL('./esp32/emulator.wasm', import.meta.url))),
     fetch(new URL('./esp32/rom.elf', import.meta.url)).then((response) => response.arrayBuffer()),
   ]);
-  return createEsp32(program, { emulator, rom: new Uint8Array(rom) });
+  return createEsp32(program, { emulator, rom: new Uint8Array(rom) }, gpios);
 }
 
 /** Emulates an ESP32. The program is the contents of its flash, in base64. */
-export function createEsp32(program: string, files: Esp32Files): Board {
-  const pins = Object.entries(ESP32_GPIOS);
+export function createEsp32(program: string, files: Esp32Files, gpios = ESP32_GPIOS): Board {
+  const pins = Object.entries(gpios);
   const names = new Map(pins.map(([name, gpio]) => [gpio, name]));
   let i2c: I2cBus | null = null;
   let transfer: SpiTransfer | null = null;
-  const outputs = createOutputs(Object.keys(ESP32_GPIOS));
+  const outputs = createOutputs(Object.keys(gpios));
   const pinOf = (gpio: number) => names.get(gpio) ?? '';
   const emulator = instantiate(files.emulator, {
     host_i2c_start: (sda, scl, address, isRead) =>

@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 
 test('the multimeter reads the voltage between two pins', async ({ page }) => {
+  // Compiles wait for each other, and the one for the ESP32 Feather takes over a minute.
+  test.setTimeout(180_000);
   await page.goto('/');
   await page
     .getByRole('combobox', { name: 'Examples' })
@@ -20,7 +22,7 @@ test('the multimeter reads the voltage between two pins', async ({ page }) => {
   await expect(meter).toContainText('Run the program to measure');
 
   await page.getByRole('button', { name: 'Run', exact: true }).click();
-  await expect(volts).toHaveText('5.00 V', { timeout: 60_000 });
+  await expect(volts).toHaveText('5.00 V', { timeout: 120_000 });
 
   // The other parts still work while measuring.
   const button = await page.getByTestId('button').boundingBox();

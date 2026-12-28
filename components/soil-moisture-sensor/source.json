@@ -1,0 +1,11 @@
+{
+  "repository": "fritzing/fritzing-parts",
+  "commit": "27535f2fd02097be9bed229b75aa8e9be282a4a0",
+  "file": "svg/core/breadboard/SparkFun_Soil_Moisture_Sensor_breadboard.svg",
+  "unitsPerPitch": 7.2,
+  "connectors": {
+    "connector2": "VCC",
+    "connector3": "GND",
+    "connector4": "SIG"
+  }
+}

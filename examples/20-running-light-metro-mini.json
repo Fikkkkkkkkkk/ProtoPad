@@ -1,0 +1,761 @@
+{
+  "version": 4,
+  "name": "Running light: Adafruit Metro Mini",
+  "parts": [
+    {
+      "id": "board",
+      "type": "metroMini",
+      "x": 60,
+      "y": 350
+    },
+    {
+      "id": "chip",
+      "type": "shiftRegister",
+      "x": 210,
+      "y": 240,
+      "rotation": 180
+    },
+    {
+      "id": "led7",
+      "type": "led",
+      "x": 10,
+      "y": 0
+    },
+    {
+      "id": "r7",
+      "type": "resistor",
+      "x": 35.885419999999996,
+      "y": 80,
+      "rotation": 90
+    },
+    {
+      "id": "led6",
+      "type": "led",
+      "x": 50,
+      "y": 0
+    },
+    {
+      "id": "r6",
+      "type": "resistor",
+      "x": 75.88542,
+      "y": 80,
+      "rotation": 90
+    },
+    {
+      "id": "led5",
+      "type": "led",
+      "x": 90,
+      "y": 0
+    },
+    {
+      "id": "r5",
+      "type": "resistor",
+      "x": 115.88542,
+      "y": 80,
+      "rotation": 90
+    },
+    {
+      "id": "led4",
+      "type": "led",
+      "x": 130,
+      "y": 0
+    },
+    {
+      "id": "r4",
+      "type": "resistor",
+      "x": 155.88542,
+      "y": 80,
+      "rotation": 90
+    },
+    {
+      "id": "led3",
+      "type": "led",
+      "x": 170,
+      "y": 0
+    },
+    {
+      "id": "r3",
+      "type": "resistor",
+      "x": 195.88542,
+      "y": 80,
+      "rotation": 90
+    },
+    {
+      "id": "led2",
+      "type": "led",
+      "x": 210,
+      "y": 0
+    },
+    {
+      "id": "r2",
+      "type": "resistor",
+      "x": 235.88542,
+      "y": 80,
+      "rotation": 90
+    },
+    {
+      "id": "led1",
+      "type": "led",
+      "x": 250,
+      "y": 0
+    },
+    {
+      "id": "r1",
+      "type": "resistor",
+      "x": 275.88542,
+      "y": 80,
+      "rotation": 90
+    },
+    {
+      "id": "led0",
+      "type": "led",
+      "x": 290,
+      "y": 0
+    },
+    {
+      "id": "r0",
+      "type": "resistor",
+      "x": 315.88542,
+      "y": 80,
+      "rotation": 90
+    }
+  ],
+  "wires": [
+    {
+      "id": "led7:A r7:1",
+      "from": {
+        "partId": "led7",
+        "pin": "A"
+      },
+      "to": {
+        "partId": "r7",
+        "pin": "1"
+      },
+      "points": [],
+      "color": "blue"
+    },
+    {
+      "id": "chip:Q7 r7:2",
+      "from": {
+        "partId": "chip",
+        "pin": "Q7"
+      },
+      "to": {
+        "partId": "r7",
+        "pin": "2"
+      },
+      "points": [
+        {
+          "x": 140,
+          "y": 151.25
+        },
+        {
+          "x": 30,
+          "y": 151.25
+        }
+      ],
+      "color": "blue"
+    },
+    {
+      "id": "led6:A r6:1",
+      "from": {
+        "partId": "led6",
+        "pin": "A"
+      },
+      "to": {
+        "partId": "r6",
+        "pin": "1"
+      },
+      "points": [],
+      "color": "blue"
+    },
+    {
+      "id": "chip:Q6 r6:2",
+      "from": {
+        "partId": "chip",
+        "pin": "Q6"
+      },
+      "to": {
+        "partId": "r6",
+        "pin": "2"
+      },
+      "points": [
+        {
+          "x": 150,
+          "y": 157.25
+        },
+        {
+          "x": 70,
+          "y": 157.25
+        }
+      ],
+      "color": "blue"
+    },
+    {
+      "id": "led7:C led6:C",
+      "from": {
+        "partId": "led7",
+        "pin": "C"
+      },
+      "to": {
+        "partId": "led6",
+        "pin": "C"
+      },
+      "points": [
+        {
+          "x": 20,
+          "y": 62
+        },
+        {
+          "x": 60,
+          "y": 62
+        }
+      ],
+      "color": "black"
+    },
+    {
+      "id": "led5:A r5:1",
+      "from": {
+        "partId": "led5",
+        "pin": "A"
+      },
+      "to": {
+        "partId": "r5",
+        "pin": "1"
+      },
+      "points": [],
+      "color": "blue"
+    },
+    {
+      "id": "chip:Q5 r5:2",
+      "from": {
+        "partId": "chip",
+        "pin": "Q5"
+      },
+      "to": {
+        "partId": "r5",
+        "pin": "2"
+      },
+      "points": [
+        {
+          "x": 160,
+          "y": 163.25
+        },
+        {
+          "x": 110,
+          "y": 163.25
+        }
+      ],
+      "color": "blue"
+    },
+    {
+      "id": "led6:C led5:C",
+      "from": {
+        "partId": "led6",
+        "pin": "C"
+      },
+      "to": {
+        "partId": "led5",
+        "pin": "C"
+      },
+      "points": [
+        {
+          "x": 60,
+          "y": 62
+        },
+        {
+          "x": 100,
+          "y": 62
+        }
+      ],
+      "color": "black"
+    },
+    {
+      "id": "led4:A r4:1",
+      "from": {
+        "partId": "led4",
+        "pin": "A"
+      },
+      "to": {
+        "partId": "r4",
+        "pin": "1"
+      },
+      "points": [],
+      "color": "blue"
+    },
+    {
+      "id": "chip:Q4 r4:2",
+      "from": {
+        "partId": "chip",
+        "pin": "Q4"
+      },
+      "to": {
+        "partId": "r4",
+        "pin": "2"
+      },
+      "points": [
+        {
+          "x": 170,
+          "y": 169.25
+        },
+        {
+          "x": 150,
+          "y": 169.25
+        }
+      ],
+      "color": "blue"
+    },
+    {
+      "id": "led5:C led4:C",
+      "from": {
+        "partId": "led5",
+        "pin": "C"
+      },
+      "to": {
+        "partId": "led4",
+        "pin": "C"
+      },
+      "points": [
+        {
+          "x": 100,
+          "y": 62
+        },
+        {
+          "x": 140,
+          "y": 62
+        }
+      ],
+      "color": "black"
+    },
+    {
+      "id": "led3:A r3:1",
+      "from": {
+        "partId": "led3",
+        "pin": "A"
+      },
+      "to": {
+        "partId": "r3",
+        "pin": "1"
+      },
+      "points": [],
+      "color": "blue"
+    },
+    {
+      "id": "chip:Q3 r3:2",
+      "from": {
+        "partId": "chip",
+        "pin": "Q3"
+      },
+      "to": {
+        "partId": "r3",
+        "pin": "2"
+      },
+      "points": [
+        {
+          "x": 180,
+          "y": 169.25
+        },
+        {
+          "x": 190,
+          "y": 169.25
+        }
+      ],
+      "color": "blue"
+    },
+    {
+      "id": "led4:C led3:C",
+      "from": {
+        "partId": "led4",
+        "pin": "C"
+      },
+      "to": {
+        "partId": "led3",
+        "pin": "C"
+      },
+      "points": [
+        {
+          "x": 140,
+          "y": 62
+        },
+        {
+          "x": 180,
+          "y": 62
+        }
+      ],
+      "color": "black"
+    },
+    {
+      "id": "led2:A r2:1",
+      "from": {
+        "partId": "led2",
+        "pin": "A"
+      },
+      "to": {
+        "partId": "r2",
+        "pin": "1"
+      },
+      "points": [],
+      "color": "blue"
+    },
+    {
+      "id": "chip:Q2 r2:2",
+      "from": {
+        "partId": "chip",
+        "pin": "Q2"
+      },
+      "to": {
+        "partId": "r2",
+        "pin": "2"
+      },
+      "points": [
+        {
+          "x": 190,
+          "y": 163.25
+        },
+        {
+          "x": 230,
+          "y": 163.25
+        }
+      ],
+      "color": "blue"
+    },
+    {
+      "id": "led3:C led2:C",
+      "from": {
+        "partId": "led3",
+        "pin": "C"
+      },
+      "to": {
+        "partId": "led2",
+        "pin": "C"
+      },
+      "points": [
+        {
+          "x": 180,
+          "y": 62
+        },
+        {
+          "x": 220,
+          "y": 62
+        }
+      ],
+      "color": "black"
+    },
+    {
+      "id": "led1:A r1:1",
+      "from": {
+        "partId": "led1",
+        "pin": "A"
+      },
+      "to": {
+        "partId": "r1",
+        "pin": "1"
+      },
+      "points": [],
+      "color": "blue"
+    },
+    {
+      "id": "chip:Q1 r1:2",
+      "from": {
+        "partId": "chip",
+        "pin": "Q1"
+      },
+      "to": {
+        "partId": "r1",
+        "pin": "2"
+      },
+      "points": [
+        {
+          "x": 200,
+          "y": 157.25
+        },
+        {
+          "x": 270,
+          "y": 157.25
+        }
+      ],
+      "color": "blue"
+    },
+    {
+      "id": "led2:C led1:C",
+      "from": {
+        "partId": "led2",
+        "pin": "C"
+      },
+      "to": {
+        "partId": "led1",
+        "pin": "C"
+      },
+      "points": [
+        {
+          "x": 220,
+          "y": 62
+        },
+        {
+          "x": 260,
+          "y": 62
+        }
+      ],
+      "color": "black"
+    },
+    {
+      "id": "led0:A r0:1",
+      "from": {
+        "partId": "led0",
+        "pin": "A"
+      },
+      "to": {
+        "partId": "r0",
+        "pin": "1"
+      },
+      "points": [],
+      "color": "blue"
+    },
+    {
+      "id": "chip:Q0 r0:2",
+      "from": {
+        "partId": "chip",
+        "pin": "Q0"
+      },
+      "to": {
+        "partId": "r0",
+        "pin": "2"
+      },
+      "points": [
+        {
+          "x": 190,
+          "y": 240
+        },
+        {
+          "x": 310,
+          "y": 240
+        }
+      ],
+      "color": "blue"
+    },
+    {
+      "id": "led1:C led0:C",
+      "from": {
+        "partId": "led1",
+        "pin": "C"
+      },
+      "to": {
+        "partId": "led0",
+        "pin": "C"
+      },
+      "points": [
+        {
+          "x": 260,
+          "y": 62
+        },
+        {
+          "x": 300,
+          "y": 62
+        }
+      ],
+      "color": "black"
+    },
+    {
+      "id": "led7:C board:GND.1",
+      "from": {
+        "partId": "led7",
+        "pin": "C"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "GND.1"
+      },
+      "points": [
+        {
+          "x": 20,
+          "y": 62
+        },
+        {
+          "x": 0,
+          "y": 62
+        },
+        {
+          "x": 0,
+          "y": 440
+        },
+        {
+          "x": 130,
+          "y": 440
+        }
+      ],
+      "color": "black"
+    },
+    {
+      "id": "chip:GND led7:C",
+      "from": {
+        "partId": "chip",
+        "pin": "GND"
+      },
+      "to": {
+        "partId": "led7",
+        "pin": "C"
+      },
+      "points": [
+        {
+          "x": 10,
+          "y": 200
+        },
+        {
+          "x": 10,
+          "y": 62
+        },
+        {
+          "x": 20,
+          "y": 62
+        }
+      ],
+      "color": "black"
+    },
+    {
+      "id": "chip:VCC board:5V",
+      "from": {
+        "partId": "chip",
+        "pin": "VCC"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "5V"
+      },
+      "points": [
+        {
+          "x": 200,
+          "y": 250
+        },
+        {
+          "x": 295,
+          "y": 250
+        },
+        {
+          "x": 295,
+          "y": 450
+        },
+        {
+          "x": 120,
+          "y": 450
+        }
+      ],
+      "color": "red"
+    },
+    {
+      "id": "chip:MR chip:VCC",
+      "from": {
+        "partId": "chip",
+        "pin": "MR"
+      },
+      "to": {
+        "partId": "chip",
+        "pin": "VCC"
+      },
+      "points": [
+        {
+          "x": 140,
+          "y": 250
+        },
+        {
+          "x": 200,
+          "y": 250
+        }
+      ],
+      "color": "red"
+    },
+    {
+      "id": "chip:OE chip:GND",
+      "from": {
+        "partId": "chip",
+        "pin": "OE"
+      },
+      "to": {
+        "partId": "chip",
+        "pin": "GND"
+      },
+      "points": [
+        {
+          "x": 170,
+          "y": 260
+        },
+        {
+          "x": 118,
+          "y": 260
+        },
+        {
+          "x": 118,
+          "y": 200
+        }
+      ],
+      "color": "black"
+    },
+    {
+      "id": "chip:SHCP board:5",
+      "from": {
+        "partId": "chip",
+        "pin": "SHCP"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "5"
+      },
+      "points": [
+        {
+          "x": 150,
+          "y": 270
+        },
+        {
+          "x": 170,
+          "y": 270
+        }
+      ],
+      "color": "yellow"
+    },
+    {
+      "id": "chip:STCP board:4",
+      "from": {
+        "partId": "chip",
+        "pin": "STCP"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "4"
+      },
+      "points": [
+        {
+          "x": 160,
+          "y": 278
+        },
+        {
+          "x": 180,
+          "y": 278
+        }
+      ],
+      "color": "orange"
+    },
+    {
+      "id": "chip:DS board:3",
+      "from": {
+        "partId": "chip",
+        "pin": "DS"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "3"
+      },
+      "points": [
+        {
+          "x": 180,
+          "y": 286
+        },
+        {
+          "x": 190,
+          "y": 286
+        }
+      ],
+      "color": "green"
+    }
+  ],
+  "sketch": "// A 74HC595 turns three pins into eight outputs.\nconst int DATA = 3;\nconst int LATCH = 4;\nconst int CLOCK = 5;\n\nvoid show(byte lights) {\n  digitalWrite(LATCH, LOW);\n  shiftOut(DATA, CLOCK, MSBFIRST, lights);\n  // The outputs change all at once, when the latch goes high.\n  digitalWrite(LATCH, HIGH);\n  delay(120);\n}\n\nvoid setup() {\n  pinMode(DATA, OUTPUT);\n  pinMode(LATCH, OUTPUT);\n  pinMode(CLOCK, OUTPUT);\n}\n\nvoid loop() {\n  for (int i = 0; i < 7; i++) show(1 << i);\n  for (int i = 7; i > 0; i--) show(1 << i);\n}\n",
+  "python": ""
+}

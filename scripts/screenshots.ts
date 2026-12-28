@@ -53,6 +53,12 @@ const PICTURES: Record<string, (browser: Browser) => Promise<void>> = {
     await settle(page);
     await save(page, 'scale');
   },
+  shift: async (browser) => {
+    const page = await openExample(browser, 'Running light');
+    await run(page);
+    await settle(page);
+    await save(page, 'shift');
+  },
   ring: async (browser) => {
     const page = await openExample(browser, 'Colour ring');
     await run(page);

@@ -1,0 +1,29 @@
+{
+  "name": "Shift register (74HC595)",
+  "category": "Outputs",
+  "size": {
+    "width": 9,
+    "height": 5
+  },
+  "pins": [
+    { "name": "Q1", "type": "digital", "x": 1, "y": 4 },
+    { "name": "Q2", "type": "digital", "x": 2, "y": 4 },
+    { "name": "Q3", "type": "digital", "x": 3, "y": 4 },
+    { "name": "Q4", "type": "digital", "x": 4, "y": 4 },
+    { "name": "Q5", "type": "digital", "x": 5, "y": 4 },
+    { "name": "Q6", "type": "digital", "x": 6, "y": 4 },
+    { "name": "Q7", "type": "digital", "x": 7, "y": 4 },
+    { "name": "GND", "type": "ground", "x": 8, "y": 4 },
+    { "name": "Q7S", "type": "digital", "x": 8, "y": 1 },
+    { "name": "MR", "type": "control", "x": 7, "y": 1 },
+    { "name": "SHCP", "type": "digital", "x": 6, "y": 1 },
+    { "name": "STCP", "type": "digital", "x": 5, "y": 1 },
+    { "name": "OE", "type": "control", "x": 4, "y": 1 },
+    { "name": "DS", "type": "digital", "x": 3, "y": 1 },
+    { "name": "Q0", "type": "digital", "x": 2, "y": 1 },
+    { "name": "VCC", "type": "power", "x": 1, "y": 1 }
+  ],
+  "electrical": {
+    "model": "module"
+  }
+}

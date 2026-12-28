@@ -1,0 +1,66 @@
+{
+  "name": "Adafruit Metro Mini",
+  "category": "Boards",
+  "size": {
+    "width": 19,
+    "height": 8
+  },
+  "pins": [
+    { "name": "13", "type": "digital", "x": 3, "y": 1 },
+    { "name": "12", "type": "passive", "x": 4, "y": 1 },
+    { "name": "11", "type": "digital", "x": 5, "y": 1 },
+    { "name": "10", "type": "digital", "x": 6, "y": 1 },
+    { "name": "9", "type": "digital", "x": 7, "y": 1 },
+    { "name": "8", "type": "digital", "x": 8, "y": 1 },
+    { "name": "7", "type": "digital", "x": 9, "y": 1 },
+    { "name": "6", "type": "digital", "x": 10, "y": 1 },
+    { "name": "5", "type": "digital", "x": 11, "y": 1 },
+    { "name": "4", "type": "digital", "x": 12, "y": 1 },
+    { "name": "3", "type": "digital", "x": 13, "y": 1 },
+    { "name": "2", "type": "passive", "x": 14, "y": 1 },
+    { "name": "1", "type": "passive", "x": 15, "y": 1 },
+    { "name": "0", "type": "digital", "x": 16, "y": 1 },
+    { "name": "USB", "type": "power", "x": 3, "y": 7 },
+    { "name": "RESET", "type": "control", "x": 4, "y": 7 },
+    { "name": "3.3V", "type": "power", "x": 5, "y": 7 },
+    { "name": "5V", "type": "power", "x": 6, "y": 7 },
+    { "name": "GND.1", "type": "ground", "x": 7, "y": 7 },
+    { "name": "GND.2", "type": "ground", "x": 8, "y": 7 },
+    { "name": "VIN", "type": "power", "x": 9, "y": 7 },
+    { "name": "AREF", "type": "control", "x": 10, "y": 7 },
+    { "name": "A0", "type": "analog", "x": 11, "y": 7 },
+    { "name": "A1", "type": "analog", "x": 12, "y": 7 },
+    { "name": "A2", "type": "analog", "x": 13, "y": 7 },
+    { "name": "A3", "type": "analog", "x": 14, "y": 7 },
+    { "name": "A4", "type": "analog", "x": 15, "y": 7 },
+    { "name": "A5", "type": "analog", "x": 16, "y": 7 }
+  ],
+  "electrical": {
+    "model": "board",
+    "board": "uno",
+    "sockets": false,
+    "supplies": {
+      "GND": 0,
+      "5V": 1,
+      "3.3V": 0.66
+    }
+  },
+  "lamps": [
+    {
+      "pin": "5V",
+      "x": 9.53,
+      "y": 3.39,
+      "width": 0.34,
+      "height": 0.28,
+      "color": "#7dff8a"
+    },
+    {
+      "pin": "13",
+      "x": 9.53,
+      "y": 3.99,
+      "width": 0.34,
+      "height": 0.28,
+      "color": "#ff5a4d"
+    }
+  ]
+}

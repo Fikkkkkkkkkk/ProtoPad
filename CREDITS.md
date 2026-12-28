@@ -4,7 +4,7 @@ ProtoPad uses the following work of others.
 
 ## Component drawings in `components/`
 
-Except for the Pico below, these are changed versions of drawings from the
+Except for the boards below, these are changed versions of drawings from the
 [Fritzing parts library](https://github.com/fritzing/fritzing-parts), at commit
 `27535f2fd02097be9bed229b75aa8e9be282a4a0`. This image was created with Fritzing.
 
@@ -14,13 +14,31 @@ and so are our changed versions, the `visual.svg` files in the table. Whoever sh
 this licence. It covers the drawings, not the rest of ProtoPad's code.
 The pictures in `docs/images/` show these drawings, so they are under the same licence.
 
-| Component                        | Original in `svg/core/breadboard/` | Part, by                                                | Changes beyond scale and clean-up                                                                                                     |
-| -------------------------------- | ---------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `components/arduino-uno/`        | `arduino_Uno_Rev3_breadboard.svg`  | Arduino Uno (Rev3), by althaus                          | The header with SCL to pin 8, and its labels, moved 1 mm to the left to be on the grid. Labels in JetBrains Mono. Lamps can light up. |
-| `components/half-breadboard/`    | `Half_breadboard56a.svg`           | Half breadboard, by the Fritzing parts library          | The holes of the rails moved 1 mm to the left to be on the grid. Labels in JetBrains Mono.                                            |
-| `components/led-5mm/`            | `LED-5mm-red-leg.svg`              | Red LED - 5mm, by Brendan Howell                        | Legs cut to length. Colour and brightness can change.                                                                                 |
-| `components/raspberry-pi-4b/`    | `raspberry-pi-4B_1_breadboard.svg` | Raspberry Pi 4B, by Anudit Nagar, vanepp and arnab.blue | Labels in JetBrains Mono.                                                                                                             |
-| `components/tactile-pushbutton/` | `basic_pbutton.svg`                | Pushbutton, by the Fritzing parts library               | Turned by 90 degrees. The cap can be pressed.                                                                                         |
+| Component                            | Original in `svg/core/breadboard/`             | Part, by                                                      | Changes beyond scale and clean-up                                                                                                     |
+| ------------------------------------ | ---------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `components/arduino-uno/`            | `arduino_Uno_Rev3_breadboard.svg`              | Arduino Uno (Rev3), by althaus                                | The header with SCL to pin 8, and its labels, moved 1 mm to the left to be on the grid. Labels in JetBrains Mono. Lamps can light up. |
+| `components/half-breadboard/`        | `Half_breadboard56a.svg`                       | Half breadboard, by the Fritzing parts library                | The holes of the rails moved 1 mm to the left to be on the grid. Labels in JetBrains Mono.                                            |
+| `components/led-5mm/`                | `LED-5mm-red-leg.svg`                          | Red LED - 5mm, by Brendan Howell                              | Legs cut to length. Colour and brightness can change.                                                                                 |
+| `components/raspberry-pi-4b/`        | `raspberry-pi-4B_1_breadboard.svg`             | Raspberry Pi 4B, by Anudit Nagar, vanepp and arnab.blue       | Labels in JetBrains Mono.                                                                                                             |
+| `components/raspberry-pi-zero/`      | `raspberrypi_zero_1_breadboard.svg`            | Raspberry Pi Zero, by Anudit Nagar, modified by Peter Van Epp | Labels in JetBrains Mono.                                                                                                             |
+| `components/reed-switch/`            | `reed_switch_leg.svg`                          | Reed switch, by Lionel Michel                                 | Legs made longer, to end on the grid.                                                                                                 |
+| `components/shift-register-74hc595/` | `74HC595.svg`                                  | 74HC595, by Jonas Jaeger                                      | Label in JetBrains Mono.                                                                                                              |
+| `components/soil-moisture-sensor/`   | `SparkFun_Soil_Moisture_Sensor_breadboard.svg` | Soil Moisture Sensor, by f.althaus                            | Labels in JetBrains Mono.                                                                                                             |
+| `components/tmp36/`                  | `tmp36.svg`                                    | TMP36 Temperature Sensor, by Jonathan Cohen                   | Legs cut to length. Label in JetBrains Mono.                                                                                          |
+| `components/tactile-pushbutton/`     | `basic_pbutton.svg`                            | Pushbutton, by the Fritzing parts library                     | Turned by 90 degrees. The cap can be pressed.                                                                                         |
+
+### Adafruit's boards
+
+These are changed versions of drawings from [Adafruit's Fritzing library](https://github.com/adafruit/Fritzing-Library),
+at commit `177b43989c4e827ac2f1cb4581ed4ea3efc07ac6`. They are licensed under
+[Creative Commons Attribution-ShareAlike 3.0](https://creativecommons.org/licenses/by-sa/3.0/), and so are our changed
+versions. Each `original.svg` is the unchanged original.
+
+| Component                               | Part, by                              | Changes beyond scale and clean-up               |
+| --------------------------------------- | ------------------------------------- | ----------------------------------------------- |
+| `components/adafruit-metro-mini/`       | Adafruit Metro Mini 328 V2, by Liz    | Labels in JetBrains Mono. Lamps can light up.   |
+| `components/adafruit-feather-rp2040/`   | Adafruit Feather RP2040, by kattni    | Its LED can light up.                           |
+| `components/adafruit-feather-esp32-v2/` | Adafruit ESP32 Feather V2, by ladyada | Labels in JetBrains Mono. Its LED can light up. |
 
 ### Raspberry Pi Pico
 
@@ -33,7 +51,8 @@ font of its labels, and its LED can light up. `original.svg` is the unchanged or
 
 ### Trademarks
 
-Arduino and its logo are trademarks of Arduino SA, and Raspberry Pi and its logo of Raspberry Pi Ltd. ProtoPad is
+Arduino and its logo are trademarks of Arduino SA, Raspberry Pi and its logo of Raspberry Pi Ltd, and Adafruit
+and its logo of Adafruit Industries. ProtoPad is
 not affiliated with them or with Fritzing.
 
 ## Other drawings

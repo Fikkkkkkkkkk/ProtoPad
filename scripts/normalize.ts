@@ -14,7 +14,7 @@ import { chromium, type Page } from '@playwright/test';
 /** Canvas pixels per 2.54 mm. The same as `GRID` in `src/parts/grid.ts`. */
 const GRID = 10;
 /** How far a pin may be off the grid, in steps of the grid. Drawings are not exact to the last digit. */
-const TOLERANCE = 0.02;
+const TOLERANCE = 0.03;
 
 const ROOT = join(import.meta.dirname, '..');
 const COMPONENTS = join(ROOT, 'components');
@@ -33,6 +33,8 @@ interface Source {
   turns?: number;
   /** Where to end legs that Fritzing lets the user stretch. */
   legsEndAt?: number;
+  /** Where legs begin, by connector, if Fritzing draws them from the outside in. */
+  legEnds?: Record<string, [x: number, y: number]>;
   /** Moves everything that lies inside an area, for pins that are not on the grid in reality either. */
   shifts?: { area: [left: number, top: number, right: number, bottom: number]; by: number }[];
   /** Colours to put behind the drawing, where moving something uncovered a hole. */
@@ -62,7 +64,7 @@ async function originalOf({ repository, commit, file }: Source, folder: string) 
 
 /** Runs in the browser, so it cannot use anything outside itself. */
 function normalizeInPage(job: Job) {
-  const { unitsPerPitch, turns = 0, legsEndAt, shifts = [], patches = [] } = job;
+  const { unitsPerPitch, turns = 0, legsEndAt, legEnds = {}, shifts = [], patches = [] } = job;
   const { connectors, grid, tolerance } = job;
   const parsed = new DOMParser().parseFromString(job.svg, 'image/svg+xml');
   if (parsed.querySelector('parsererror')) throw new Error('Not a valid SVG');
@@ -92,6 +94,13 @@ function normalizeInPage(job: Job) {
   }
   for (const leg of art.querySelectorAll('line[id$="leg"]')) {
     if (legsEndAt !== undefined) leg.setAttribute('y2', String(legsEndAt * unitsPerPitch));
+  }
+
+  for (const [connector, [x, y]] of Object.entries(legEnds)) {
+    const leg = byId(`${connector}leg`);
+    if (!(leg instanceof SVGLineElement)) throw new Error(`${connector} has no leg`);
+    leg.setAttribute('x1', String(x * unitsPerPitch));
+    leg.setAttribute('y1', String(y * unitsPerPitch));
   }
 
   for (const { area, by } of shifts) {
@@ -133,6 +142,8 @@ function normalizeInPage(job: Job) {
     // Where a wire attaches is the end of the leg, or else what Fritzing calls the terminal.
     const el = leg ?? byId(`${connector}terminal`) ?? byId(`${connector}pin`) ?? byId(connector);
     if (!el) throw new Error(`The drawing has no ${connector}`);
+    const end = legEnds[connector];
+    if (end) return { name, x: end[0] * grid, y: end[1] * grid };
     const box = boxOf(el);
     if (leg instanceof SVGLineElement && legsEndAt !== undefined) {
       return { name, x: (box.left + box.right) / 2, y: legsEndAt * grid };

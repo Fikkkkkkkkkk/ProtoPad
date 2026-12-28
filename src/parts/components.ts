@@ -1,9 +1,17 @@
+import featherEsp32 from '../../components/adafruit-feather-esp32-v2/definition.json';
+import featherRp2040 from '../../components/adafruit-feather-rp2040/definition.json';
+import metroMini from '../../components/adafruit-metro-mini/definition.json';
 import uno from '../../components/arduino-uno/definition.json';
 import breadboard from '../../components/half-breadboard/definition.json';
 import led from '../../components/led-5mm/definition.json';
 import raspberryPi from '../../components/raspberry-pi-4b/definition.json';
 import pico from '../../components/raspberry-pi-pico/definition.json';
+import raspberryPiZero from '../../components/raspberry-pi-zero/definition.json';
+import reedSwitch from '../../components/reed-switch/definition.json';
+import shiftRegister from '../../components/shift-register-74hc595/definition.json';
+import soilSensor from '../../components/soil-moisture-sensor/definition.json';
 import pushbutton from '../../components/tactile-pushbutton/definition.json';
+import tmp36 from '../../components/tmp36/definition.json';
 
 export const PIN_TYPES = ['digital', 'analog', 'power', 'ground', 'control', 'passive'] as const;
 
@@ -21,6 +29,8 @@ export type Electrical =
   | { model: 'board'; board: string; sockets: boolean; supplies: Record<string, number> }
   | { model: 'led'; anode: string; cathode: string }
   | { model: 'switch'; joins: [string, string] }
+  /** What it does is in the registry. */
+  | { model: 'module' }
   /** Legs of other parts plug into its pins. */
   | { model: 'holes' };
 
@@ -68,7 +78,7 @@ export function checkDefinition(definition: unknown): ComponentDefinition {
   const used = lamps.filter((lamp) => !lamp.isInternal).map((lamp) => lamp.pin);
   if (electrical.model === 'led') used.push(electrical.anode, electrical.cathode);
   else if (electrical.model === 'switch') used.push(...electrical.joins);
-  else if (electrical.model !== 'board' && electrical.model !== 'holes')
+  else if (!['board', 'holes', 'module'].includes(electrical.model))
     fail('unknown electrical model');
   for (const pin of used) if (!names.has(pin)) fail(`there is no pin ${pin}`);
   return checked;
@@ -76,6 +86,14 @@ export function checkDefinition(definition: unknown): ComponentDefinition {
 
 /** By the name of their folder in `components/`. */
 export const COMPONENTS = {
+  'adafruit-feather-esp32-v2': checkDefinition(featherEsp32),
+  'adafruit-feather-rp2040': checkDefinition(featherRp2040),
+  'adafruit-metro-mini': checkDefinition(metroMini),
+  'raspberry-pi-zero': checkDefinition(raspberryPiZero),
+  'reed-switch': checkDefinition(reedSwitch),
+  'shift-register-74hc595': checkDefinition(shiftRegister),
+  'soil-moisture-sensor': checkDefinition(soilSensor),
+  tmp36: checkDefinition(tmp36),
   'arduino-uno': checkDefinition(uno),
   'half-breadboard': checkDefinition(breadboard),
   'led-5mm': checkDefinition(led),

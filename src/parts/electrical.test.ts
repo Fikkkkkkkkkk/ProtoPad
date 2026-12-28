@@ -415,3 +415,26 @@ test('a ladder of resistors has a level at every step', () => {
     A2: 0.25,
   });
 });
+
+test('a TMP36 gives the same voltage from every supply', () => {
+  const read = (supply: string) => {
+    const wires = [`tmp36:VCC uno:${supply}`, 'tmp36:GND uno:GND.1', 'tmp36:VOUT uno:A0'];
+    const on = circuit(['uno', 'tmp36'], wires);
+    return boardInputs(on, { id: 'uno', levels: {} }, { tmp36: { temperature: 25 } }).A0;
+  };
+  // 0.75 V of 5 V.
+  expect(read('5V')).toBeCloseTo(0.15, 3);
+  expect(read('3.3V')).toBeCloseTo(0.15, 3);
+});
+
+test('the second of two shift registers gets its bits from the first', () => {
+  const chip = (id: string) => [`${id}:VCC uno:5V`, `${id}:GND uno:GND.1`];
+  const wires = [...chip('shiftRegister1'), ...chip('shiftRegister2')];
+  wires.push('uno:4 shiftRegister1:DS', 'shiftRegister1:Q7S shiftRegister2:DS');
+  const on = circuit(['uno', 'shiftRegister1', 'shiftRegister2'], wires);
+  const wirings = deviceWiring(on, { id: 'uno', levels: {} }, {});
+  expect(wirings.map(({ pins, settings }) => [pins.DS, settings?.skip])).toEqual([
+    ['4', 0],
+    ['4', 8],
+  ]);
+});

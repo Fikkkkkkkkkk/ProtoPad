@@ -1,9 +1,9 @@
 import { createMega, createNano, createUno } from './avr';
 import type { Board, BoardKind, PinLevels } from './board';
 import { createDevices } from './devices';
-import { loadEsp32 } from './esp32';
+import { loadEsp32, loadFeatherEsp32 } from './esp32';
 import type { FromWorker, ToWorker } from './messages';
-import { createNanoRp2040, createPico } from './pico';
+import { createFeatherRp2040, createNanoRp2040, createPico } from './pico';
 
 type Create = (program: string) => Board | Promise<Board>;
 
@@ -13,7 +13,9 @@ const CREATE: Record<Exclude<BoardKind, 'pi'>, Create> = {
   mega: createMega,
   pico: createPico,
   nanoRp2040: createNanoRp2040,
+  featherRp2040: createFeatherRp2040,
   esp32: loadEsp32,
+  featherEsp32: loadFeatherEsp32,
 };
 
 let pi: Promise<Create> | null = null;

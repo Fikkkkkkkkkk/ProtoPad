@@ -97,8 +97,16 @@ export const useSimulation = create<SimulationState>()((set, get) => {
         prepare();
       } else if (data.type === 'pins') set({ running: { id: boardId, levels: data.levels } });
       else if (data.type === 'sources') set({ sources: data.sources });
-      else if (data.type === 'devices') set({ devices: data.states });
-      else if (data.type === 'memories') get().changeMemories(data.changes);
+      else if (data.type === 'devices') {
+        set({ devices: data.states });
+        for (const [id, state] of Object.entries(data.states)) {
+          // The part can be gone since the worker sent this.
+          const isGone = !useCircuit.getState().parts.some((p) => p.id === id);
+          if (!('switches' in state) || isGone) continue;
+          const isSame = JSON.stringify(get().controls[id]) === JSON.stringify(state.switches);
+          if (!isSame) get().setControl(id, state.switches);
+        }
+      } else if (data.type === 'memories') get().changeMemories(data.changes);
       else if (data.type === 'serial') {
         const text = data.text.replaceAll('\r', '');
         set((s) => ({ serial: keepEnd(s.serial + text, SERIAL_LIMIT) }));

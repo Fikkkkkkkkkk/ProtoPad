@@ -787,3 +787,41 @@ test('a colour screen follows programs that set the SPI pins themselves', () => 
   send(byHand, 0x2c, 0x07, 0xe0);
   expect(pixels()).toEqual([[0, 0, '7e0']]);
 });
+
+test('a shift register shows its bits when the latch goes high', () => {
+  const wires = { VCC: 1, GND: 0, DS: '11', SHCP: '13', STCP: '10', MR: '9', OE: '8' };
+  const chip = setUp('shiftRegister', wires, { count: 8, skip: 0 });
+  const shown = () => {
+    const state = chip.state();
+    if (state?.kind !== 'shiftRegister') throw new Error('Not a shift register');
+    const { on, ...outputs } = state.switches;
+    return on ? [7, 6, 5, 4, 3, 2, 1, 0].map((i) => outputs[`Q${i}`]).join('') : 'off';
+  };
+  const latch = () => {
+    chip.set('10', true);
+    chip.set('10', false);
+  };
+  chip.set('9', true);
+  for (const bit of [1, 1, 0, 1]) {
+    chip.set('11', bit === 1);
+    chip.set('13', true);
+    chip.set('13', false);
+  }
+  expect(shown()).toBe('00000000');
+  latch();
+  expect(shown()).toBe('00001101');
+  // The SPI hardware sends whole bytes.
+  chip.spi(0xa6);
+  latch();
+  expect(shown()).toBe('10100110');
+  chip.set('8', true);
+  expect(shown()).toBe('off');
+  chip.set('8', false);
+  chip.hold('9', true);
+  expect(shown()).toBe('10100110');
+  latch();
+  expect(shown()).toBe('00000000');
+  expect(
+    setUp('shiftRegister', { ...wires, VCC: null }, { count: 8, skip: 0 }).state(),
+  ).toMatchObject({ switches: { on: 0 } });
+});
