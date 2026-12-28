@@ -197,13 +197,8 @@ const PRESSABLE: PartDef['controls'] = {
 /** Four bands show two digits only. The element draws the wrong ones for anything between. */
 const bands = (ohms: number) => ({ value: String(Number(ohms.toPrecision(2))) });
 
-const resistor = (ohms: number): PartDef => ({
-  label: `${formatOhms(ohms)} resistor`,
-  category: 'Resistors',
-  tag: 'wokwi-resistor',
-  attrs: bands(ohms),
-  resistance: { pins: ['1', '2'], ohms, attrs: bands },
-});
+/** What a new resistor has, which suits an LED. */
+const FIRST_OHMS = 220;
 
 const potentiometer = (
   label: string,
@@ -905,8 +900,13 @@ const DEFINITIONS = {
     power: VCC_GND,
     device: { kind: 'sdCard', pins: ['VCC', 'GND', 'CS', 'DI', 'DO', 'SCK'], hasFiles: true },
   },
-  resistor: resistor(220),
-  resistor10k: resistor(10_000),
+  resistor: {
+    label: 'Resistor',
+    category: 'Resistors',
+    tag: 'wokwi-resistor',
+    attrs: bands(FIRST_OHMS),
+    resistance: { pins: ['1', '2'], ohms: FIRST_OHMS, attrs: bands },
+  },
 } satisfies Record<string, PartDef>;
 
 export type PartType = keyof typeof DEFINITIONS;
@@ -937,5 +937,5 @@ export function languageOf(parts: { type: PartType }[]): Language {
 /** What to call a part, which for a resistor depends on its value. */
 export function labelOf({ type, ohms }: { type: PartType; ohms?: number }): string {
   const { label, resistance } = partDef(type);
-  return resistance && ohms !== undefined ? `${formatOhms(ohms)} resistor` : label;
+  return resistance ? `${formatOhms(ohms ?? resistance.ohms)} resistor` : label;
 }

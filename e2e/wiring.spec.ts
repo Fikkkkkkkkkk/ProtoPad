@@ -19,7 +19,7 @@ async function clickCanvas(page: Page) {
 test.beforeEach(({ page }) => page.goto('/'));
 
 test('an Uno, LED and resistor circuit survives a reload', async ({ page }) => {
-  await page.getByRole('button', { name: 'Add 220 Ω resistor' }).click();
+  await page.getByRole('button', { name: 'Add Resistor' }).click();
   const id = await page
     .getByTestId(/.+/)
     .filter({ has: page.locator('wokwi-resistor') })

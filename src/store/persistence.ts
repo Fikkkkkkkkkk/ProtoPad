@@ -108,8 +108,12 @@ function point(value: unknown): Point {
   return { x: x as number, y: y as number };
 }
 
+/** Resistors of 10 kΩ were a part of their own before every resistor could have any value. */
+const withoutOldResistor = (part: Record<string, unknown>) =>
+  part.type === 'resistor10k' ? { ohms: 10_000, ...part, type: 'resistor' } : part;
+
 function part(value: unknown): Part {
-  const { id, type, rotation, ohms } = record(value);
+  const { id, type, rotation, ohms } = withoutOldResistor(record(value));
   if (!Object.hasOwn(PARTS, text(type))) throw new Error(`Unknown part type: ${type}`);
   if (ohms !== undefined && !isOhms(ohms)) throw new Error(`Unknown resistance: ${ohms}`);
   const placed = {

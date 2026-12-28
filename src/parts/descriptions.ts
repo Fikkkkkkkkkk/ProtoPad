@@ -214,11 +214,8 @@ export const DESCRIPTIONS: Record<PartType, Description> = {
     tip: 'DI is MOSI and DO is MISO. Works with the SD library. Select it to see its files.',
   },
   resistor: {
-    about: 'Limits the current, mostly to protect an LED.',
-    tip: 'Put it in series with the LED, either way round. Select it to change its value.',
-  },
-  resistor10k: {
-    about: 'Keeps an input high or low while nothing else drives it.',
-    tip: 'Connect it from the input to power or GND. Select it to change its value.',
+    about:
+      'Limits the current for an LED, or keeps an input high or low while nothing else drives it.',
+    tip: 'Select it to change its value. Use 220 Ω in series with an LED, or 10 kΩ from an input to power or GND.',
   },
 };

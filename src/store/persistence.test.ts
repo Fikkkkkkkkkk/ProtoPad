@@ -78,3 +78,15 @@ test('a circuit from before the 2.54 mm grid grows, and its pins stay in place',
   expect((oldLed?.y ?? 0) + 10).toBeCloseTo((4 + 15) * scale);
   expect(wires[0]?.points).toEqual([{ x: 5 * scale, y: 6 * scale }]);
 });
+
+test('resistors of 10 kΩ, once a part of their own, keep their value', () => {
+  const old = { type: 'resistor10k', x: 0, y: 0 };
+  const parts = [
+    { ...old, id: 'a' },
+    { ...old, id: 'b', ohms: 4700, rotation: 90 },
+  ];
+  expect(parseCircuit(JSON.stringify({ version: 4, parts, wires: [] })).parts).toEqual([
+    { id: 'a', type: 'resistor', x: 0, y: 0, ohms: 10_000 },
+    { id: 'b', type: 'resistor', x: 0, y: 0, ohms: 4700, rotation: 90 },
+  ]);
+});

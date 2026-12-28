@@ -45,7 +45,7 @@ test('dragging the background pans every part', async ({ page }) => {
 
 test('clicking a part in the tray adds it', async ({ page }) => {
   await expect(page.locator('main wokwi-resistor')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Add 220 Ω resistor' }).click();
+  await page.getByRole('button', { name: 'Add Resistor' }).click();
   await expect(page.locator('main wokwi-resistor')).toBeVisible();
 });
 
