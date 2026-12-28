@@ -16,7 +16,7 @@ type PinPair = [Pin, Pin];
 export type Controls = Record<string, PartState>;
 
 /** Everything that joins pins, given how the user has set the parts. */
-function connectionsOf({ parts, wires }: Circuit, controls: Controls) {
+export function connectionsOf({ parts, wires }: Circuit, controls: Controls) {
   const wirePairs = [
     ...wires.map((w): PinPair => [w.from, w.to]),
     ...plugsOf(parts).map(({ leg, hole }): PinPair => [leg, hole]),
@@ -43,7 +43,11 @@ function connectionsOf({ parts, wires }: Circuit, controls: Controls) {
 const RELAY_THRESHOLD = 0.6;
 
 /** Switches relays by the levels at their coils, which can depend on the contacts of other relays. */
-function operateRelays(circuit: Circuit, running: RunningBoard, controls: Controls): Controls {
+export function operateRelays(
+  circuit: Circuit,
+  running: RunningBoard,
+  controls: Controls,
+): Controls {
   const relays = circuit.parts.flatMap(({ id, type }) => {
     const { coil } = partDef(type);
     return coil ? [{ id, coil }] : [];

@@ -73,6 +73,17 @@ const PICTURES: Record<string, (browser: Browser) => Promise<void>> = {
     await page.waitForTimeout(1500);
     await save(page, 'card', { clip: { x: 480, y: 50, width: 960, height: 540 } });
   },
+  warnings: async (browser) => {
+    const page = await browser.newPage({ viewport: SIZE, colorScheme: 'dark' });
+    await page.addInitScript(
+      (json) => localStorage.setItem('protopad.circuit', json),
+      JSON.stringify(MISTAKES),
+    );
+    await page.goto(ADDRESS);
+    await page.getByRole('button', { name: /wiring warnings/ }).click();
+    await page.mouse.move(1200, 700);
+    await save(page, 'warnings', { clip: { x: 480, y: 50, width: 760, height: 570 } });
+  },
   error: async (browser) => {
     const page = await openExample(browser, 'Blink: Arduino Uno');
     const editor = page.locator('.cm-content');
@@ -83,6 +94,30 @@ const PICTURES: Record<string, (browser: Browser) => Promise<void>> = {
     await page.waitForTimeout(500);
     await save(page, 'error', { clip: { x: 0, y: 0, width: 960, height: 810 } });
   },
+};
+
+/** Mistakes that `warnings` shows: an LED without a resistor, and a servo without ground. */
+const MISTAKES = {
+  version: 4,
+  parts: [
+    { id: 'uno', type: 'uno', x: 60, y: 330 },
+    { id: 'led', type: 'led', x: 190, y: 200 },
+    { id: 'servo', type: 'servo', x: 430, y: 200 },
+  ],
+  wires: [
+    ['uno', '13', 'led', 'A', 'green'],
+    ['led', 'C', 'uno', 'GND.1', 'black'],
+    ['uno', '9', 'servo', 'PWM', 'orange'],
+    ['uno', '5V', 'servo', 'V+', 'red'],
+  ].map(([partId, pin, toPart, toPin, color], i) => ({
+    id: `wire-${i}`,
+    from: { partId, pin },
+    to: { partId: toPart, pin: toPin },
+    points: [],
+    color,
+  })),
+  sketch: '',
+  python: '',
 };
 
 mkdirSync(FOLDER, { recursive: true });

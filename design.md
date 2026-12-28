@@ -302,8 +302,16 @@ for the others), which is a voltage or a duty cycle, or no level when it floats 
 A net without its own driver takes its level through resistors, so a pull-up or pull-down loses to a
 direct connection. A potentiometer's tap gets the voltage between its ends in the same
 way. Plain resistors to different levels (a hand-made divider) give no level. Components in series
-with an LED other than resistors, such as a second LED, are not modelled. We can warn about an LED
-without a resistor or a short from 5V to GND, but do not calculate voltage or current.
+with an LED other than resistors, such as a second LED, are not modelled. We do not calculate voltage or current.
+
+**Wiring warnings:** `src/parts/warnings.ts` looks at the wiring itself, also while nothing runs. It finds lights without
+a resistor or the wrong way round, short circuits between supplies, outputs that are wired straight to a supply, and
+parts in use without power. The registry says which pins these are, as `lights` and `power`.
+
+- Half a circuit always has something missing, so the canvas only shows a count, and opens the list on Run.
+- A false warning is worse than a missing one. Unconnected parts, and power that comes through a switch, a relay or a
+  pin, give none. Every example is tested to have none.
+- On 3.3V boards the 5V supply counts as 3.3V, so a wire between those two is not found.
 
 ## Code editor and compiler
 

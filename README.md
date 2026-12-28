@@ -13,6 +13,7 @@ real parts, such as `Servo`, `Adafruit_NeoPixel` or `IRremote`, work here too.
 - **Wire like on a desk.** Drag parts from the tray, click two pins to connect them, bend and colour the wires, or
   plug parts into a breadboard. Undo and redo cover all of it.
 - **Run real code.** Edit C++ or Python next to the circuit. Compiler errors are marked at their line.
+- **Get told about wiring mistakes**, such as an LED without a resistor, a short circuit or a part without power.
 - **Operate the parts while the program runs.** Press buttons, turn knobs, use the remote, and set with a slider what a
   sensor measures.
 - **See and hear the result.** LEDs dim, motors turn, displays show text and pictures, and buzzers play their pitch.
@@ -36,6 +37,12 @@ real parts, such as `Servo`, `Adafruit_NeoPixel` or `IRremote`, work here too.
     <td>Rest the pointer on a part to read what it does and how to wire it</td>
     <td>A missing semicolon, found by the compiler</td>
   </tr>
+  <tr>
+    <td><img src="docs/images/warnings.png" alt="Two warnings: an LED has no resistor, and a servo has no power"></td>
+  </tr>
+  <tr>
+    <td>Mistakes in the wiring, and what to do about them</td>
+  </tr>
 </table>
 
 ## Boards
@@ -58,8 +65,8 @@ real parts, such as `Servo`, `Adafruit_NeoPixel` or `IRremote`, work here too.
 | Outputs  | Servo, stepper motor, relay, buzzer, LCD 16×2 and 20×4, OLED display, colour screen (ILI9341)                                                                                   |
 | Others   | Breadboard, resistors of 220 Ω and 10 kΩ                                                                                                                                        |
 
-**What it is not:** ProtoPad simulates logic levels, timing and simple voltages, not current. It will not tell you that a
-motor needs more power than a pin can give, or that a part would burn out.
+**What it is not:** ProtoPad simulates logic levels, timing and simple voltages, not current. It does not notice
+when a motor needs more power than a pin can give, and its warnings about wiring do not cover every mistake.
 
 ## Setup
 

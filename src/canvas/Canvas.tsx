@@ -15,6 +15,7 @@ import { ART_SCALE, GRID, toGrid } from '../parts/grid';
 import { pinsOf } from '../parts/pins';
 import { partsOn, snap, toWorldPoint } from '../parts/plugging';
 import { type PartType, partDef } from '../parts/registry';
+import { findWarnings } from '../parts/warnings';
 import { WIRE_COLOR_NAMES, WIRE_COLORS } from '../parts/wireColors';
 import type { DeviceState } from '../sim/devices';
 import type { Level } from '../sim/netlist';
@@ -33,6 +34,7 @@ import { droppedPart, isPartDrag, PartsTray, partSize } from './PartsTray';
 import { boundsOf, findFreeSpot, quarterTurn, unionOf } from './placement';
 import { Settings } from './Settings';
 import { fitTo, type Viewport, zoomAt } from './viewport';
+import { WarningList } from './WarningList';
 import { type Draft, Wires } from './Wires';
 
 export function Canvas() {
@@ -70,6 +72,14 @@ export function Canvas() {
     () => solveCircuit({ parts: savedParts, wires: savedWires }, running, controls),
     [savedParts, savedWires, running, controls],
   );
+  // Only outputs count, and not their levels, which change all the time.
+  const outputs = running && Object.keys(running.levels).join(' ');
+  const runningId = running?.id;
+  const warnings = useMemo(() => {
+    const levels = Object.fromEntries((outputs || '').split(' ').map((pin) => [pin, 0]));
+    const board = runningId === undefined ? null : { id: runningId, levels };
+    return findWarnings({ parts: savedParts, wires: savedWires }, board, controls);
+  }, [savedParts, savedWires, outputs, runningId, controls]);
   // Undo can remove the item that is selected or being wired.
   const selected = [...parts, ...wires].some((item) => item.id === selectedId) ? selectedId : null;
   const selectedPart = savedParts.find((p) => p.id === selected);
@@ -111,6 +121,22 @@ export function Canvas() {
     }
     if (!samePin(draft.from, pin)) addWire(draft.from, pin, draft.points);
     setDraft(null);
+  };
+
+  /** Selects a part, and moves the canvas if it is out of view. */
+  const showPart = (id: string) => {
+    const part = savedParts.find((p) => p.id === id);
+    const canvas = ref.current;
+    if (!part || !canvas) return;
+    setDraft(null);
+    setSelected(id);
+    const { width, height, ...at } = boundsOf(part, partSize(part.type));
+    const x = (at.x + width / 2) * view.zoom;
+    const y = (at.y + height / 2) * view.zoom;
+    const { clientWidth, clientHeight } = canvas;
+    const isVisible =
+      x + view.x > 0 && x + view.x < clientWidth && y + view.y > 0 && y + view.y < clientHeight;
+    if (!isVisible) setView({ ...view, x: clientWidth / 2 - x, y: clientHeight / 2 - y });
   };
 
   const turnSelected = () => {
@@ -334,6 +360,7 @@ export function Canvas() {
           />
           {others.map(drawPins)}
         </div>
+        <WarningList warnings={warnings} isRunning={running !== null} onSelect={showPart} />
         {(draft || selected) && (
           <div className="canvas-bar" onPointerDown={(e) => e.stopPropagation()}>
             {draft ? (

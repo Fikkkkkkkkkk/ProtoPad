@@ -83,6 +83,15 @@ export interface PartDef {
   };
   /** Whether it sends through the air. The `code` in its state is what it sends, or 0. It has no pins. */
   isRemote?: boolean;
+  /** Pairs of pins that light up when current flows from the first to the second, and need a resistor for it. */
+  lights?: [anode: string, cathode: string][];
+  /** Pins without which it does nothing. Of several for the voltage, one is enough. */
+  power?: {
+    plus: string[];
+    ground: string;
+    /** Whether it also works with the two swapped. */
+    isReversible?: boolean;
+  };
   /** Pins of a relay's coil. While it has power, `on` in the part's state is 1. */
   coil?: [string, string];
   /** Element properties that show the levels at the part's pins, and what its device is doing. */
@@ -127,6 +136,7 @@ function component(id: ComponentId, label?: string) {
     case 'led':
       return {
         ...base,
+        lights: [[electrical.anode, electrical.cathode]],
         visual: (level) => ({
           brightness: glow(level(electrical.anode), level(electrical.cathode)),
         }),
@@ -169,6 +179,7 @@ const potentiometer = (
   category: 'Controls',
   tag,
   attrs: { min: '0', max: '1023' },
+  power: { plus: ['VCC'], ground: 'GND', isReversible: true },
   dividers: ({ position = 0 }) => [{ ends: ['GND', 'VCC'], tap: 'SIG', position }],
   controls: {
     // The event itself is no use: keyboard input sends a second one that carries no value.
@@ -177,6 +188,9 @@ const potentiometer = (
   },
   grip,
 });
+
+/** The power pins of most modules. */
+const VCC_GND: PartDef['power'] = { plus: ['VCC'], ground: 'GND' };
 
 const SPACE = 0x20;
 
@@ -352,6 +366,11 @@ const DEFINITIONS = {
     label: 'RGB LED',
     category: 'Lights',
     tag: 'wokwi-rgb-led',
+    lights: [
+      ['R', 'COM'],
+      ['G', 'COM'],
+      ['B', 'COM'],
+    ],
     visual: (level) => ({
       ledRed: glow(level('R'), level('COM')),
       ledGreen: glow(level('G'), level('COM')),
@@ -362,6 +381,7 @@ const DEFINITIONS = {
     label: '7-segment digit',
     category: 'Lights',
     tag: 'wokwi-7segment',
+    lights: SEGMENTS.map((pin) => [pin, 'COM']),
     visual: (level) => ({
       values: SEGMENTS.map((pin) => (glow(level(pin), level('COM')) > 0 ? 1 : 0)),
     }),
@@ -370,6 +390,7 @@ const DEFINITIONS = {
     label: 'LED bar',
     category: 'Lights',
     tag: 'wokwi-led-bar-graph',
+    lights: BARS.map((n) => [`A${n}`, `C${n}`]),
     visual: (level) => ({
       values: BARS.map((n) => (glow(level(`A${n}`), level(`C${n}`)) > 0 ? 1 : 0)),
     }),
@@ -378,6 +399,7 @@ const DEFINITIONS = {
     label: 'Colour LED (WS2812)',
     category: 'Lights',
     tag: 'wokwi-neopixel',
+    power: { plus: ['VDD'], ground: 'VSS' },
     device: {
       kind: 'pixels',
       pins: ['VDD', 'VSS', 'DIN'],
@@ -389,6 +411,7 @@ const DEFINITIONS = {
     label: 'Colour LED strip',
     category: 'Lights',
     tag: 'wokwi-neopixel-matrix',
+    power: VCC_GND,
     attrs: { rows: '1', cols: '8' },
     device: pixelDevice(8),
     draw: drawPixels(8),
@@ -397,6 +420,7 @@ const DEFINITIONS = {
     label: 'Colour LED ring',
     category: 'Lights',
     tag: 'wokwi-led-ring',
+    power: VCC_GND,
     attrs: { pixels: '16' },
     device: pixelDevice(16),
     draw: drawPixels(16),
@@ -405,6 +429,7 @@ const DEFINITIONS = {
     label: 'Colour LED matrix',
     category: 'Lights',
     tag: 'wokwi-neopixel-matrix',
+    power: VCC_GND,
     attrs: { rows: '8', cols: '8' },
     device: pixelDevice(64),
     draw: drawPixels(64),
@@ -443,6 +468,7 @@ const DEFINITIONS = {
     label: 'Rotary knob',
     category: 'Controls',
     tag: 'wokwi-ky-040',
+    power: VCC_GND,
     device: { kind: 'ky040', pins: ['CLK', 'DT', 'SW', 'VCC', 'GND'] },
     controls: {
       events: ['rotate-cw', 'rotate-ccw', 'button-press', 'button-release'],
@@ -501,6 +527,7 @@ const DEFINITIONS = {
     label: 'Joystick',
     category: 'Controls',
     tag: 'wokwi-analog-joystick',
+    power: VCC_GND,
     contacts: ({ pressed }) => (pressed ? [['SEL', 'GND']] : []),
     // Both axes rest in the middle. Up and left give the highest values.
     dividers: ({ x = 0, y = 0 }) => [
@@ -527,6 +554,7 @@ const DEFINITIONS = {
     label: 'Light sensor',
     category: 'Sensors',
     tag: 'wokwi-photoresistor-sensor',
+    power: VCC_GND,
     settings: [
       { name: 'light', label: 'Light', unit: '%', min: 0, max: 100, step: 1, initial: 70 },
     ],
@@ -542,6 +570,7 @@ const DEFINITIONS = {
     label: 'Temperature probe (NTC)',
     category: 'Sensors',
     tag: 'wokwi-ntc-temperature-sensor',
+    power: VCC_GND,
     settings: [
       {
         name: 'temperature',
@@ -561,6 +590,7 @@ const DEFINITIONS = {
     label: 'Gas sensor',
     category: 'Sensors',
     tag: 'wokwi-gas-sensor',
+    power: VCC_GND,
     settings: [{ name: 'gas', label: 'Gas', unit: '%', min: 0, max: 100, step: 1, initial: 10 }],
     dividers: ({ gas = 10 }) => [{ ends: ['GND', 'VCC'], tap: 'AOUT', position: gas / 100 }],
     contacts: ({ gas = 10 }) => [comparator(gas > 50)],
@@ -573,6 +603,7 @@ const DEFINITIONS = {
     label: 'Flame sensor',
     category: 'Sensors',
     tag: 'wokwi-flame-sensor',
+    power: VCC_GND,
     settings: [{ name: 'flame', label: 'Flame', unit: '%', min: 0, max: 100, step: 1, initial: 0 }],
     // The brighter the flame, the lower the voltage.
     dividers: ({ flame = 0 }) => [{ ends: ['GND', 'VCC'], tap: 'AOUT', position: 1 - flame / 100 }],
@@ -586,6 +617,7 @@ const DEFINITIONS = {
     label: 'Presence sensor (PIR)',
     category: 'Sensors',
     tag: 'wokwi-pir-motion-sensor',
+    power: VCC_GND,
     settings: [yesOrNo('presence', 'Someone moves')],
     contacts: ({ presence }) => [['OUT', presence ? 'VCC' : 'GND']],
   },
@@ -593,6 +625,7 @@ const DEFINITIONS = {
     label: 'Tilt switch',
     category: 'Sensors',
     tag: 'wokwi-tilt-switch',
+    power: VCC_GND,
     settings: [yesOrNo('tilted', 'Tilted')],
     contacts: ({ tilted }) => [['OUT', tilted ? 'VCC' : 'GND']],
   },
@@ -600,6 +633,7 @@ const DEFINITIONS = {
     label: 'Temperature and humidity',
     category: 'Sensors',
     tag: 'wokwi-dht22',
+    power: VCC_GND,
     settings: [
       {
         name: 'temperature',
@@ -618,6 +652,7 @@ const DEFINITIONS = {
     label: 'Distance sensor',
     category: 'Sensors',
     tag: 'wokwi-hc-sr04',
+    power: VCC_GND,
     settings: [
       { name: 'distance', label: 'Distance', unit: 'cm', min: 2, max: 400, step: 1, initial: 50 },
     ],
@@ -627,12 +662,14 @@ const DEFINITIONS = {
     label: 'Infrared receiver',
     category: 'Sensors',
     tag: 'wokwi-ir-receiver',
+    power: VCC_GND,
     device: { kind: 'irReceiver', pins: ['GND', 'VCC', 'DAT'], hearsRemote: true },
   },
   weightSensor: {
     label: 'Weight sensor (HX711)',
     category: 'Sensors',
     tag: 'wokwi-hx711',
+    power: VCC_GND,
     attrs: { type: '5kg' },
     settings: [
       { name: 'weight', label: 'Weight', unit: 'g', min: 0, max: 5000, step: 10, initial: 0 },
@@ -643,6 +680,7 @@ const DEFINITIONS = {
     label: 'Motion sensor (MPU6050)',
     category: 'Sensors',
     tag: 'wokwi-mpu6050',
+    power: VCC_GND,
     settings: [
       { name: 'roll', label: 'Roll', unit: '°', min: -180, max: 180, step: 1, initial: 0 },
       { name: 'pitch', label: 'Pitch', unit: '°', min: -90, max: 90, step: 1, initial: 0 },
@@ -657,12 +695,14 @@ const DEFINITIONS = {
     label: 'Clock (DS1307)',
     category: 'Sensors',
     tag: 'wokwi-ds1307',
+    power: { plus: ['5V'], ground: 'GND' },
     device: { kind: 'ds1307', pins: ['5V', 'GND', 'SDA', 'SCL', 'SQW'] },
   },
   servo: {
     label: 'Servo',
     category: 'Outputs',
     tag: 'wokwi-servo',
+    power: { plus: ['V+'], ground: 'GND' },
     device: { kind: 'servo', pins: ['GND', 'V+', 'PWM'] },
     visual: (_, device) => ({ angle: device?.kind === 'servo' ? device.angle : 0 }),
   },
@@ -679,6 +719,7 @@ const DEFINITIONS = {
     label: 'LCD 16×2',
     category: 'Outputs',
     tag: 'wokwi-lcd1602',
+    power: { plus: ['VDD'], ground: 'VSS' },
     device: {
       kind: 'lcd1602',
       pins: ['VSS', 'VDD', 'RS', 'RW', 'E', 'D0', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7'],
@@ -692,6 +733,7 @@ const DEFINITIONS = {
     label: 'LCD 16×2 (I2C)',
     category: 'Outputs',
     tag: 'wokwi-lcd1602',
+    power: VCC_GND,
     attrs: { pins: 'i2c' },
     device: { kind: 'lcd1602i2c', pins: ['GND', 'VCC', 'SDA', 'SCL'] },
     visual: (_, device) => {
@@ -703,6 +745,7 @@ const DEFINITIONS = {
     label: 'LCD 20×4 (I2C)',
     category: 'Outputs',
     tag: 'wokwi-lcd2004',
+    power: VCC_GND,
     attrs: { pins: 'i2c' },
     device: { kind: 'lcd2004i2c', pins: ['GND', 'VCC', 'SDA', 'SCL'] },
     visual: (_, device) => {
@@ -732,6 +775,7 @@ const DEFINITIONS = {
     label: 'OLED display',
     category: 'Outputs',
     tag: 'wokwi-ssd1306',
+    power: { plus: ['VIN', '3V3'], ground: 'GND' },
     device: { kind: 'ssd1306', pins: ['GND', 'VIN', '3V3', 'DATA', 'CLK'] },
     visual: (_, device) => ({
       imageData: oledImage(device?.kind === 'ssd1306' ? device : null),
@@ -741,6 +785,7 @@ const DEFINITIONS = {
     label: 'Colour screen (ILI9341)',
     category: 'Outputs',
     tag: 'wokwi-ili9341',
+    power: VCC_GND,
     device: {
       kind: 'ili9341',
       pins: ['VCC', 'GND', 'CS', 'RST', 'D/C', 'MOSI', 'SCK', 'LED', 'MISO'],

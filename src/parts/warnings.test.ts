@@ -1,0 +1,145 @@
+import { expect, test } from 'vitest';
+import type { Circuit, PinRef } from '../store/circuit';
+import { EXAMPLES } from '../store/examples';
+import type { Controls } from './electrical';
+import { PARTS, type PartType } from './registry';
+import { findWarnings } from './warnings';
+
+const ref = (text = ''): PinRef => {
+  const [partId = '', pin = ''] = text.split(':');
+  return { partId, pin };
+};
+
+/** Finds the problems of a circuit. Part ids are their type plus an optional digit. */
+function check(
+  ids: string,
+  wires: string[],
+  { controls = {}, outputs = null as string[] | null } = {} as {
+    controls?: Controls;
+    outputs?: string[] | null;
+  },
+) {
+  const circuit: Circuit = {
+    parts: ids.split(' ').map((id) => {
+      const type = (id in PARTS ? id : id.replace(/\d$/, '')) as PartType;
+      return { id, type, x: 0, y: 0 };
+    }),
+    wires: wires.map((id) => {
+      const [from, to] = id.split(' ');
+      return { id, from: ref(from), to: ref(to), points: [], color: 'green' };
+    }),
+  };
+  const levels = Object.fromEntries((outputs ?? []).map((pin) => [pin, 0]));
+  return findWarnings(circuit, outputs && { id: 'uno', levels }, controls);
+}
+const problems = (...circuit: Parameters<typeof check>) => check(...circuit).map((w) => w.problem);
+
+test.each(EXAMPLES.map((example) => [example.name, example] as const))(
+  'the example %s has no warnings',
+  (_, example) => {
+    expect(findWarnings(example, null, {})).toEqual([]);
+  },
+);
+
+test('an LED needs a resistor on either side', () => {
+  const bare = ['uno:13 led:A', 'led:C uno:GND.1'];
+  expect(check('uno led', bare)).toEqual([
+    expect.objectContaining({ partId: 'led', problem: 'Red LED has no resistor' }),
+  ]);
+  expect(problems('uno led', ['uno:5V led:A', 'led:C uno:13'])).toHaveLength(1);
+  expect(
+    problems('uno led resistor', ['uno:13 resistor:1', 'resistor:2 led:A', 'led:C uno:GND.1']),
+  ).toEqual([]);
+  expect(
+    problems('uno led resistor', ['uno:13 led:A', 'led:C resistor:1', 'resistor:2 uno:GND.1']),
+  ).toEqual([]);
+  // A resistor beside the LED does not protect it.
+  expect(
+    problems('uno led resistor', [...bare, 'uno:13 resistor:1', 'resistor:2 uno:GND.1']),
+  ).toEqual(['Red LED has no resistor']);
+  expect(problems('uno led', bare.slice(0, 1))).toEqual([]);
+  expect(problems('led', [])).toEqual([]);
+});
+
+test('a digit has one warning for all its segments', () => {
+  const segments = ['A', 'B', 'C'].map((name, i) => `uno:${i + 2} sevenSegment:${name}`);
+  expect(problems('uno sevenSegment', [...segments, 'sevenSegment:COM uno:GND.1'])).toEqual([
+    '7-segment digit has no resistor',
+  ]);
+  expect(problems('uno sevenSegment', [...segments, 'sevenSegment:COM uno:5V'])).toEqual([
+    '7-segment digit cannot light up this way round',
+  ]);
+});
+
+test('an LED that is the wrong way round never lights up', () => {
+  const backwards = ['uno:13 resistor:1', 'resistor:2 led:C', 'led:A uno:GND.1'];
+  expect(problems('uno led resistor', backwards)).toEqual([
+    'Red LED cannot light up this way round',
+  ]);
+  const fromSupply = ['uno:5V resistor:1', 'resistor:2 led:A', 'led:C uno:13'];
+  expect(problems('uno led resistor', fromSupply)).toEqual([]);
+});
+
+test('a short circuit is found, also when only a button makes it', () => {
+  expect(problems('uno', ['uno:5V uno:GND.2'])).toEqual(['5V is connected straight to GND']);
+  expect(problems('uno', ['uno:5V uno:3.3V'])).toEqual(['5V is connected straight to 3.3V']);
+  expect(problems('mega', ['mega:5V.1 mega:IOREF'])).toEqual([]);
+  const button = ['uno:5V button:1.l', 'button:2.l uno:GND.1'];
+  expect(problems('uno button', button)).toEqual([]);
+  expect(problems('uno button', button, { controls: { button: { pressed: 1 } } })).toHaveLength(1);
+  // Everything that shares the supply would complain too, which hides the cause.
+  expect(
+    problems('uno servo', ['uno:5V uno:GND.1', 'uno:5V servo:V+', 'uno:GND.1 servo:GND']),
+  ).toHaveLength(1);
+});
+
+test('an output must not be connected straight to a supply, but an input may', () => {
+  const wires = ['uno:4 uno:GND.1'];
+  expect(problems('uno', wires, { outputs: [] })).toEqual([]);
+  expect(problems('uno', wires, { outputs: ['4'] })).toEqual([
+    'Pin 4 is an output, but is connected straight to GND',
+  ]);
+});
+
+test('a part that is in use needs power', () => {
+  expect(check('uno servo', ['uno:9 servo:PWM'])).toEqual([
+    {
+      partId: 'servo',
+      problem: 'Servo has no power',
+      advice: 'Connect its V+ to 5V and its GND to GND on the board.',
+    },
+  ]);
+  const signal = 'uno:9 servo:PWM';
+  expect(check('uno servo', [signal, 'uno:5V servo:V+'])[0]?.advice).toBe(
+    'Connect its GND to GND on the board.',
+  );
+  expect(problems('uno servo', [signal, 'uno:5V servo:V+', 'uno:GND.1 servo:GND'])).toEqual([]);
+  expect(problems('uno servo', [signal, 'uno:5V servo:GND', 'uno:GND.1 servo:V+'])).toEqual([
+    'Servo has its power the wrong way round',
+  ]);
+  expect(problems('uno servo', [])).toEqual([]);
+  // Some power small sensors from a pin.
+  expect(problems('uno dht22', ['uno:7 dht22:VCC', 'uno:GND.1 dht22:GND'])).toEqual([]);
+  expect(problems('uno oled', ['uno:3.3V oled:3V3', 'uno:GND.1 oled:GND'])).toEqual([]);
+  expect(check('pico servo', ['pico:GP9 servo:PWM'])[0]?.advice).toContain('V+ to 3V3');
+});
+
+test('a part behind an open switch may have no power', () => {
+  const wires = ['uno:5V button:1.l', 'button:2.l servo:V+', 'servo:GND uno:GND.1'];
+  expect(problems('uno servo button', wires)).toEqual([]);
+});
+
+test('a potentiometer works either way round, but needs both ends', () => {
+  const ends = ['uno:5V potentiometer:GND', 'uno:GND.1 potentiometer:VCC'];
+  expect(problems('uno potentiometer', ends)).toEqual([]);
+  expect(problems('uno potentiometer', ['uno:A0 potentiometer:SIG'])).toEqual([
+    'Potentiometer has no power',
+  ]);
+});
+
+test('the signal of a sensor does not power it', () => {
+  expect(problems('uno lightSensor', ['uno:A0 lightSensor:AO'])).toHaveLength(1);
+  expect(problems('uno tiltSwitch', ['uno:2 tiltSwitch:OUT', 'uno:5V tiltSwitch:VCC'])).toEqual([
+    'Tilt switch has no power',
+  ]);
+});
