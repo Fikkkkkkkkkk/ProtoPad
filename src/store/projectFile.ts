@@ -1,3 +1,4 @@
+import { download } from '../download';
 import { type Project, STARTER_PYTHON, STARTER_SKETCH, useCircuit } from './circuit';
 import { parseCircuit, serializeCircuit } from './persistence';
 import { useSimulation } from './simulation';
@@ -56,6 +57,7 @@ export function openProject(project: Project) {
   useSimulation.getState().stop();
   useSimulation.setState({
     controls: {},
+    memories: {},
     diagnostics: [],
     error: null,
     hasEnded: false,
@@ -71,12 +73,6 @@ export const newProject = () => openProject(EMPTY);
 export function saveProject() {
   const project = useCircuit.getState();
   const contents = serializeCircuit(project);
-  const url = URL.createObjectURL(new Blob([contents], { type: 'application/json' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = fileNameOf(project.name);
-  link.click();
-  // The browser still reads it for a moment.
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  download(new Blob([contents], { type: 'application/json' }), fileNameOf(project.name));
   remember(contents);
 }

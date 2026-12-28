@@ -1,12 +1,18 @@
 import type { BoardKind, PinInputs, PinLevels, ProgramEnd } from './board';
-import type { DeviceStates, DeviceWiring } from './devices';
+import type { DeviceStates, DeviceWiring, Memories } from './devices';
 
 /** To stop the program, terminate the worker. */
 export type ToWorker =
   /** Loads what a board needs, to start sooner later. */
   | { type: 'prepare'; board: BoardKind }
   /** The program is in the format that the board's compiler gives. */
-  | { type: 'start'; board: BoardKind; program: string; devices: DeviceWiring[] }
+  | {
+      type: 'start';
+      board: BoardKind;
+      program: string;
+      devices: DeviceWiring[];
+      memories: Memories;
+    }
   | { type: 'inputs'; inputs: PinInputs }
   | { type: 'serial'; text: string }
   | { type: 'devices'; devices: DeviceWiring[] };
@@ -16,6 +22,8 @@ export type FromWorker =
   | { type: 'started' }
   | { type: 'pins'; levels: PinLevels }
   | { type: 'devices'; states: DeviceStates }
+  /** Only what changed. */
+  | { type: 'memories'; changes: Memories }
   | { type: 'serial'; text: string }
   /** 1 is real time. */
   | { type: 'speed'; ratio: number }

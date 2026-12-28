@@ -193,6 +193,10 @@ export const DESCRIPTIONS: Record<PartType, Description> = {
     about: 'A sharp little screen of 128 × 64 dots for text and drawings.',
     tip: 'DATA is SDA and CLK is SCL. Its I2C address is 0x3C. Works with Adafruit SSD1306.',
   },
+  sdCard: {
+    about: 'Keeps files, such as a log of measurements, also after the program stops.',
+    tip: 'DI is MOSI and DO is MISO. Works with the SD library. Select it to see its files.',
+  },
   resistor: {
     about: 'Limits the current, mostly to protect an LED.',
     tip: 'Put it in series with the LED, either way round. Select it to change its value.',

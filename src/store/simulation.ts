@@ -3,7 +3,7 @@ import { compiler, type Diagnostic } from '../compiler/compiler';
 import { boardInputs, type Controls, deviceWiring, type RunningBoard } from '../parts/electrical';
 import { boardOf, languageOf, type PartState, partDef } from '../parts/registry';
 import type { BoardKind } from '../sim/board';
-import type { DeviceStates } from '../sim/devices';
+import type { DeviceStates, Memories } from '../sim/devices';
 import type { FromWorker, ToWorker } from '../sim/messages';
 import { useCircuit } from './circuit';
 
@@ -25,12 +25,18 @@ interface SimulationState {
   /** What the program has printed, up to a limit. It stays readable after stopping. */
   serial: string;
   controls: Controls;
+  /** What parts such as memory cards keep between programs. It is not saved with the project. */
+  memories: Memories;
   /** Compiles the sketch and starts it on the board. */
   run: (boardId: string, sketch: string) => Promise<void>;
   /** Stops the program, or cancels compiling. */
   stop: () => void;
   /** Records that the user pressed or turned a part, or with null that it is gone. */
   setControl: (partId: string, state: PartState | null) => void;
+  /** Replaces parts of what parts have in their memories. A running program does not notice. */
+  changeMemories: (changes: Memories) => void;
+  /** Empties the memory of a part. */
+  eraseMemory: (partId: string) => void;
   /** Sends text to the running program. */
   sendSerial: (text: string) => void;
   clearSerial: () => void;
@@ -81,6 +87,7 @@ export const useSimulation = create<SimulationState>()((set, get) => {
         prepare();
       } else if (data.type === 'pins') set({ running: { id: boardId, levels: data.levels } });
       else if (data.type === 'devices') set({ devices: data.states });
+      else if (data.type === 'memories') get().changeMemories(data.changes);
       else if (data.type === 'serial') {
         const text = data.text.replaceAll('\r', '');
         set((s) => ({ serial: (s.serial + text).slice(-SERIAL_LIMIT) }));
@@ -94,7 +101,8 @@ export const useSimulation = create<SimulationState>()((set, get) => {
     worker.onerror = (e) => fail(e.message || 'The simulator could not start');
     const running = { id: boardId, levels: {} };
     const devices = deviceWiring(useCircuit.getState(), running, get().controls);
-    worker.postMessage({ type: 'start', board, program, devices } satisfies ToWorker);
+    const { memories } = get();
+    worker.postMessage({ type: 'start', board, program, devices, memories } satisfies ToWorker);
     sentInputs = '';
     sentDevices = JSON.stringify(devices);
     set({ compilingFor: null, running });
@@ -107,6 +115,7 @@ export const useSimulation = create<SimulationState>()((set, get) => {
     error: null,
     serial: '',
     controls: {},
+    memories: {},
 
     run: async (boardId, sketch) => {
       get().stop();
@@ -139,6 +148,21 @@ export const useSimulation = create<SimulationState>()((set, get) => {
       set((s) => {
         const { [partId]: _, ...others } = s.controls;
         return { controls: state === null ? others : { ...others, [partId]: state } };
+      }),
+
+    changeMemories: (changes) =>
+      set((s) => {
+        const changed = Object.entries(changes).map(([id, change]) => [
+          id,
+          { ...s.memories[id], ...change },
+        ]);
+        return { memories: { ...s.memories, ...Object.fromEntries(changed) } };
+      }),
+
+    eraseMemory: (partId) =>
+      set((s) => {
+        const { [partId]: _, ...memories } = s.memories;
+        return { memories };
       }),
 
     sendSerial: (text) => worker?.postMessage({ type: 'serial', text } satisfies ToWorker),
@@ -177,11 +201,13 @@ useCircuit.subscribe(({ parts, wires }, previous) => {
     useSimulation.setState({ diagnostics: [], error: null, hasEnded: false });
   }
   const exists = (id: string) => parts.some((p) => p.id === id);
-  const { compilingFor, running, controls, setControl, stop } = useSimulation.getState();
+  const { compilingFor, running, controls, memories, setControl, eraseMemory, stop } =
+    useSimulation.getState();
   const boardId = running?.id ?? compilingFor;
   if (boardId !== null && !exists(boardId)) stop();
   // If undo brings a deleted part back, it is drawn untouched again.
   for (const id of Object.keys(controls)) if (!exists(id)) setControl(id, null);
+  for (const id of Object.keys(memories)) if (!exists(id)) eraseMemory(id);
   sendCircuit();
   prepare();
 });

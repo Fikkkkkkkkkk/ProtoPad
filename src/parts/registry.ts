@@ -88,6 +88,8 @@ export interface PartDef {
     chain?: { input: string; output: string; count: number };
     /** Whether it gets what parts with `isRemote` send. Without wires, that reaches all of them. */
     hearsRemote?: boolean;
+    /** Whether it keeps files, which the user can look at. */
+    hasFiles?: boolean;
   };
   /** Whether it sends through the air. The `code` in its state is what it sends, or 0. It has no pins. */
   isRemote?: boolean;
@@ -822,6 +824,13 @@ const DEFINITIONS = {
       pins: ['VCC', 'GND', 'CS', 'RST', 'D/C', 'MOSI', 'SCK', 'LED', 'MISO'],
     },
     draw: drawColorScreen,
+  },
+  sdCard: {
+    label: 'microSD card',
+    category: 'Outputs',
+    tag: 'wokwi-microsd-card',
+    power: VCC_GND,
+    device: { kind: 'sdCard', pins: ['VCC', 'GND', 'CS', 'DI', 'DO', 'SCK'], hasFiles: true },
   },
   resistor: resistor(220),
   resistor10k: resistor(10_000),

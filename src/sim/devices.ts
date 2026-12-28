@@ -2,12 +2,14 @@ import type { Board } from './board';
 import { createColorScreen } from './colorScreen';
 import { createI2cLcd, createLcd, createOled, LCD_2004 } from './displays';
 import { createEncoder } from './encoder';
+import type { Sectors } from './fat';
 import { createI2cWires } from './i2cWires';
 import { createIrReceiver } from './infrared';
 import { createKeypad } from './keypad';
 import type { Level } from './netlist';
 import { createPixels } from './pixels';
 import { createClock, createMotionSensor } from './registerParts';
+import { createSdCard } from './sdCard';
 import { createDht, createSonar } from './sensors';
 import { createSpiWires } from './spiWires';
 import { createStepper } from './stepper';
@@ -33,7 +35,11 @@ export type DeviceKind =
   | 'stepper'
   | 'irReceiver'
   | 'hx711'
-  | 'ili9341';
+  | 'ili9341'
+  | 'sdCard';
+
+/** What parts keep without power, by part id. */
+export type Memories = Record<string, Sectors>;
 
 /** A part that reacts to the timing of signals, which levels averaged for the screen do not show. */
 export interface DeviceWiring {
@@ -104,6 +110,8 @@ export interface DeviceIo {
   setting: (name: string) => number;
   /** Puts a level on a pin, or lets go of it with null. */
   drive: (pin: string, level: boolean | null) => void;
+  /** What it kept from an earlier program, if anything. */
+  memory: Sectors | undefined;
   /** See `Board`. */
   slack: number;
   /** The current time in microseconds. */
@@ -149,6 +157,8 @@ export interface Device {
   update: (isHigh: IsHigh, at: number) => void;
   /** What to show, or null if the part looks the same. */
   read: (isPowered: DeviceIo['isPowered'], at: number) => DeviceState | null;
+  /** Gives what changed in its memory since the previous call, if anything. */
+  takeChanges?: () => Sectors | null;
 }
 
 export function createDevices(
@@ -165,6 +175,7 @@ export function createDevices(
     | 'setSpi'
     | 'slack'
   >,
+  memories: Memories = {},
 ) {
   interface Entry {
     wiring: DeviceWiring;
@@ -177,6 +188,8 @@ export function createDevices(
     spiWires: ReturnType<typeof createSpiWires> | null;
   }
   let devices = new Map<string, Entry>();
+  // A part that is removed and comes back is a new one, which has nothing in its memory.
+  const kept = new Map(Object.entries(memories));
 
   const isHighAt =
     ({ pins }: DeviceWiring) =>
@@ -209,7 +222,10 @@ export function createDevices(
     const driven: Entry['driven'] = new Map();
     // It keeps answering after rewiring, but not once it is gone.
     const wiring = () => devices.get(id)?.wiring ?? first;
+    const memory = kept.get(id);
+    kept.delete(id);
     const io: DeviceIo = {
+      memory,
       slack: board.slack ?? 0,
       now: board.time,
       isLow: (pin) => {
@@ -325,6 +341,14 @@ export function createDevices(
           return state ? [[id, state]] : [];
         }),
       ),
+    /** What changed in the memories of parts since the previous call. Null if nothing did. */
+    takeChanges: (): Memories | null => {
+      const changes = [...devices].flatMap(([id, { device }]) => {
+        const changed = device.takeChanges?.();
+        return changed ? [[id, changed] as const] : [];
+      });
+      return changes.length > 0 ? Object.fromEntries(changes) : null;
+    },
   };
 }
 
@@ -346,6 +370,7 @@ const CREATE: Record<DeviceKind, (io: DeviceIo) => Device> = {
   irReceiver: createIrReceiver,
   hx711: createWeightSensor,
   ili9341: createColorScreen,
+  sdCard: createSdCard,
 };
 
 /** Pulse lengths in microseconds at 0 and 180 degrees, as Arduino's Servo library sends them. */

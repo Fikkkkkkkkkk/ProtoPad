@@ -28,6 +28,7 @@ import {
   useCircuit,
 } from '../store/circuit';
 import { useSimulation } from '../store/simulation';
+import { CardFiles } from './CardFiles';
 import { startDrag } from './drag';
 import { PART_LABEL, PART_TYPE, PartCard } from './PartCard';
 import { droppedPart, isPartDrag, PartsTray, partSize } from './PartsTray';
@@ -398,6 +399,9 @@ export function Canvas() {
                 )}
                 {selectedPart && <Settings key={selectedPart.id} part={selectedPart} />}
                 {selectedPart && <Resistance key={`${selectedPart.id} ohms`} part={selectedPart} />}
+                {selectedPart && partDef(selectedPart.type).device?.hasFiles && (
+                  <CardFiles key={`${selectedPart.id} files`} partId={selectedPart.id} />
+                )}
                 {canTurn && (
                   <button type="button" title="Rotate (R)" onClick={turnSelected}>
                     Rotate

@@ -59,7 +59,7 @@ async function handle(data: ToWorker) {
       const create = await creatorOf(data.board);
       board = await create(data.program);
       // Before the first instruction, because a display misses nothing of its setup.
-      devices = createDevices(board);
+      devices = createDevices(board, data.memories);
       devices.setWiring(data.devices);
       post({ type: 'started' });
       start(board, devices);
@@ -101,6 +101,8 @@ function start(board: Board, devices: ReturnType<typeof createDevices>) {
       post({ type: 'devices', states });
       sentStates = key;
     }
+    const changes = devices.takeChanges();
+    if (changes) post({ type: 'memories', changes });
     const text = board.readSerial();
     if (text) post({ type: 'serial', text });
     const end = board.end?.();

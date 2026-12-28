@@ -1,0 +1,226 @@
+{
+  "version": 4,
+  "name": "Data logger: Arduino Uno",
+  "parts": [
+    {
+      "id": "board",
+      "type": "uno",
+      "x": 0,
+      "y": 240
+    },
+    {
+      "id": "card",
+      "type": "sdCard",
+      "x": -180,
+      "y": 40
+    },
+    {
+      "id": "sensor",
+      "type": "dht22",
+      "x": 240,
+      "y": 20
+    }
+  ],
+  "wires": [
+    {
+      "id": "card:DO board:12",
+      "from": {
+        "partId": "card",
+        "pin": "DO"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "12"
+      },
+      "points": [
+        {
+          "x": 150,
+          "y": 60
+        }
+      ],
+      "color": "blue"
+    },
+    {
+      "id": "card:GND board:GND.1",
+      "from": {
+        "partId": "card",
+        "pin": "GND"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "GND.1"
+      },
+      "points": [
+        {
+          "x": 130,
+          "y": 70
+        }
+      ],
+      "color": "black"
+    },
+    {
+      "id": "card:SCK board:13",
+      "from": {
+        "partId": "card",
+        "pin": "SCK"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "13"
+      },
+      "points": [
+        {
+          "x": 140,
+          "y": 80
+        }
+      ],
+      "color": "orange"
+    },
+    {
+      "id": "card:DI board:11",
+      "from": {
+        "partId": "card",
+        "pin": "DI"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "11"
+      },
+      "points": [
+        {
+          "x": 160,
+          "y": 100
+        }
+      ],
+      "color": "yellow"
+    },
+    {
+      "id": "card:CS board:10",
+      "from": {
+        "partId": "card",
+        "pin": "CS"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "10"
+      },
+      "points": [
+        {
+          "x": 170,
+          "y": 110
+        }
+      ],
+      "color": "green"
+    },
+    {
+      "id": "card:VCC board:5V",
+      "from": {
+        "partId": "card",
+        "pin": "VCC"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "5V"
+      },
+      "points": [
+        {
+          "x": -50,
+          "y": 90
+        },
+        {
+          "x": -50,
+          "y": 470
+        },
+        {
+          "x": 180,
+          "y": 470
+        }
+      ],
+      "color": "red"
+    },
+    {
+      "id": "sensor:SDA board:2",
+      "from": {
+        "partId": "sensor",
+        "pin": "SDA"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "2"
+      },
+      "points": [
+        {
+          "x": 265,
+          "y": 180
+        },
+        {
+          "x": 260,
+          "y": 180
+        }
+      ],
+      "color": "green"
+    },
+    {
+      "id": "sensor:VCC board:5V",
+      "from": {
+        "partId": "sensor",
+        "pin": "VCC"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "5V"
+      },
+      "points": [
+        {
+          "x": 256,
+          "y": 170
+        },
+        {
+          "x": 310,
+          "y": 170
+        },
+        {
+          "x": 310,
+          "y": 480
+        },
+        {
+          "x": 180,
+          "y": 480
+        }
+      ],
+      "color": "red"
+    },
+    {
+      "id": "sensor:GND board:GND.2",
+      "from": {
+        "partId": "sensor",
+        "pin": "GND"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "GND.2"
+      },
+      "points": [
+        {
+          "x": 286,
+          "y": 160
+        },
+        {
+          "x": 320,
+          "y": 160
+        },
+        {
+          "x": 320,
+          "y": 490
+        },
+        {
+          "x": 190,
+          "y": 490
+        }
+      ],
+      "color": "black"
+    }
+  ],
+  "sketch": "// Writes the temperature and humidity to a memory card. Click the card to see its files.\n#include <DHT.h>\n#include <SD.h>\n\nconst byte SENSOR = 2;\nconst byte CARD = 10;\nconst char FILE_NAME[] = \"log.csv\";\n\nDHT dht(SENSOR, DHT22);\n\nvoid setup() {\n  Serial.begin(9600);\n  dht.begin();\n  if (!SD.begin(CARD)) {\n    Serial.println(\"There is no card. Check its wires.\");\n    while (true) {}\n  }\n  // The card keeps its files, so a new run goes on where the last one stopped.\n  if (SD.exists(FILE_NAME)) return;\n  File file = SD.open(FILE_NAME, FILE_WRITE);\n  file.println(\"seconds,temperature,humidity\");\n  file.close();\n}\n\nvoid loop() {\n  // The sensor needs two seconds between measurements.\n  delay(2000);\n  float temperature = dht.readTemperature();\n  float humidity = dht.readHumidity();\n  if (isnan(temperature) || isnan(humidity)) return;\n\n  String line = String(millis() / 1000) + \",\" + String(temperature, 1) + \",\" + String(humidity, 1);\n  File file = SD.open(FILE_NAME, FILE_WRITE);\n  file.println(line);\n  // Only closing it puts everything on the card.\n  file.close();\n  Serial.println(line);\n}\n",
+  "python": ""
+}

@@ -292,6 +292,17 @@ The keypad (`src/sim/keypad.ts`) is in the worker, because programs scan it with
   20 times a second. An Uno fills it in half a second. It is white while it has light but no program, like a real one.
 - The Raspberry Pi has no SPI, as its Python has no library for it.
 
+**Memory card:**
+
+- `src/sim/sdCard.ts` answers the commands of a 32 MB card over SPI. `src/sim/fat.ts` formats it with FAT16, and reads
+  its files for the app. Only sectors that a program wrote take up memory.
+- What a part keeps without power is its memory. The worker sends each change to the app (`memories`), as Stop ends the
+  worker at once, and gets everything back at the next start. It is live state: neither saved nor undone.
+- The Uno, Nano and Mega use Arduino's SD library. The packages of the other boards bring their own.
+- Files that the user adds are written in the app, by `writeFile`, only while nothing runs. Otherwise the program and the
+  app would both change the same card. Names are cut to 8.3, as Arduino's library cannot open longer ones.
+- The card detect pin is not connected, and a program that sets the SPI pins itself cannot read the card.
+
 **Cards:** `src/parts/descriptions.ts` has a text for every part, which the type checker enforces. The card
 (`src/canvas/PartCard.tsx`) appears after half a second, and never while the user presses, drags or wires.
 The DS1307 clock and the MPU6050 motion sensor (`src/sim/registerParts.ts`) are read over I2C. The clock starts at the

@@ -89,7 +89,8 @@ body {
   background: var(--hover);
 }
 
-.toolbar button:disabled {
+.toolbar button:disabled,
+.canvas-bar button:disabled {
   background: var(--raised);
   opacity: 0.45;
   cursor: default;
@@ -542,6 +543,40 @@ body {
 .setting input {
   width: 130px;
   accent-color: var(--accent);
+}
+
+.card-files {
+  display: grid;
+  gap: 8px;
+  max-width: 460px;
+}
+
+.card-files > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 130px;
+  overflow-y: auto;
+}
+
+.card-files pre {
+  max-height: 200px;
+  margin: 0;
+  padding: 8px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  background: var(--canvas);
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.card-files .error {
+  margin: 0;
+  color: #f0868c;
+}
+
+.card-files small {
+  color: var(--muted);
 }
 
 /* More specific than the sliders' width. */

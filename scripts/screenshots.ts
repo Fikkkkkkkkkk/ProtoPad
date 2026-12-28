@@ -82,6 +82,15 @@ const PICTURES: Record<string, (browser: Browser) => Promise<void>> = {
     await page.waitForTimeout(1500);
     await save(page, 'lock', { clip: { x: 480, y: 50, width: 760, height: 760 } });
   },
+  logger: async (browser) => {
+    const page = await openExample(browser, 'Data logger');
+    await run(page);
+    await page.getByTestId('card').click();
+    await page.getByRole('button', { name: 'LOG.CSV' }).click({ timeout: 15_000 });
+    await page.waitForTimeout(9000);
+    await page.mouse.move(1220, 100);
+    await save(page, 'logger', { clip: { x: 480, y: 50, width: 760, height: 760 } });
+  },
   card: async (browser) => {
     const page = await openExample(browser, 'Thermometer');
     await page.locator('main wokwi-dht22').hover();

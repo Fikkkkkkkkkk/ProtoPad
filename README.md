@@ -50,9 +50,11 @@ real parts, such as `Servo`, `Adafruit_NeoPixel` or `IRremote`, work here too.
   </tr>
   <tr>
     <td><img src="docs/images/lock.png" alt="A keypad, a servo and two LEDs on an Arduino Uno. The green LED is on"></td>
+    <td><img src="docs/images/logger.png" alt="A memory card and a sensor on an Arduino Uno, with the measurements in the card's file"></td>
   </tr>
   <tr>
     <td>The keypad lock from the examples, opened with the right code</td>
+    <td>A data logger. Click the memory card to read its files</td>
   </tr>
 </table>
 
@@ -73,7 +75,7 @@ real parts, such as `Servo`, `Adafruit_NeoPixel` or `IRremote`, work here too.
 | Lights   | LEDs in five colours, RGB LED, 7-segment digit, LED bar, and WS2812 colour lights: single, strip, ring and matrix                                                               |
 | Controls | Buttons, slide switch, DIP switch, rotary knob, keypad, infrared remote, potentiometers, joystick                                                                               |
 | Sensors  | Light, temperature (NTC), temperature and humidity (DHT22), gas, flame, presence, tilt, distance (HC-SR04), infrared receiver, weight (HX711), motion (MPU6050), clock (DS1307) |
-| Outputs  | Servo, stepper motor, relay, buzzer, LCD 16×2 and 20×4, OLED display, colour screen (ILI9341)                                                                                   |
+| Outputs  | Servo, stepper motor, relay, buzzer, LCD 16×2 and 20×4, OLED display, colour screen (ILI9341), microSD card                                                                     |
 | Others   | Breadboard, resistors of any value                                                                                                                                              |
 
 **What it is not:** ProtoPad simulates logic levels, timing and simple voltages. Of current it knows only
@@ -103,7 +105,7 @@ arduino-cli core install arduino:avr
 arduino-cli lib install Servo LiquidCrystal "DHT sensor library" "Adafruit Unified Sensor"
 arduino-cli lib install "Adafruit SSD1306" "Adafruit GFX Library" "Adafruit BusIO" "LiquidCrystal I2C"
 arduino-cli lib install --no-deps "Adafruit NeoPixel" RTClib "Adafruit MPU6050"
-arduino-cli lib install --no-deps IRremote "HX711 Arduino Library" "Adafruit ILI9341"
+arduino-cli lib install --no-deps IRremote "HX711 Arduino Library" "Adafruit ILI9341" SD
 ```
 
 Then start ProtoPad:
@@ -122,7 +124,7 @@ writes it to a file ending in `.protopad.json` among your downloads, and **Open*
 **Open** or an example replaces a project with changes that are in no file, ProtoPad asks. **Examples** has a blinking
 LED for four of the boards, a button that controls an LED, four circuits with sensors, one of them with a
 display, a ring of colour lights with a knob, a kitchen scale with a remote and a colour screen, a servo with a knob, a
-keypad lock and a reaction game. To change what a sensor measures, click it and move its slider.
+keypad lock, a reaction game and a data logger with a memory card. To change what a sensor measures, click it and move its slider.
 
 ## Parts with I2C
 
@@ -147,18 +149,24 @@ All of them can share the same two pins, as each has its own address:
 Sketches can use `Adafruit_SSD1306`, `LiquidCrystal_I2C`, `RTClib` and `Adafruit_MPU6050`. Python has `smbus2` and `smbus`, but no libraries for
 displays. It has none for the colour lights either, whose signal is too fast for Python on its own.
 
-## The colour screen
+## The colour screen and the memory card
 
-It uses SPI. Its other pins, CS, D/C and RST, can go to any digital pins. Power `LED` too, or it stays dark.
+Both use SPI, and can share its pins. On the card, `DI` is `MOSI` and `DO` is `MISO`. Their other pins, CS, D/C and
+RST, can go to any digital pins. Power the screen's `LED` too, or it stays dark.
 
-| Board      | `MOSI` | `SCK` | `MISO`, only for reading |
-| ---------- | ------ | ----- | ------------------------ |
-| Uno, Nanos | 11     | 13    | 12                       |
-| Mega       | 51     | 52    | 50                       |
-| Pico       | GP19   | GP18  | GP16                     |
-| ESP32      | D23    | D18   | D19                      |
+| Board      | `MOSI` | `SCK` | `MISO`, for the card |
+| ---------- | ------ | ----- | -------------------- |
+| Uno, Nanos | 11     | 13    | 12                   |
+| Mega       | 51     | 52    | 50                   |
+| Pico       | GP19   | GP18  | GP16                 |
+| ESP32      | D23    | D18   | D19                  |
 
-It does not work with the Raspberry Pi 4, whose Python has no library for it here.
+They do not work with the Raspberry Pi 4, whose Python has no library for them here.
+
+The card holds 32 MB and works with the `SD` library. Click it to read its files, to put your own files on it, or
+to download them. File names on it have at most 8 letters and an extension of 3, so longer ones are cut. It keeps them after **Stop**, but not
+after you reload the page or open another project, and they are not saved with the project. On the ESP32, `FILE_WRITE`
+starts a file anew, as on a real one. Use `FILE_APPEND` to add to it.
 
 ## Remote and weight sensor
 
