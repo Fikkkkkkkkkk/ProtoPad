@@ -1,0 +1,156 @@
+{
+  "version": 4,
+  "name": "Servo with a knob: Arduino Uno",
+  "parts": [
+    {
+      "id": "board",
+      "type": "uno",
+      "x": 0,
+      "y": 200
+    },
+    {
+      "id": "servo",
+      "type": "servo",
+      "x": 330,
+      "y": 40
+    },
+    {
+      "id": "knob",
+      "type": "potentiometer",
+      "x": -160,
+      "y": 250
+    }
+  ],
+  "wires": [
+    {
+      "id": "servo:PWM board:9",
+      "from": {
+        "partId": "servo",
+        "pin": "PWM"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "9"
+      },
+      "points": [
+        {
+          "x": 180,
+          "y": 112
+        }
+      ],
+      "color": "orange"
+    },
+    {
+      "id": "servo:GND board:GND.1",
+      "from": {
+        "partId": "servo",
+        "pin": "GND"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "GND.1"
+      },
+      "points": [
+        {
+          "x": 130,
+          "y": 92
+        }
+      ],
+      "color": "black"
+    },
+    {
+      "id": "servo:V+ board:5V",
+      "from": {
+        "partId": "servo",
+        "pin": "V+"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "5V"
+      },
+      "points": [
+        {
+          "x": 300,
+          "y": 102
+        },
+        {
+          "x": 300,
+          "y": 460
+        },
+        {
+          "x": 180,
+          "y": 460
+        }
+      ],
+      "color": "red"
+    },
+    {
+      "id": "knob:SIG board:A0",
+      "from": {
+        "partId": "knob",
+        "pin": "SIG"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "A0"
+      },
+      "points": [
+        {
+          "x": -119,
+          "y": 440
+        },
+        {
+          "x": 230,
+          "y": 440
+        }
+      ],
+      "color": "yellow"
+    },
+    {
+      "id": "knob:GND board:GND.2",
+      "from": {
+        "partId": "knob",
+        "pin": "GND"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "GND.2"
+      },
+      "points": [
+        {
+          "x": -130,
+          "y": 450
+        },
+        {
+          "x": 190,
+          "y": 450
+        }
+      ],
+      "color": "black"
+    },
+    {
+      "id": "knob:VCC board:5V",
+      "from": {
+        "partId": "knob",
+        "pin": "VCC"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "5V"
+      },
+      "points": [
+        {
+          "x": -109,
+          "y": 430
+        },
+        {
+          "x": 180,
+          "y": 430
+        }
+      ],
+      "color": "red"
+    }
+  ],
+  "sketch": "// Turn the knob, and the servo follows.\n#include <Servo.h>\n\nServo servo;\nint shown = -1;\n\nvoid setup() {\n  Serial.begin(9600);\n  servo.attach(9);\n}\n\nvoid loop() {\n  int angle = map(analogRead(A0), 0, 1023, 0, 180);\n  servo.write(angle);\n  if (angle != shown) {\n    shown = angle;\n    Serial.print(angle);\n    Serial.println(\" degrees\");\n  }\n  delay(20);\n}\n",
+  "python": ""
+}

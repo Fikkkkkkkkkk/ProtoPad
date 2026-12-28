@@ -1,0 +1,350 @@
+{
+  "version": 4,
+  "name": "Keypad lock: Arduino Uno",
+  "parts": [
+    {
+      "id": "board",
+      "type": "uno",
+      "x": 0,
+      "y": 400
+    },
+    {
+      "id": "keypad",
+      "type": "keypad",
+      "x": 80,
+      "y": 0
+    },
+    {
+      "id": "servo",
+      "type": "servo",
+      "x": -260,
+      "y": 220
+    },
+    {
+      "id": "red",
+      "type": "led",
+      "x": -60,
+      "y": 100
+    },
+    {
+      "id": "green",
+      "type": "ledGreen",
+      "x": 10,
+      "y": 100
+    },
+    {
+      "id": "red-resistor",
+      "type": "resistor",
+      "x": -34,
+      "y": 170,
+      "rotation": 90
+    },
+    {
+      "id": "green-resistor",
+      "type": "resistor",
+      "x": 36,
+      "y": 170,
+      "rotation": 90
+    }
+  ],
+  "wires": [
+    {
+      "id": "keypad:R1 board:9",
+      "from": {
+        "partId": "keypad",
+        "pin": "R1"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "9"
+      },
+      "points": [],
+      "color": "blue"
+    },
+    {
+      "id": "keypad:R2 board:8",
+      "from": {
+        "partId": "keypad",
+        "pin": "R2"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "8"
+      },
+      "points": [],
+      "color": "blue"
+    },
+    {
+      "id": "keypad:R3 board:7",
+      "from": {
+        "partId": "keypad",
+        "pin": "R3"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "7"
+      },
+      "points": [],
+      "color": "blue"
+    },
+    {
+      "id": "keypad:R4 board:6",
+      "from": {
+        "partId": "keypad",
+        "pin": "R4"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "6"
+      },
+      "points": [],
+      "color": "blue"
+    },
+    {
+      "id": "keypad:C1 board:5",
+      "from": {
+        "partId": "keypad",
+        "pin": "C1"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "5"
+      },
+      "points": [],
+      "color": "yellow"
+    },
+    {
+      "id": "keypad:C2 board:4",
+      "from": {
+        "partId": "keypad",
+        "pin": "C2"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "4"
+      },
+      "points": [],
+      "color": "yellow"
+    },
+    {
+      "id": "keypad:C3 board:3",
+      "from": {
+        "partId": "keypad",
+        "pin": "C3"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "3"
+      },
+      "points": [],
+      "color": "yellow"
+    },
+    {
+      "id": "keypad:C4 board:2",
+      "from": {
+        "partId": "keypad",
+        "pin": "C4"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "2"
+      },
+      "points": [],
+      "color": "yellow"
+    },
+    {
+      "id": "red:A red-resistor:1",
+      "from": {
+        "partId": "red",
+        "pin": "A"
+      },
+      "to": {
+        "partId": "red-resistor",
+        "pin": "1"
+      },
+      "points": [],
+      "color": "green"
+    },
+    {
+      "id": "red-resistor:2 board:13",
+      "from": {
+        "partId": "red-resistor",
+        "pin": "2"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "13"
+      },
+      "points": [
+        {
+          "x": -40,
+          "y": 360
+        },
+        {
+          "x": 140,
+          "y": 360
+        }
+      ],
+      "color": "green"
+    },
+    {
+      "id": "red:C board:GND.1",
+      "from": {
+        "partId": "red",
+        "pin": "C"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "GND.1"
+      },
+      "points": [
+        {
+          "x": -50,
+          "y": 380
+        },
+        {
+          "x": 130,
+          "y": 380
+        }
+      ],
+      "color": "black"
+    },
+    {
+      "id": "green:A green-resistor:1",
+      "from": {
+        "partId": "green",
+        "pin": "A"
+      },
+      "to": {
+        "partId": "green-resistor",
+        "pin": "1"
+      },
+      "points": [],
+      "color": "green"
+    },
+    {
+      "id": "green-resistor:2 board:12",
+      "from": {
+        "partId": "green-resistor",
+        "pin": "2"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "12"
+      },
+      "points": [
+        {
+          "x": 30,
+          "y": 350
+        },
+        {
+          "x": 150,
+          "y": 350
+        }
+      ],
+      "color": "green"
+    },
+    {
+      "id": "green:C board:GND.1",
+      "from": {
+        "partId": "green",
+        "pin": "C"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "GND.1"
+      },
+      "points": [
+        {
+          "x": 20,
+          "y": 380
+        },
+        {
+          "x": 130,
+          "y": 380
+        }
+      ],
+      "color": "black"
+    },
+    {
+      "id": "servo:PWM board:11",
+      "from": {
+        "partId": "servo",
+        "pin": "PWM"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "11"
+      },
+      "points": [
+        {
+          "x": -270,
+          "y": 292
+        },
+        {
+          "x": -270,
+          "y": 370
+        },
+        {
+          "x": 160,
+          "y": 370
+        }
+      ],
+      "color": "orange"
+    },
+    {
+      "id": "servo:V+ board:5V",
+      "from": {
+        "partId": "servo",
+        "pin": "V+"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "5V"
+      },
+      "points": [
+        {
+          "x": -280,
+          "y": 282
+        },
+        {
+          "x": -280,
+          "y": 630
+        },
+        {
+          "x": 180,
+          "y": 630
+        }
+      ],
+      "color": "red"
+    },
+    {
+      "id": "servo:GND board:GND.2",
+      "from": {
+        "partId": "servo",
+        "pin": "GND"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "GND.2"
+      },
+      "points": [
+        {
+          "x": -290,
+          "y": 272
+        },
+        {
+          "x": -290,
+          "y": 640
+        },
+        {
+          "x": 190,
+          "y": 640
+        }
+      ],
+      "color": "black"
+    }
+  ],
+  "sketch": "// Type 1234 to open the lock, and # to close it again.\n#include <Servo.h>\n\nconst char CODE[] = \"1234\";\nconst byte DIGITS = sizeof(CODE) - 1;\n\nconst byte ROWS[] = {9, 8, 7, 6};\nconst byte COLUMNS[] = {5, 4, 3, 2};\nconst char KEYS[4][5] = {\"123A\", \"456B\", \"789C\", \"*0#D\"};\n\nconst byte SERVO = 11;\nconst byte GREEN = 12;\nconst byte RED = 13;\n\nServo bolt;\nchar typed[DIGITS];\nbyte count = 0;\nchar held = 0;\n\n// Finds the pressed key: it joins its row, which is low, to its column.\nchar readKey() {\n  char key = 0;\n  for (byte row = 0; row < 4; row++) {\n    pinMode(ROWS[row], OUTPUT);\n    digitalWrite(ROWS[row], LOW);\n    delayMicroseconds(10);\n    for (byte column = 0; column < 4; column++) {\n      if (digitalRead(COLUMNS[column]) == LOW) key = KEYS[row][column];\n    }\n    pinMode(ROWS[row], INPUT);\n  }\n  return key;\n}\n\nvoid setOpen(bool isOpen) {\n  bolt.write(isOpen ? 90 : 0);\n  digitalWrite(GREEN, isOpen);\n  digitalWrite(RED, !isOpen);\n  count = 0;\n  Serial.println(isOpen ? \"Open\" : \"Locked\");\n}\n\nvoid setup() {\n  Serial.begin(9600);\n  for (byte pin : COLUMNS) pinMode(pin, INPUT_PULLUP);\n  pinMode(GREEN, OUTPUT);\n  pinMode(RED, OUTPUT);\n  bolt.attach(SERVO);\n  setOpen(false);\n}\n\nvoid loop() {\n  char key = readKey();\n  // Buttons bounce, so wait a moment before looking again.\n  delay(20);\n  if (key == held) return;\n  held = key;\n  if (key == 0) return;\n\n  if (key == '#') {\n    setOpen(false);\n    return;\n  }\n  typed[count++] = key;\n  Serial.println(\"*\");\n  if (count < DIGITS) return;\n  if (memcmp(typed, CODE, DIGITS) == 0) {\n    setOpen(true);\n  } else {\n    Serial.println(\"Wrong code\");\n    setOpen(false);\n  }\n}\n",
+  "python": ""
+}

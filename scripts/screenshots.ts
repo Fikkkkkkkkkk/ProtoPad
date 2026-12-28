@@ -67,6 +67,21 @@ const PICTURES: Record<string, (browser: Browser) => Promise<void>> = {
     await page.waitForFunction((el) => el && Reflect.get(el, 'brightness') === 1, led);
     await save(page, 'python', { clip: { x: 0, y: 0, width: 1240, height: 640 } });
   },
+  lock: async (browser) => {
+    const page = await openExample(browser, 'Keypad lock');
+    await run(page);
+    await settle(page);
+    const keypad = page.locator('main wokwi-membrane-keypad');
+    for (const key of '1234') {
+      await keypad.getByText(key, { exact: true }).click({ delay: 150, force: true });
+      await page.waitForTimeout(150);
+    }
+    await page.getByText('Open', { exact: false }).last().waitFor();
+    // Clears the selection.
+    await page.mouse.click(1220, 600);
+    await page.waitForTimeout(1500);
+    await save(page, 'lock', { clip: { x: 480, y: 50, width: 760, height: 760 } });
+  },
   card: async (browser) => {
     const page = await openExample(browser, 'Thermometer');
     await page.locator('main wokwi-dht22').hover();

@@ -1,0 +1,143 @@
+{
+  "version": 4,
+  "name": "Reaction game: Arduino Uno",
+  "parts": [
+    {
+      "id": "board",
+      "type": "uno",
+      "x": 0,
+      "y": 100
+    },
+    {
+      "id": "led",
+      "type": "led",
+      "x": 100,
+      "y": 0
+    },
+    {
+      "id": "resistor",
+      "type": "resistor",
+      "x": 140,
+      "y": 44.114583333333336
+    },
+    {
+      "id": "button",
+      "type": "smallButton",
+      "x": 230,
+      "y": 0
+    }
+  ],
+  "wires": [
+    {
+      "id": "led:A resistor:1",
+      "from": {
+        "partId": "led",
+        "pin": "A"
+      },
+      "to": {
+        "partId": "resistor",
+        "pin": "1"
+      },
+      "points": [],
+      "color": "orange"
+    },
+    {
+      "id": "resistor:2 board:13",
+      "from": {
+        "partId": "resistor",
+        "pin": "2"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "13"
+      },
+      "points": [
+        {
+          "x": 200,
+          "y": 80
+        },
+        {
+          "x": 140,
+          "y": 80
+        }
+      ],
+      "color": "orange"
+    },
+    {
+      "id": "led:C board:GND.1",
+      "from": {
+        "partId": "led",
+        "pin": "C"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "GND.1"
+      },
+      "points": [
+        {
+          "x": 110,
+          "y": 90
+        },
+        {
+          "x": 130,
+          "y": 90
+        }
+      ],
+      "color": "black"
+    },
+    {
+      "id": "button:2.r board:2",
+      "from": {
+        "partId": "button",
+        "pin": "2.r"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "2"
+      },
+      "points": [
+        {
+          "x": 280,
+          "y": 30
+        },
+        {
+          "x": 280,
+          "y": 80
+        },
+        {
+          "x": 260,
+          "y": 80
+        }
+      ],
+      "color": "blue"
+    },
+    {
+      "id": "button:1.l led:C",
+      "from": {
+        "partId": "button",
+        "pin": "1.l"
+      },
+      "to": {
+        "partId": "led",
+        "pin": "C"
+      },
+      "points": [
+        {
+          "x": 240,
+          "y": -20
+        },
+        {
+          "x": 90,
+          "y": -20
+        },
+        {
+          "x": 90,
+          "y": 50
+        }
+      ],
+      "color": "black"
+    }
+  ],
+  "sketch": "// How fast are you? Press the button as soon as the LED lights up.\nconst byte LED = 13;\nconst byte BUTTON = 2;\n\nunsigned long best = 0;\n\nbool isPressed() {\n  return digitalRead(BUTTON) == LOW;\n}\n\nvoid waitForRelease() {\n  while (isPressed()) {}\n  delay(20);\n}\n\nvoid setup() {\n  Serial.begin(9600);\n  pinMode(LED, OUTPUT);\n  pinMode(BUTTON, INPUT_PULLUP);\n  Serial.println(\"Press the button to start\");\n}\n\nvoid loop() {\n  while (!isPressed()) {}\n  // The moment of your press makes every game different.\n  randomSeed(micros());\n  waitForRelease();\n\n  Serial.println(\"Wait for the light...\");\n  unsigned long start = millis();\n  unsigned long pause = random(1500, 5000);\n  while (millis() - start < pause) {\n    if (isPressed()) {\n      Serial.println(\"Too early! Press to try again\");\n      waitForRelease();\n      return;\n    }\n  }\n\n  digitalWrite(LED, HIGH);\n  start = millis();\n  while (!isPressed()) {}\n  unsigned long time = millis() - start;\n  digitalWrite(LED, LOW);\n\n  if (best == 0 || time < best) best = time;\n  Serial.print(time);\n  Serial.print(\" ms, best \");\n  Serial.print(best);\n  Serial.println(\" ms. Press to play again\");\n  waitForRelease();\n}\n",
+  "python": ""
+}

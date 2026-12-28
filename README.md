@@ -48,6 +48,12 @@ real parts, such as `Servo`, `Adafruit_NeoPixel` or `IRremote`, work here too.
     <td>Mistakes in the wiring, and what to do about them</td>
     <td>The larger the resistor, the dimmer the LED</td>
   </tr>
+  <tr>
+    <td><img src="docs/images/lock.png" alt="A keypad, a servo and two LEDs on an Arduino Uno. The green LED is on"></td>
+  </tr>
+  <tr>
+    <td>The keypad lock from the examples, opened with the right code</td>
+  </tr>
 </table>
 
 ## Boards
@@ -115,7 +121,8 @@ ProtoPad keeps the open project in the browser, which forgets it if you clear th
 writes it to a file ending in `.protopad.json` among your downloads, and **Open** reads one back. Before **New**,
 **Open** or an example replaces a project with changes that are in no file, ProtoPad asks. **Examples** has a blinking
 LED for four of the boards, a button that controls an LED, four circuits with sensors, one of them with a
-display, a ring of colour lights with a knob, and a kitchen scale with a remote and a colour screen. To change what a sensor measures, click it and move its slider.
+display, a ring of colour lights with a knob, a kitchen scale with a remote and a colour screen, a servo with a knob, a
+keypad lock and a reaction game. To change what a sensor measures, click it and move its slider.
 
 ## Parts with I2C
 

@@ -96,7 +96,7 @@ The MVP is an Arduino Uno with LEDs, resistors and buttons. Architecture and roa
 - If the dev page goes blank with "does not provide an export" after a save, but the build passes,
   Vite cached a half-written file. Restart the dev server.
 - `vite.config.ts` loads `server/`, so imports there need their `.ts` extension.
-- `editor`, `sensors`, `displays`, `lights`, `mega` and `screen` in `e2e/` compile for real and need `arduino-cli` with `arduino:avr` and
+- `editor`, `examples`, `sensors`, `displays`, `lights`, `mega` and `screen` in `e2e/` compile for real and need `arduino-cli` with `arduino:avr` and
   the libraries in `README.md`.
   Other tests use the ready-made programs in `src/sim/*.fixture.ts`.
 - Everything ProtoPad needs stays inside this folder, in `.tools/`. Paths there are close to Windows' limit
