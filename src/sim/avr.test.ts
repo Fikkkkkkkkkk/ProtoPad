@@ -86,6 +86,7 @@ test('inputs follow the circuit, and an undriven pin follows its pull-up', () =>
     expect(outputWith({ '2': 0 })).toBe(0);
     expect(outputWith({ '2': 1 })).toBe(1);
     expect(outputWith({})).toBe(undriven);
+    expect(uno.readPulls()).toEqual(undriven ? { '2': 1 } : {});
   }
 });
 

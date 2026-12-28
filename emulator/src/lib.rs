@@ -325,18 +325,19 @@ pub extern "C" fn drive(pin: u8, level: f64) {
     });
 }
 
-/// Lists three numbers for each pin: whether it is an output, the frequency of its PWM signal or 0
-/// without one, and the share of the time that this signal is high.
+/// Lists four numbers for each pin: whether it is an output, the frequency of its PWM signal or 0
+/// without one, the share of the time that this signal is high, and its pull: 1 up, 0 down or -1 none.
 #[no_mangle]
 pub extern "C" fn pins() -> usize {
     let pins = with(|emulator| {
-        let periph = &emulator.machine.bus.periph;
         std::array::from_fn::<_, PINS, _>(|pin| {
+            let pull = emulator.pull_of(pin);
+            let periph = &emulator.machine.bus.periph;
             let enabled = periph.gpio.gpio.enable & (1 << pin) != 0;
             let pwm = periph.pwm_output(pin as u32);
             let (frequency, duty) = pwm.unwrap_or((0.0, 0));
             let is_output = pin < FIRST_INPUT_ONLY && (enabled || pwm.is_some());
-            [f64::from(u8::from(is_output)), frequency, f64::from(duty) / 65535.0]
+            [f64::from(u8::from(is_output)), frequency, f64::from(duty) / 65535.0, pull]
         })
     });
     give(pins.into_iter().flatten())
@@ -385,6 +386,26 @@ impl Emulator {
                 *slowed = (divider * self.slowdown).min(0xff);
                 rmt.write(register, config & !0xff | *slowed);
             }
+        }
+    }
+
+    /// The pull that the program has switched on. Pins that also work in deep sleep have theirs in the
+    /// register of the pull-down, where the pull-up is the bit before it.
+    fn pull_of(&mut self, pin: usize) -> f64 {
+        let bus = &mut self.machine.bus;
+        let deep_sleep = DEEP_SLEEP_PULL_DOWNS.iter().find(|(other, ..)| *other == pin);
+        let (up, down) = match (deep_sleep, bus.gpio_state(pin as u8)) {
+            (Some(&(_, register, bit)), _) => {
+                let value = bus.periph.read32(register);
+                (value & (1 << (bit - 1)) != 0, value & (1 << bit) != 0)
+            }
+            (None, Some(state)) => (state.pull_up, state.pull_down),
+            (None, None) => (false, false),
+        };
+        match (up, down) {
+            (true, false) => 1.0,
+            (false, true) => 0.0,
+            _ => -1.0,
         }
     }
 

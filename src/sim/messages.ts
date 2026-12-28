@@ -1,4 +1,4 @@
-import type { BoardKind, PinInputs, PinLevels, ProgramEnd } from './board';
+import type { BoardKind, PinInputs, PinLevels, PinSources, ProgramEnd } from './board';
 import type { DeviceStates, DeviceWiring, Memories } from './devices';
 
 /** To stop the program, terminate the worker. */
@@ -21,6 +21,7 @@ export type FromWorker =
   /** The program is about to run its first instruction. */
   | { type: 'started' }
   | { type: 'pins'; levels: PinLevels }
+  | { type: 'sources'; sources: PinSources }
   | { type: 'devices'; states: DeviceStates }
   /** Only what changed. */
   | { type: 'memories'; changes: Memories }

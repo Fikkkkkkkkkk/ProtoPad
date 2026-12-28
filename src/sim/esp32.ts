@@ -126,13 +126,16 @@ export function createEsp32(program: string, files: Esp32Files): Board {
   if (flash.length > FLASH_BYTES) throw new Error('The program does not fit on the ESP32');
   if (emulator.start(...put(files.rom), ...put(flash), CYCLES_PER_INSTRUCTION)) throw fail();
 
-  /** Learns which pins are outputs, and which of them have a PWM signal. */
+  /** Learns which pins are outputs, which of them have a PWM signal, and which inputs have a pull. */
+  let pulls: Record<string, number> = {};
   const readPins = () => {
     const state = list(emulator.pins());
+    pulls = {};
     for (const [name, gpio] of pins) {
-      const [isOutput = 0, frequency = 0, duty = 0] = state.subarray(gpio * 3);
+      const [isOutput = 0, frequency = 0, duty = 0, pull = -1] = state.subarray(gpio * 4);
       outputs.setOutput(name, isOutput === 1);
       outputs.setPwm(name, frequency, duty);
+      if (!isOutput && pull >= 0) pulls[name] = pull;
     }
   };
 
@@ -213,6 +216,7 @@ export function createEsp32(program: string, files: Esp32Files): Board {
       return ran();
     },
     readLevels: outputs.readLevels,
+    readPulls: () => pulls,
     readSerial: () => {
       if (isStarting) {
         const report = sent.match(START_REPORT)?.[0];

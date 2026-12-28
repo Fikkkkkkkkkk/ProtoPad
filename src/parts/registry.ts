@@ -58,6 +58,8 @@ export interface PartDef {
     pins: string[];
     /** Its supply voltage, if that is not 3.3V. */
     volts?: number;
+    /** Supplies that carry 5V on a board with 3.3V. Their level is 1, as no more may reach a pin. Only the multimeter tells. */
+    fiveVolts?: string[];
     /** What programs for it are written in, if not Arduino's C++. */
     language?: 'python';
     /** Whether it takes long to start, so that it is better prepared before the user runs a program. */
@@ -368,6 +370,7 @@ const DEFINITIONS = {
     board: {
       kind: 'pico',
       pins: PICO_PINS,
+      fiveVolts: ['VBUS', 'VSYS'],
       compileNote: 'The first time takes about 2 minutes.',
     },
   },
@@ -377,6 +380,7 @@ const DEFINITIONS = {
     tag: 'wokwi-nano-rp2040-connect',
     board: {
       kind: 'nanoRp2040',
+      fiveVolts: ['5V', 'VIN'],
       pins: NANO_RP2040_PINS,
       compileNote: 'The first time takes about 2 minutes.',
     },
@@ -393,6 +397,7 @@ const DEFINITIONS = {
     tag: 'wokwi-esp32-devkit-v1',
     board: {
       kind: 'esp32',
+      fiveVolts: ['VIN'],
       pins: ESP32_PINS,
       compileNote: 'The first time takes about 2 minutes, later ones about 20 seconds.',
     },
@@ -403,7 +408,13 @@ const DEFINITIONS = {
   raspberryPi: {
     // 5V counts as 3.3V in its supplies, as for the Pico.
     ...component('raspberry-pi-4b'),
-    board: { kind: 'pi', pins: PI_PINS, language: 'python', isSlowToStart: true },
+    board: {
+      kind: 'pi',
+      pins: PI_PINS,
+      fiveVolts: ['5V'],
+      language: 'python',
+      isSlowToStart: true,
+    },
   },
   breadboard: component('half-breadboard'),
   led: led('Red LED', 'red'),

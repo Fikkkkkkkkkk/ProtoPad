@@ -17,6 +17,7 @@ real parts, such as `Servo`, `Adafruit_NeoPixel` or `IRremote`, work here too.
   the voltage between two resistors.
 - **Get told about wiring mistakes**, such as an LED without a resistor or with a wrong one, a short circuit or a
   part without power.
+- **Measure voltages** between any two pins with a multimeter, to find out why a circuit does not work.
 - **Operate the parts while the program runs.** Press buttons, turn knobs, use the remote, and set with a slider what a
   sensor measures.
 - **See and hear the result.** LEDs dim, motors turn, displays show text and pictures, and buzzers play their pitch.
@@ -63,6 +64,12 @@ real parts, such as `Servo`, `Adafruit_NeoPixel` or `IRremote`, work here too.
   <tr>
     <td>A heart monitor. Set the heart rate with a slider</td>
     <td>An old telephone dial. Click a number to dial it</td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/images/multimeter.png" alt="A multimeter that shows 2.01 V across an LED on an Arduino Uno"></td>
+  </tr>
+  <tr>
+    <td colspan="2">The multimeter: this LED takes 2 V, and its resistor the rest</td>
   </tr>
   <tr>
     <td colspan="2"><img src="docs/images/graph.png" alt="Two sensors on an Arduino Uno. The serial monitor draws the heartbeat and two claps as lines"></td>
@@ -139,6 +146,16 @@ writes it to a file ending in `.protopad.json` among your downloads, and **Open*
 LED for four of the boards, a button that controls an LED, four circuits with sensors, one of them with a
 display, a ring of colour lights with a knob, a kitchen scale with a remote and a colour screen, a servo with a knob, a
 keypad lock, a reaction game, a data logger with a memory card, a clap switch, a heart monitor, a telephone dial and a graph of two sensors. To change what a sensor measures, click it and move its slider.
+
+## The multimeter
+
+Open it with the button in the corner of the canvas, or with M. The black probe starts at the board's ground, so click
+any pin to read its voltage. To measure across a part, click the black probe in the panel and then the pin where it
+should go. While the multimeter is open, clicks on pins draw no wires. Parts still work, so you can press a button and
+watch its pin.
+
+It gives the average of a PWM signal, as a real one does. It takes 2 V for every LED, whatever its colour. It does
+not measure current or resistance.
 
 ## The serial graph
 

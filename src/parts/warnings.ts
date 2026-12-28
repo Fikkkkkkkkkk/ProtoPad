@@ -1,6 +1,7 @@
 import { connect, type Pin } from '../sim/netlist';
 import type { Circuit } from '../store/circuit';
 import { type Controls, connectionsOf, operateRelays, type RunningBoard } from './electrical';
+import { LED_VOLTS } from './multimeter';
 import { formatOhms } from './ohms';
 import { boardOf, partDef } from './registry';
 
@@ -18,8 +19,6 @@ type Source = number | 'program';
 const RESISTOR_ADVICE =
   'Put a 220 Ω resistor in series. Without one, a real LED or pin can burn out.';
 
-/** What a red LED takes for itself. The resistor gets the rest. */
-const LED_VOLTS = 2;
 const MAX_MILLIAMPS = 20;
 const MIN_MILLIAMPS = 0.03;
 

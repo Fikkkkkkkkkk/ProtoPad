@@ -14,11 +14,11 @@ import { solveCircuit } from '../parts/electrical';
 import { ART_SCALE, GRID, toGrid } from '../parts/grid';
 import { pinsOf } from '../parts/pins';
 import { partsOn, snap, toWorldPoint } from '../parts/plugging';
-import { labelOf, type PartType, partDef } from '../parts/registry';
+import { boardOf, labelOf, type PartType, partDef } from '../parts/registry';
 import { findWarnings } from '../parts/warnings';
 import { WIRE_COLOR_NAMES, WIRE_COLORS } from '../parts/wireColors';
 import type { DeviceState } from '../sim/devices';
-import type { Level } from '../sim/netlist';
+import { type Level, pinGroup } from '../sim/netlist';
 import {
   type Part,
   type PinRef,
@@ -30,6 +30,7 @@ import {
 import { useSimulation } from '../store/simulation';
 import { CardFiles } from './CardFiles';
 import { startDrag } from './drag';
+import { type Meter, Multimeter } from './Multimeter';
 import { PART_LABEL, PART_TYPE, PartCard } from './PartCard';
 import { droppedPart, isPartDrag, PartsTray, partSize } from './PartsTray';
 import { boundsOf, findFreeSpot, quarterTurn, unionOf } from './placement';
@@ -44,6 +45,7 @@ export function Canvas() {
   const [view, setView] = useState<Viewport>({ x: 0, y: 0, zoom: 1 });
   const [selectedId, setSelected] = useState<string | null>(null);
   const [draftWire, setDraft] = useState<Draft | null>(null);
+  const [meter, setMeter] = useState<Meter | null>(null);
   // Kept out of the store until release, so that a whole drag is one undo step.
   const [moved, setMoved] = useState<Record<string, Placement> | null>(null);
   const [bent, setBent] = useState<{ id: string; points: Point[] } | null>(null);
@@ -113,9 +115,21 @@ export function Canvas() {
     setView(area ? fitTo(area, screen) : { x: 0, y: 0, zoom: 1 });
     setSelected(null);
     setDraft(null);
+    setMeter(null);
   }, [revision]);
 
+  const toggleMeter = () => {
+    setDraft(null);
+    setMeter(meter ? null : { red: null, black: groundOf(savedParts), moving: 'red' });
+  };
+
   const clickPin = (pin: PinRef) => {
+    if (meter) {
+      // Black mostly stays at ground, so red is the next one again.
+      const next = { ...meter, [meter.moving]: pin };
+      setMeter({ ...next, moving: next.black ? 'red' : 'black' });
+      return;
+    }
     if (!draft) {
       setSelected(null);
       setDraft({ from: pin, points: [], cursor: null });
@@ -149,9 +163,9 @@ export function Canvas() {
   };
 
   // The latest handlers, for listeners that should not be replaced on every render.
-  const latest = useRef({ turnSelected, clickPin });
+  const latest = useRef({ turnSelected, clickPin, toggleMeter });
   useEffect(() => {
-    latest.current = { turnSelected, clickPin };
+    latest.current = { turnSelected, clickPin, toggleMeter };
   });
   const onPinClick = useCallback((pin: PinRef) => latest.current.clickPin(pin), []);
 
@@ -167,7 +181,10 @@ export function Canvas() {
         e.preventDefault();
       } else if (key === 'r') {
         latest.current.turnSelected();
+      } else if (key === 'm') {
+        latest.current.toggleMeter();
       } else if (key === 'escape') {
+        setMeter(null);
         setDraft(null);
         setSelected(null);
       } else if ((key === 'delete' || key === 'backspace') && selected) {
@@ -361,7 +378,18 @@ export function Canvas() {
             onBend={bendWire}
           />
           {others.map(drawPins)}
+          {(['black', 'red'] as const).map((probe) => {
+            const at = positionOf(meter?.[probe] ?? null, parts);
+            return (
+              at && <i key={probe} className={`probe ${probe}`} style={{ left: at.x, top: at.y }} />
+            );
+          })}
         </div>
+        <Multimeter
+          meter={meter}
+          onToggle={toggleMeter}
+          onMove={(moving) => setMeter((m) => m && { ...m, moving })}
+        />
         <WarningList warnings={warnings} isRunning={running !== null} onSelect={showPart} />
         {(draft || selected) && (
           <div className="canvas-bar" onPointerDown={(e) => e.stopPropagation()}>
@@ -419,6 +447,21 @@ export function Canvas() {
       <PartCard isBlocked={draft !== null || moved !== null} />
     </>
   );
+}
+
+/** The pin that people measure from: ground of the board that runs the program. */
+function groundOf(parts: Part[]): PinRef | null {
+  const board = boardOf(parts);
+  if (!board) return null;
+  const { supplies = {} } = partDef(board.type);
+  const pin = pinsOf(board.type).find(({ name }) => supplies[pinGroup(name)] === 0);
+  return pin ? { partId: board.id, pin: pin.name } : null;
+}
+
+function positionOf(ref: PinRef | null, parts: Part[]): Point | null {
+  const part = parts.find((p) => p.id === ref?.partId);
+  const pin = part && pinsOf(part.type).find(({ name }) => name === ref?.pin);
+  return pin ? toWorldPoint(part, pin) : null;
 }
 
 function isInside(e: PointerEvent, area: Element) {

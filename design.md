@@ -328,6 +328,18 @@ an LED's brightness (full up to 220 Ω, then falling slowly, as eyes see it) and
 little current. These assume an LED of 2V and 20 mA. LEDs do not change the voltages around them, and no other
 current is calculated.
 
+**Multimeter:** `src/parts/multimeter.ts` solves the circuit once more, four times a second and only while it is open,
+because the levels that the simulation uses are too simple to show as a voltage:
+
+- LEDs take 2V, so a dark one gets the whole voltage and a lit one leaves the rest to its resistor. Which are lit is
+  found by trying. `analogRead` between an LED and its resistor still gives the level without this.
+- PWM is solved for each part of its cycle and averaged, as an LED has no fixed share of an average voltage. All PWM
+  signals count as beginning together.
+- 5V supplies have 5V on boards with 3.3V too (`fiveVolts` in the registry). Joining the two counts as a short circuit.
+- The worker sends what only it knows: pull-ups and pull-downs, and what sensors put out (`PinSources`). What the sensors
+  put out counts as at most the board's voltage. The Raspberry Pi 4 does not tell about its pull-downs.
+- A pin that nothing gives a voltage is said to be so, where a real multimeter would show a small random number.
+
 **Wiring warnings:** `src/parts/warnings.ts` looks at the wiring itself, also while nothing runs. It finds lights without
 a resistor or the wrong way round, short circuits between supplies, outputs that are wired straight to a supply, and
 parts in use without power. The registry says which pins these are, as `lights` and `power`.

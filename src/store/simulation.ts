@@ -3,7 +3,7 @@ import { compiler, type Diagnostic } from '../compiler/compiler';
 import { boardInputs, type Controls, deviceWiring, type RunningBoard } from '../parts/electrical';
 import { boardOf, languageOf, type PartState, partDef } from '../parts/registry';
 import { keepEnd } from '../serialNumbers';
-import type { BoardKind } from '../sim/board';
+import type { BoardKind, PinSources } from '../sim/board';
 import type { DeviceStates, Memories } from '../sim/devices';
 import type { FromWorker, ToWorker } from '../sim/messages';
 import { useCircuit } from './circuit';
@@ -18,6 +18,8 @@ interface SimulationState {
   hasEnded: boolean;
   /** What signal-driven parts, such as displays, are doing. Empty while nothing runs. */
   devices: DeviceStates;
+  /** What else gives the board's pins a voltage. */
+  sources: PinSources;
   /** 1 is real time. Null until it has been measured. */
   speed: number | null;
   /** Problems in the program that was last compiled or run. */
@@ -45,7 +47,14 @@ interface SimulationState {
 
 const SERIAL_LIMIT = 50_000;
 
-const STOPPED = { compilingFor: null, running: null, hasStarted: false, speed: null, devices: {} };
+const STOPPED = {
+  compilingFor: null,
+  running: null,
+  hasStarted: false,
+  speed: null,
+  devices: {},
+  sources: { pulls: {}, signals: {} },
+};
 
 let worker: Worker | null = null;
 /** Already loading what a board needs, for the next time that a program runs on it. */
@@ -87,6 +96,7 @@ export const useSimulation = create<SimulationState>()((set, get) => {
         // For the next run, because each program needs a fresh start.
         prepare();
       } else if (data.type === 'pins') set({ running: { id: boardId, levels: data.levels } });
+      else if (data.type === 'sources') set({ sources: data.sources });
       else if (data.type === 'devices') set({ devices: data.states });
       else if (data.type === 'memories') get().changeMemories(data.changes);
       else if (data.type === 'serial') {

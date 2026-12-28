@@ -73,6 +73,7 @@ function start(board: Board, devices: ReturnType<typeof createDevices>) {
   let last = performance.now();
   let sent: PinLevels = {};
   let sentStates = '{}';
+  let sentSources = '';
   let speedFrom = last;
   let simulated = 0;
 
@@ -94,6 +95,12 @@ function start(board: Board, devices: ReturnType<typeof createDevices>) {
     if (!sameLevels(levels, sent)) {
       post({ type: 'pins', levels });
       sent = levels;
+    }
+    const sources = { pulls: board.readPulls(), signals: devices.readSignals() };
+    const sourcesKey = JSON.stringify(sources);
+    if (sourcesKey !== sentSources) {
+      post({ type: 'sources', sources });
+      sentSources = sourcesKey;
     }
     const states = devices.read();
     const key = JSON.stringify(states);

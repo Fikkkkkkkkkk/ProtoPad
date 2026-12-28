@@ -109,6 +109,7 @@ function createAvr(chip: AvrBoard, hex: string): Board {
       return (cpu.cycles - start) / CYCLES_PER_MICROSECOND;
     },
     readLevels: () => Object.assign({}, ...ports.map((port) => port.readLevels())),
+    readPulls: () => Object.assign({}, ...ports.map((port) => port.readPulls())),
     readSerial: () => {
       // Streaming keeps a character whole when its bytes fall into two reads.
       const text = decoder.decode(Uint8Array.from(sent), { stream: true });
@@ -209,6 +210,10 @@ function createPort(
       }
       return levels;
     },
+    readPulls: () =>
+      Object.fromEntries(
+        names.filter((name, bit) => name && pullUps & (1 << bit)).map((name) => [name, 1]),
+      ),
     setInputs: (next: PinInputs) => {
       inputs = next;
       applyInputs();

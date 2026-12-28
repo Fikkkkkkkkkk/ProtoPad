@@ -11,6 +11,14 @@ export type PinInputs = Record<string, number>;
 /** What parts put on pins themselves: high, low, or a share of the board's supply voltage. */
 export type PinSignals = Record<string, boolean | number>;
 
+/** What else gives pins a voltage, as shares of the board's supply voltage. */
+export interface PinSources {
+  /** The pull-ups (1) and pull-downs (0) of input pins that the program has switched on. */
+  pulls: Record<string, number>;
+  /** What sensors put out, averaged over time. */
+  signals: Record<string, number>;
+}
+
 /** How a program ended by itself. Without a message, there was no error. */
 export interface ProgramEnd {
   message: string | null;
@@ -47,6 +55,8 @@ export interface Board {
   end?: () => ProgramEnd | null;
   /** Pin levels, averaged over the time since the previous call. */
   readLevels: () => PinLevels;
+  /** The pull-ups (1) and pull-downs (0) that the program has switched on, by input pin. */
+  readPulls: () => Record<string, number>;
   /** Text sent over the serial port since the previous call. */
   readSerial: () => string;
   /** Sends text to the serial port, at the speed that the program has set. */

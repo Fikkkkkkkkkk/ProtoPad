@@ -12,6 +12,7 @@ import { createPixels } from './pixels';
 import { createClock, createMotionSensor } from './registerParts';
 import { createSdCard } from './sdCard';
 import { createDht, createSonar } from './sensors';
+import { createSignalMeter } from './signalMeter';
 import { createSpiWires } from './spiWires';
 import { createStepper } from './stepper';
 import { createMicrophone, createPulseSensor } from './waves';
@@ -195,6 +196,7 @@ export function createDevices(
     /** Follows the wires of an SPI part. */
     spiWires: ReturnType<typeof createSpiWires> | null;
   }
+  const meter = createSignalMeter(board.time);
   let devices = new Map<string, Entry>();
   // A part that is removed and comes back is a new one, which has nothing in its memory.
   const kept = new Map(Object.entries(memories));
@@ -227,6 +229,7 @@ export function createDevices(
       }
     }
     board.setSignals(signals);
+    meter.update(signals);
   };
 
   const create = (first: DeviceWiring): Entry => {
@@ -357,6 +360,8 @@ export function createDevices(
           return state ? [[id, state]] : [];
         }),
       ),
+    /** What sensors put on the board's pins, averaged since the previous call. */
+    readSignals: meter.read,
     /** What changed in the memories of parts since the previous call. Null if nothing did. */
     takeChanges: (): Memories | null => {
       const changes = [...devices].flatMap(([id, { device }]) => {

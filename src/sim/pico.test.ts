@@ -31,6 +31,8 @@ test('reads the circuit, or its own pull-up where nothing is connected', () => {
   expect(readAfter({ GP14: 1 })).toBe(1);
   expect(readAfter({ GP14: 0 })).toBe(0);
   expect(readAfter({})).toBe(1);
+  expect(pico.readPulls()).toMatchObject({ GP14: 1 });
+  expect(pico.readPulls()).not.toHaveProperty('GP16');
 });
 
 test('leaves input pins out of the levels', () => {

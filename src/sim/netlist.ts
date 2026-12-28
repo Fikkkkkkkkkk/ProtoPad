@@ -36,6 +36,13 @@ export interface Divider {
   position: number;
 }
 
+/** The two resistors that each divider consists of. */
+export const dividerResistors = (dividers: Divider[]) =>
+  dividers.flatMap(({ ends: [from, to], tap, position }): Resistor[] => [
+    { ends: [from, tap], ohms: Math.max(CONTACT_OHMS, DIVIDER_OHMS * position) },
+    { ends: [tap, to], ohms: Math.max(CONTACT_OHMS, DIVIDER_OHMS * (1 - position)) },
+  ]);
+
 /**
  * Pins that share a prefix before the dot, such as GND.1 and GND.2, are joined inside the part.
  * The dot in a voltage is no such separator: 3.3V has nothing to do with pin 3.
@@ -136,13 +143,7 @@ const FLOATING: Reading = { level: null, ohms: Infinity };
 
 /** Works out the level at every pin of the circuit, and the resistance behind it. */
 export function solve({ wires, resistors, drivers, dividers }: Netlist) {
-  const circuit = connect(wires, [
-    ...resistors,
-    ...dividers.flatMap(({ ends: [from, to], tap, position }): Resistor[] => [
-      { ends: [from, tap], ohms: Math.max(CONTACT_OHMS, DIVIDER_OHMS * position) },
-      { ends: [tap, to], ohms: Math.max(CONTACT_OHMS, DIVIDER_OHMS * (1 - position)) },
-    ]),
-  ]);
+  const circuit = connect(wires, [...resistors, ...dividerResistors(dividers)]);
 
   const driven = new Map<string, Level>();
   for (const { at, level } of drivers) {
@@ -165,7 +166,7 @@ export function solve({ wires, resistors, drivers, dividers }: Netlist) {
 }
 
 /** Solves a system of linear equations, given as rows with the right-hand sides at their ends. */
-function eliminate(rows: number[][]): number[][] {
+export function eliminate(rows: number[][]): number[][] {
   const size = rows.length;
   for (let column = 0; column < size; column++) {
     // The largest value first, because very different resistances would lose precision otherwise.

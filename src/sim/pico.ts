@@ -190,6 +190,13 @@ function createRp2040(names: Map<number, string>, program: string): Board {
       }
       return levels;
     },
+    readPulls: () =>
+      Object.fromEntries(
+        pins.flatMap(({ name, gpio: { value } }) => {
+          if (value === GPIOPinState.InputPullUp) return [[name, 1]];
+          return value === GPIOPinState.InputPullDown ? [[name, 0]] : [];
+        }),
+      ),
     readSerial: () => {
       const text = decoder.decode(Uint8Array.from(sent), { stream: true });
       sent = [];

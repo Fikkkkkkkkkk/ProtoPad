@@ -45,6 +45,8 @@ test('reads the circuit, or its own pull-up where nothing is connected', () => {
   expect(readAfter({ D4: 1 })).toBe(1);
   expect(readAfter({ D4: 0 })).toBe(0);
   expect(readAfter({})).toBe(1);
+  expect(esp32.readPulls()).toMatchObject({ D4: 1 });
+  expect(esp32.readPulls()).not.toHaveProperty('RX2');
 });
 
 test('carries out PWM signals, so that a servo turns', () => {

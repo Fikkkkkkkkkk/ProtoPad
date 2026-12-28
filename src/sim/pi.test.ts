@@ -179,6 +179,7 @@ finally:
   await run(pi, 150);
   expect(pi.readLevels()).toMatchObject({ GPIO18: 0.075 });
   expect(pi.isHigh('GPIO27')).toBe(true);
+  expect(pi.readPulls()).toEqual({ GPIO2: 1 });
   pi.setInputs(PRESSED);
   await run(pi, 100);
   expect(pi.isHigh('GPIO27')).toBe(false);

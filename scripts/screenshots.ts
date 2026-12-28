@@ -98,6 +98,22 @@ const PICTURES: Record<string, (browser: Browser) => Promise<void>> = {
     await page.waitForTimeout(8000);
     await save(page, 'heart', { clip: { x: 480, y: 50, width: 760, height: 760 } });
   },
+  multimeter: async (browser) => {
+    const page = await openExample(browser, 'Button and LED');
+    await run(page);
+    await settle(page);
+    const button = await page.getByTestId('button').boundingBox();
+    if (!button) throw new Error('The button is not visible');
+    await page.getByRole('button', { name: 'Multimeter' }).click();
+    const meter = page.getByRole('region', { name: 'Multimeter' });
+    await page.locator('[data-pin="led:A"]').click();
+    await meter.getByRole('button', { name: /black probe/ }).click();
+    await page.locator('[data-pin="led:C"]').click();
+    await page.mouse.move(button.x + button.width / 2, button.y + button.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(800);
+    await save(page, 'multimeter', { clip: { x: 480, y: 50, width: 960, height: 620 } });
+  },
   graph: async (browser) => {
     const page = await openExample(browser, 'Sensor graph');
     await page.getByRole('button', { name: 'Graph' }).click();

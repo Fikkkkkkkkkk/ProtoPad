@@ -238,6 +238,12 @@ export async function preparePi(files: PiFiles): Promise<(program: string) => Bo
       },
       end: () => end,
       readLevels: outputs.readLevels,
+      readPulls: () =>
+        Object.fromEntries(
+          [...pullUps]
+            .filter((gpio) => !outputs.isOutput(piPin(gpio)))
+            .map((gpio) => [piPin(gpio), 1]),
+        ),
       readSerial: () => {
         const text = printed;
         printed = '';

@@ -776,6 +776,90 @@ body {
   color: var(--muted);
 }
 
+.meter {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  gap: 4px;
+  justify-items: end;
+  font-size: 12px;
+  cursor: default;
+}
+
+.meter .meter-toggle,
+.meter .meter-probe {
+  padding: 5px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  background: var(--raised);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.meter-panel {
+  display: grid;
+  gap: 6px;
+  width: 180px;
+  padding: 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  background: var(--raised);
+}
+
+.meter-panel p {
+  margin: 0;
+}
+
+.meter-panel output,
+.meter-panel .meter-problem {
+  min-height: 32px;
+}
+
+.meter-panel output {
+  font-family: var(--mono);
+  font-size: 24px;
+  text-align: right;
+}
+
+.meter-panel .meter-problem {
+  color: var(--warning);
+}
+
+.meter .meter-probe {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+}
+
+.meter .meter-probe[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+
+.probe {
+  flex: none;
+  box-sizing: border-box;
+  width: 13px;
+  height: 13px;
+  border: 3px solid #e5484d;
+  border-radius: 50%;
+}
+
+/* A light ring, as black alone does not show on the canvas. */
+.probe.black {
+  border-color: #0c0e12;
+  outline: 1px solid var(--text);
+}
+
+.world > .probe {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
 .warnings {
   position: absolute;
   top: 12px;
