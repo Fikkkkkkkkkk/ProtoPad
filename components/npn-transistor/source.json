@@ -1,0 +1,12 @@
+{
+  "repository": "fritzing/fritzing-parts",
+  "commit": "27535f2fd02097be9bed229b75aa8e9be282a4a0",
+  "file": "svg/core/breadboard/transistor_npn.svg",
+  "unitsPerPitch": 7.2,
+  "legsEndAt": 5,
+  "connectors": {
+    "connector0": "E",
+    "connector1": "B",
+    "connector2": "C"
+  }
+}

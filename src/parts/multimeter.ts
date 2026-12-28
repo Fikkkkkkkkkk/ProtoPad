@@ -1,7 +1,13 @@
 import type { PinSources } from '../sim/board';
 import { connect, dividerResistors, eliminate, type Pin } from '../sim/netlist';
 import type { Circuit } from '../store/circuit';
-import { type Controls, connectionsOf, operateRelays, type RunningBoard } from './electrical';
+import {
+  type Controls,
+  connectionsOf,
+  drivenByParts,
+  operateParts,
+  type RunningBoard,
+} from './electrical';
 import { partDef } from './registry';
 
 /** What an LED takes for itself. A real one takes 1.8 to 3 V, depending on its colour. */
@@ -118,7 +124,8 @@ export function measure(
   const { board: programmable, supplies = {} } = partDef(board.type);
   const full = programmable?.volts ?? 3.3;
 
-  const joined = connectionsOf(circuit, operateRelays(circuit, running, controls));
+  const states = operateParts(circuit, running, controls);
+  const joined = connectionsOf(circuit, states);
   const { netOf } = connect(joined.wires, []);
   const netAt = (pin: string) => netOf({ partId: board.id, pin });
   const network = {
@@ -137,6 +144,10 @@ export function measure(
     net: netAt(pin),
     volts: programmable?.fiveVolts?.includes(pin) ? 5 : level * full,
   }));
+  // shortcut: a driver with 5V on a board with 3.3V reads as 3.3V. Its state would have to tell its supply.
+  for (const { at, level } of drivenByParts(circuit.parts, states)) {
+    fixed.push({ net: netOf(at), volts: level * full });
+  }
   const through = (levels: Record<string, number>, ohms: number) => {
     for (const [pin, level] of Object.entries(levels)) {
       if (pin in running.levels) continue;

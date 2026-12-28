@@ -2,8 +2,11 @@ import featherEsp32 from '../../components/adafruit-feather-esp32-v2/definition.
 import featherRp2040 from '../../components/adafruit-feather-rp2040/definition.json';
 import metroMini from '../../components/adafruit-metro-mini/definition.json';
 import uno from '../../components/arduino-uno/definition.json';
+import dcMotor from '../../components/dc-motor/definition.json';
 import breadboard from '../../components/half-breadboard/definition.json';
 import led from '../../components/led-5mm/definition.json';
+import motorDriver from '../../components/motor-driver-l293d/definition.json';
+import transistor from '../../components/npn-transistor/definition.json';
 import raspberryPi from '../../components/raspberry-pi-4b/definition.json';
 import pico from '../../components/raspberry-pi-pico/definition.json';
 import raspberryPiZero from '../../components/raspberry-pi-zero/definition.json';
@@ -52,6 +55,8 @@ export interface ComponentDefinition {
     height: number;
     color: string;
   }[];
+  /** The end of a motor's axle, seen from the side. */
+  shaft?: { x: number; y: number; width: number; height: number };
   /** Where the light of a lamp comes from. */
   light?: { x: number; y: number; radius: number };
   /** Colours that the part comes in. */
@@ -86,6 +91,9 @@ export function checkDefinition(definition: unknown): ComponentDefinition {
 
 /** By the name of their folder in `components/`. */
 export const COMPONENTS = {
+  'dc-motor': checkDefinition(dcMotor),
+  'motor-driver-l293d': checkDefinition(motorDriver),
+  'npn-transistor': checkDefinition(transistor),
   'adafruit-feather-esp32-v2': checkDefinition(featherEsp32),
   'adafruit-feather-rp2040': checkDefinition(featherRp2040),
   'adafruit-metro-mini': checkDefinition(metroMini),

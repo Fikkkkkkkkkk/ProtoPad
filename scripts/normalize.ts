@@ -89,7 +89,10 @@ function normalizeInPage(job: Job) {
     if (!node.parentElement?.closest('text, style')) stray.push(node);
   }
   for (const node of stray) (node as Text).remove();
-  for (const text of art.querySelectorAll('text')) {
+  for (const text of art.querySelectorAll<SVGElement>('text, tspan')) {
+    // It would win over the attribute.
+    text.style.removeProperty('font-family');
+    if (text.tagName !== 'text') continue;
     text.setAttribute('font-family', 'JetBrains Mono, monospace');
   }
   for (const leg of art.querySelectorAll('line[id$="leg"]')) {

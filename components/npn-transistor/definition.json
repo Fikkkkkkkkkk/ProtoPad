@@ -1,0 +1,16 @@
+{
+  "name": "Transistor (NPN)",
+  "category": "Outputs",
+  "size": {
+    "width": 4,
+    "height": 5
+  },
+  "pins": [
+    { "name": "E", "type": "passive", "x": 1, "y": 5 },
+    { "name": "B", "type": "passive", "x": 2, "y": 5 },
+    { "name": "C", "type": "passive", "x": 3, "y": 5 }
+  ],
+  "electrical": {
+    "model": "module"
+  }
+}

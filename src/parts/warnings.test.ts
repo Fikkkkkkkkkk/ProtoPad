@@ -177,3 +177,15 @@ test('a resistor must suit the LED and the voltage of the board', () => {
   expect(lightWith('esp32', 'D4', 47)).toHaveLength(1);
   expect(lightWith('uno', '3.3V', 100)).toEqual([]);
 });
+
+test('a motor and the base of a transistor must not be joined straight to a pin', () => {
+  expect(problems('uno dcMotor', ['uno:9 dcMotor:1', 'dcMotor:2 uno:GND.1'])).toEqual([
+    'DC motor gets its power straight from a pin',
+  ]);
+  const switched = ['uno:5V dcMotor:1', 'dcMotor:2 transistor:C', 'transistor:E uno:GND.1'];
+  expect(problems('uno dcMotor transistor', [...switched, 'uno:9 transistor:B'])).toEqual([
+    'Transistor (NPN) has no resistor at its base',
+  ]);
+  const limited = [...switched, 'uno:9 resistor:1', 'resistor:2 transistor:B'];
+  expect(problems('uno dcMotor transistor resistor', limited)).toEqual([]);
+});

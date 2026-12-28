@@ -112,8 +112,14 @@ export interface PartDef {
     /** Whether it also works with the two swapped. */
     isReversible?: boolean;
   };
-  /** Pins of a relay's coil. While it has power, `on` in the part's state is 1. */
-  coil?: [string, string];
+  /** What the levels at its pins do to its state, such as closing the contacts of a relay. */
+  reacts?: (level: (pin: string) => Level) => PartState;
+  /** Levels that it puts on its own pins, depending on its state. */
+  drives?: (state: PartState) => Record<string, number>;
+  /** Outputs that repeat what is at an input at once, so that parts behind them get exact signals. */
+  follows?: (state: PartState) => [output: string, input: string][];
+  /** Pins that must not lead straight to a pin of the board, as it would have to give too much current. */
+  fragile?: { pins: string[]; problem: string; advice: string };
   /** Element properties that show the levels at the part's pins, and what its device is doing. */
   visual?: (
     level: (pin: string) => Level,
@@ -266,6 +272,10 @@ function lcdFont(custom: number[]) {
 
 const SEGMENTS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'DP'];
 const BARS = Array.from({ length: 10 }, (_, i) => i + 1);
+/** Share of the supply at which a relay's coil pulls its contacts over. */
+const RELAY_THRESHOLD = 0.6;
+/** An L293D has two pairs of channels, and each pair has a pin that switches it on. */
+const DRIVER_CHANNELS = [1, 2, 3, 4].map((n) => ({ n, enable: n <= 2 ? 'EN1' : 'EN2' }));
 const REGISTER_OUTPUTS = Array.from({ length: 8 }, (_, i) => `Q${i}`);
 const DIP_SWITCHES = Array.from({ length: 8 }, (_, i) => i + 1);
 
@@ -951,11 +961,64 @@ const DEFINITIONS = {
     device: { kind: 'stepper', pins: ['A-', 'A+', 'B+', 'B-'] },
     visual: (_, device) => ({ angle: device?.kind === 'stepper' ? device.angle : 0 }),
   },
+  dcMotor: {
+    ...component('dc-motor'),
+    // With one end open, no current flows.
+    visual: (level) => {
+      const [a, b] = [level('1'), level('2')];
+      return { speed: a === null || b === null ? 0 : a - b };
+    },
+    fragile: {
+      pins: ['1', '2'],
+      problem: 'gets its power straight from a pin',
+      advice: 'A real motor needs more current than a pin can give. Use a transistor or an L293D.',
+    },
+  },
+  transistor: {
+    ...component('npn-transistor'),
+    // shortcut: any level at the base counts as PWM, so half the voltage switches it on half of the time.
+    // It only switches loads between the supply and C, with E at GND.
+    reacts: (level) => ({ on: level('E') === 0 ? (level('B') ?? 0) : 0 }),
+    contacts: ({ on }) => (on === 1 ? [['C', 'E']] : []),
+    drives: ({ on = 0 }) => Object.fromEntries(on > 0 && on < 1 ? [['C', 1 - on]] : []),
+    fragile: {
+      pins: ['B'],
+      problem: 'has no resistor at its base',
+      advice: 'Put 1 kΩ between the pin and B. Without it, a real pin or transistor can burn out.',
+    },
+  },
+  motorDriver: {
+    ...component('motor-driver-l293d'),
+    power: VCC_GND,
+    reacts: (level) => {
+      const supply = isPowered(level) ? (level('VMOT') ?? 0) : 0;
+      return Object.fromEntries([
+        ['supply', supply],
+        ...['EN1', 'EN2', 'IN1', 'IN2', 'IN3', 'IN4'].map((pin) => [pin, level(pin) ?? 0]),
+      ]);
+    },
+    // A pair that is switched on for a part of the time gives its motor that part of the voltage.
+    drives: ({ supply = 0, ...state }) =>
+      Object.fromEntries(
+        DRIVER_CHANNELS.filter(({ enable }) => supply > 0 && state[enable]).map(({ n, enable }) => [
+          `OUT${n}`,
+          supply * (state[enable] ?? 0) * (state[`IN${n}`] ?? 0),
+        ]),
+      ),
+    follows: ({ supply = 0, ...state }) =>
+      DRIVER_CHANNELS.filter(({ enable }) => supply > 0 && state[enable] === 1).map(({ n }) => [
+        `OUT${n}`,
+        `IN${n}`,
+      ]),
+  },
   relay: {
     label: 'Relay',
     category: 'Outputs',
     tag: 'wokwi-ks2e-m-dc5',
-    coil: ['COIL1', 'COIL2'],
+    reacts: (level) => {
+      const [a, b] = [level('COIL1'), level('COIL2')];
+      return { on: Number(a !== null && b !== null && Math.abs(a - b) >= RELAY_THRESHOLD) };
+    },
     contacts: ({ on }) => [
       ['P1', on ? 'NO1' : 'NC1'],
       ['P2', on ? 'NO2' : 'NC2'],

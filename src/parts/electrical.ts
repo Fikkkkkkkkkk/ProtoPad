@@ -66,36 +66,41 @@ export function connectionsOf({ parts, wires }: Circuit, controls: Controls) {
   return { wires: wirePairs, resistors, dividers };
 }
 
-/** Share of the supply at which a relay's coil pulls its contacts over. */
-const RELAY_THRESHOLD = 0.6;
-
-/** Switches relays by the levels at their coils, which can depend on the contacts of other relays. */
-export function operateRelays(
+/** Works out what relays, transistors and drivers do, which can depend on each other. */
+export function operateParts(
   circuit: Circuit,
   running: RunningBoard,
   controls: Controls,
 ): Controls {
-  const relays = circuit.parts.flatMap(({ id, type }) => {
-    const { coil } = partDef(type);
-    return coil ? [{ id, coil }] : [];
+  const reacting = circuit.parts.flatMap(({ id, type }) => {
+    const { reacts } = partDef(type);
+    return reacts ? [{ id, reacts }] : [];
   });
-  if (relays.length === 0) return controls;
+  if (reacting.length === 0) return controls;
   let states = controls;
-  // One that switches itself off again never settles, so there is a limit.
-  for (let round = 0; round <= relays.length; round++) {
+  // A relay that switches itself off again never settles, so there is a limit.
+  for (let round = 0; round <= reacting.length; round++) {
     const { levelAt } = solveLevels(circuit, running, states);
-    const next = relays.map(({ id, coil: [a, b] }) => {
-      const across =
-        (levelAt({ partId: id, pin: a }) ?? 0) - (levelAt({ partId: id, pin: b }) ?? 0);
-      const isJoined = [a, b].every((pin) => levelAt({ partId: id, pin }) !== null);
-      return [id, { on: Number(isJoined && Math.abs(across) >= RELAY_THRESHOLD) }] as const;
-    });
-    const isSettled = next.every(([id, { on }]) => (states[id]?.on ?? 0) === on);
+    const next = reacting.map(
+      ({ id, reacts }) => [id, reacts((pin) => levelAt({ partId: id, pin }))] as const,
+    );
+    const isSettled = next.every(([id, state]) =>
+      Object.entries(state).every(([name, value]) => (states[id]?.[name] ?? 0) === value),
+    );
     states = { ...states, ...Object.fromEntries(next) };
     if (isSettled) break;
   }
   return states;
 }
+
+/** Levels that parts other than the board put on their pins. */
+export const drivenByParts = (parts: Circuit['parts'], states: Controls) =>
+  parts.flatMap(({ id, type }) =>
+    Object.entries(partDef(type).drives?.(states[id] ?? {}) ?? {}).map(([pin, level]) => ({
+      at: { partId: id, pin },
+      level,
+    })),
+  );
 
 export interface Solution {
   levelAt: (pin: Pin) => Level;
@@ -112,7 +117,7 @@ export function solveCircuit(
   controls: Controls,
 ): Solution {
   if (!running) return UNPOWERED;
-  return solveLevels(circuit, running, operateRelays(circuit, running, controls));
+  return solveLevels(circuit, running, operateParts(circuit, running, controls));
 }
 
 function solveLevels(
@@ -126,10 +131,10 @@ function solveLevels(
   const outputs = { ...partDef(board.type).supplies, ...running.levels };
   return solve({
     ...connectionsOf({ parts, wires }, controls),
-    drivers: Object.entries(outputs).map(([pin, level]) => ({
-      at: { partId: board.id, pin },
-      level,
-    })),
+    drivers: [
+      ...Object.entries(outputs).map(([pin, level]) => ({ at: { partId: board.id, pin }, level })),
+      ...drivenByParts(parts, controls),
+    ],
   });
 }
 
@@ -160,17 +165,31 @@ export function deviceWiring(
   const board = circuit.parts.find((p) => p.id === running.id);
   if (!board) return [];
   const { board: programmable, supplies = {} } = partDef(board.type);
-  const { wires, resistors } = connectionsOf(circuit, operateRelays(circuit, running, controls));
+  const states = operateParts(circuit, running, controls);
+  const { wires, resistors } = connectionsOf(circuit, states);
   const { netOf, reach } = connect(wires, resistors);
   const { levelAt } = solveCircuit(circuit, running, controls);
   const netAt = (pin: string) => netOf({ partId: board.id, pin });
   const fixed = new Set(Object.keys(supplies).map(netAt));
   const programmed = new Map(programmable?.pins.map((pin) => [netAt(pin), pin]));
 
-  const sourceOf = (at: Pin): PinSource => {
-    for (const net of reach(netOf(at), (net) => fixed.has(net) || programmed.has(net))) {
-      const pin = fixed.has(net) ? undefined : programmed.get(net);
+  const followed = new Map(
+    circuit.parts.flatMap(({ id, type }) =>
+      (partDef(type).follows?.(states[id] ?? {}) ?? []).map(
+        ([output, input]) =>
+          [netOf({ partId: id, pin: output }), { partId: id, pin: input }] as const,
+      ),
+    ),
+  );
+
+  const sourceOf = (at: Pin, passed = new Set<string>()): PinSource => {
+    const isSource = (net: string) => fixed.has(net) || programmed.has(net) || followed.has(net);
+    for (const net of reach(netOf(at), isSource)) {
+      if (fixed.has(net)) continue;
+      const pin = programmed.get(net);
       if (pin !== undefined) return pin;
+      const input = followed.get(net);
+      if (input && !passed.has(net)) return sourceOf(input, passed.add(net));
     }
     return levelAt(at);
   };

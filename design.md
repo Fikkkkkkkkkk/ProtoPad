@@ -286,8 +286,16 @@ The keypad (`src/sim/keypad.ts`) is in the worker, because programs scan it with
   slower than a real one, so `emulator/src/lib.rs` slows each message down as much. The lights then get its bits as a
   whole through `onMessage`, as its pulses are too long.
 - The knob (`src/sim/encoder.ts`) sends its pulses from the worker, 2 ms apart, so that no notch is lost.
-- The stepper motor (`src/sim/stepper.ts`) takes power straight from the pins, as no driver has a drawing yet.
-- A relay is a part with a `coil`: `solveCircuit` finds the levels, moves the contacts, and repeats until it settles.
+- The stepper motor (`src/sim/stepper.ts`) can take its power straight from the pins, or from an L293D.
+- Relays, transistors and the L293D have `reacts` in the registry, which turns the levels at their pins into a state.
+  `operateParts` finds the levels, updates the states, and repeats until they settle. The state then closes `contacts`,
+  or puts levels on pins (`drives`).
+- With PWM at its base, a transistor puts the average on C: high for the time that it is off. A steady voltage in between
+  counts as PWM too, and only circuits with E at GND work. A real solver for transistors would need current.
+- An L293D that is always on also passes the exact signals of its inputs on (`follows`), which stepper motors need.
+- The DC motor shows its speed as text and with a light that moves over its axle, as the drawing is from the side.
+  Its voltage drop and starting voltage are not simulated.
+- `fragile` in the registry names pins that need something between them and the board, for the warnings.
 - Real relays and motors need more current than a pin gives. Current is not simulated, so their cards say it.
 
 **Shift register (`src/sim/shiftRegister.ts`):**

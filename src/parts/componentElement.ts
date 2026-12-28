@@ -2,8 +2,11 @@ import featherEsp32Art from '../../components/adafruit-feather-esp32-v2/visual.s
 import featherRp2040Art from '../../components/adafruit-feather-rp2040/visual.svg?raw';
 import metroMiniArt from '../../components/adafruit-metro-mini/visual.svg?raw';
 import unoArt from '../../components/arduino-uno/visual.svg?raw';
+import dcMotorArt from '../../components/dc-motor/visual.svg?raw';
 import breadboardArt from '../../components/half-breadboard/visual.svg?raw';
 import ledArt from '../../components/led-5mm/visual.svg?raw';
+import motorDriverArt from '../../components/motor-driver-l293d/visual.svg?raw';
+import transistorArt from '../../components/npn-transistor/visual.svg?raw';
 import raspberryPiArt from '../../components/raspberry-pi-4b/visual.svg?raw';
 import picoArt from '../../components/raspberry-pi-pico/visual.svg?raw';
 import raspberryPiZeroArt from '../../components/raspberry-pi-zero/visual.svg?raw';
@@ -16,6 +19,9 @@ import { COMPONENTS, type ComponentDefinition, type ComponentId, tagOf } from '.
 import { GRID } from './grid';
 
 const ART: Record<ComponentId, string> = {
+  'dc-motor': dcMotorArt,
+  'motor-driver-l293d': motorDriverArt,
+  'npn-transistor': transistorArt,
   'adafruit-feather-esp32-v2': featherEsp32Art,
   'adafruit-feather-rp2040': featherRp2040Art,
   'adafruit-metro-mini': metroMiniArt,
@@ -38,16 +44,35 @@ const STYLE = `
   text { user-select: none }
   .lamp { opacity: 0 }
   .halo { opacity: 0; filter: blur(5px); pointer-events: none }
+  .glint, .speed { display: none }
+  :host([data-turning]) :is(.glint, .speed) { display: inline }
+  .glint { fill: #fff; opacity: 0.85; animation: turn linear infinite }
+  .speed { fill: var(--text); font: 10px 'JetBrains Mono', monospace; text-anchor: middle }
+  @keyframes turn { to { transform: translateY(var(--travel)) } }
+  @media (prefers-reduced-motion: reduce) { .glint { animation: none } }
   [data-part="cap"] { cursor: pointer; transform-box: fill-box; transform-origin: center }
   :host([data-pressed]) [data-part="cap"] { transform: scale(0.9); filter: brightness(0.75) }
 `;
 
+/** Height of the light that moves over a turning shaft, in steps of the grid. */
+const GLINT = 0.14;
+/** Seconds between two of them at full speed, which is slower than a real motor, so that eyes can follow. */
+const FASTEST_TURN = 0.4;
+
 /** The changing lights, on top of the drawing. */
-function lightsOf({ lamps = [], light }: ComponentDefinition) {
+function lightsOf({ lamps = [], light, shaft, size }: ComponentDefinition) {
   const drawn = lamps.map(
     ({ pin, x, y, width, height, color }) =>
       `<rect class="lamp" data-pin-lamp="${pin}" x="${x * GRID}" y="${y * GRID}" width="${width * GRID}" height="${height * GRID}" fill="${color}" style="filter: drop-shadow(0 0 2px ${color})" />`,
   );
+  if (shaft) {
+    const { x, y, width, height } = shaft;
+    const travel = (height - GLINT) * GRID;
+    drawn.push(
+      `<rect class="glint" x="${x * GRID}" y="${y * GRID}" width="${width * GRID}" height="${GLINT * GRID}" style="--travel: ${travel}px" />`,
+      `<text class="speed" x="${(size.width / 2) * GRID}" y="${size.height * GRID + 10}" />`,
+    );
+  }
   if (light) {
     drawn.push(
       `<circle class="halo" cx="${light.x * GRID}" cy="${light.y * GRID}" r="${light.radius * GRID}" fill="var(--tint)" />`,
@@ -74,6 +99,7 @@ function createElementClass(id: ComponentId) {
     #brightness = 0;
     #lamps: Record<string, number> = {};
     #pressed = false;
+    #speed = 0;
 
     constructor() {
       super();
@@ -112,6 +138,24 @@ function createElementClass(id: ComponentId) {
       if (art)
         art.style.filter = `brightness(${0.7 + 0.65 * shown}) saturate(${0.75 + 0.5 * shown})`;
       if (halo) halo.style.opacity = String(0.6 * shown);
+    }
+
+    /** How fast a motor turns, from -1 to 1. */
+    get speed() {
+      return this.#speed;
+    }
+
+    set speed(speed: number) {
+      const percent = Math.round(speed * 100);
+      if (percent === Math.round(this.#speed * 100)) return;
+      this.#speed = speed;
+      this.toggleAttribute('data-turning', percent !== 0);
+      const label = this.#root.querySelector('.speed');
+      if (label) label.textContent = `${percent > 0 ? '↻' : '↺'} ${Math.abs(percent)} %`;
+      const glint = this.#root.querySelector<SVGElement>('.glint');
+      if (!glint || percent === 0) return;
+      glint.style.animationDuration = `${FASTEST_TURN / Math.abs(speed)}s`;
+      glint.style.animationDirection = speed > 0 ? 'normal' : 'reverse';
     }
 
     get value() {

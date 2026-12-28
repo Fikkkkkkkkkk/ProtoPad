@@ -1,6 +1,6 @@
 import { connect, type Pin } from '../sim/netlist';
 import type { Circuit } from '../store/circuit';
-import { type Controls, connectionsOf, operateRelays, type RunningBoard } from './electrical';
+import { type Controls, connectionsOf, operateParts, type RunningBoard } from './electrical';
 import { LED_VOLTS } from './multimeter';
 import { formatOhms } from './ohms';
 import { boardOf, partDef } from './registry';
@@ -32,7 +32,7 @@ export function findWarnings(
   if (!board) return [];
   const { board: programmable, supplies = {} } = partDef(board.type);
   const current = running ?? { id: board.id, levels: {} };
-  const joined = connectionsOf(circuit, operateRelays(circuit, current, controls));
+  const joined = connectionsOf(circuit, operateParts(circuit, current, controls));
   const typeOf = new Map(circuit.parts.map(({ id, type }) => [id, type]));
   const defOf = ({ partId }: Pin) => {
     const type = typeOf.get(partId);
@@ -70,8 +70,8 @@ export function findWarnings(
   /** Nets with a switch, which can lead to a source once the user or the program operates it. */
   const switched = new Set(
     wires.flat().flatMap((pin) => {
-      const { contacts, controls: operated, coil } = defOf(pin) ?? {};
-      return contacts && (operated || coil) ? [netOf(pin)] : [];
+      const { contacts, controls: operated, reacts } = defOf(pin) ?? {};
+      return contacts && (operated || reacts) ? [netOf(pin)] : [];
     }),
   );
 
@@ -103,7 +103,7 @@ export function findWarnings(
   const plusName = Object.entries(supplies).find(([, level]) => level === 1)?.[0] ?? 'power';
   const parts = circuit.parts.flatMap(({ id, type }): Warning[] => {
     if (!wired.has(id)) return [];
-    const { label, lights = [], power } = partDef(type);
+    const { label, lights = [], power, fragile } = partDef(type);
     const at = (pin: string) => ({ partId: id, pin });
     const warnings: Warning[] = [];
 
@@ -155,6 +155,11 @@ export function findWarnings(
         problem: `${label} is too dim to see`,
         advice: `${formatOhms(Math.round(strongest.ohms))} lets hardly any current through. Use 220 Ω to 1 kΩ.`,
       });
+    }
+
+    if (fragile?.pins.some((pin) => programmed.has(netOf(at(pin))))) {
+      const { problem, advice } = fragile;
+      warnings.push({ partId: id, problem: `${label} ${problem}`, advice });
     }
 
     if (power && !isShorted) {

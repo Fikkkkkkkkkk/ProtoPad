@@ -225,6 +225,19 @@ export const DESCRIPTIONS: Record<PartType, Description> = {
     about: 'A motor that turns in exact steps, 200 for a full turn.',
     tip: 'Connect all four pins to the board. A real one also needs a driver between them.',
   },
+  dcMotor: {
+    about:
+      'Turns as long as it has power. The more voltage, the faster, and swapped wires turn it back.',
+    tip: 'Switch it with a transistor or an L293D, not with a pin. With a transistor, a real one also needs a diode across it.',
+  },
+  transistor: {
+    about: 'An electronic switch: a small current into B lets a large one flow from C to E.',
+    tip: 'Connect E to GND, and B to a pin through 1 kΩ. The motor or LED goes between 5V and C. PWM sets its speed or brightness.',
+  },
+  motorDriver: {
+    about: 'Lets a board control two DC motors in both directions, or one stepper motor.',
+    tip: 'A motor goes between OUT1 and OUT2. IN1 and IN2 set the direction, and PWM at EN1 the speed. VCC and VMOT both need power.',
+  },
   relay: {
     about: 'A switch that is moved by an electromagnet, for circuits a pin cannot power itself.',
     tip: 'Power between COIL1 and COIL2 moves P from NC to NO. A real one also needs a transistor.',

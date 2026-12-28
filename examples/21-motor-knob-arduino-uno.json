@@ -1,0 +1,282 @@
+{
+  "version": 4,
+  "name": "Motor with a knob: Arduino Uno",
+  "parts": [
+    {
+      "id": "board",
+      "type": "uno",
+      "x": 0,
+      "y": 250
+    },
+    {
+      "id": "driver",
+      "type": "motorDriver",
+      "x": 170,
+      "y": 110
+    },
+    {
+      "id": "motor",
+      "type": "dcMotor",
+      "x": 330,
+      "y": 100
+    },
+    {
+      "id": "knob",
+      "type": "potentiometer",
+      "x": -130,
+      "y": 300
+    }
+  ],
+  "wires": [
+    {
+      "id": "driver:EN1 board:9",
+      "from": {
+        "partId": "driver",
+        "pin": "EN1"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "9"
+      },
+      "points": [],
+      "color": "yellow"
+    },
+    {
+      "id": "driver:IN1 board:8",
+      "from": {
+        "partId": "driver",
+        "pin": "IN1"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "8"
+      },
+      "points": [],
+      "color": "orange"
+    },
+    {
+      "id": "driver:IN2 board:7",
+      "from": {
+        "partId": "driver",
+        "pin": "IN2"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "7"
+      },
+      "points": [
+        {
+          "x": 240,
+          "y": 190
+        },
+        {
+          "x": 210,
+          "y": 190
+        }
+      ],
+      "color": "blue"
+    },
+    {
+      "id": "driver:OUT1 motor:1",
+      "from": {
+        "partId": "driver",
+        "pin": "OUT1"
+      },
+      "to": {
+        "partId": "motor",
+        "pin": "1"
+      },
+      "points": [
+        {
+          "x": 200,
+          "y": 176
+        },
+        {
+          "x": 305,
+          "y": 176
+        },
+        {
+          "x": 305,
+          "y": 140
+        }
+      ],
+      "color": "green"
+    },
+    {
+      "id": "driver:OUT2 motor:2",
+      "from": {
+        "partId": "driver",
+        "pin": "OUT2"
+      },
+      "to": {
+        "partId": "motor",
+        "pin": "2"
+      },
+      "points": [
+        {
+          "x": 230,
+          "y": 168
+        },
+        {
+          "x": 297,
+          "y": 168
+        },
+        {
+          "x": 297,
+          "y": 150
+        }
+      ],
+      "color": "purple"
+    },
+    {
+      "id": "driver:GND.1 board:GND.1",
+      "from": {
+        "partId": "driver",
+        "pin": "GND.1"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "GND.1"
+      },
+      "points": [
+        {
+          "x": 210,
+          "y": 182
+        },
+        {
+          "x": 130,
+          "y": 182
+        }
+      ],
+      "color": "black"
+    },
+    {
+      "id": "driver:VCC board:5V",
+      "from": {
+        "partId": "driver",
+        "pin": "VCC"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "5V"
+      },
+      "points": [
+        {
+          "x": 180,
+          "y": 105
+        },
+        {
+          "x": -20,
+          "y": 105
+        },
+        {
+          "x": -20,
+          "y": 480
+        },
+        {
+          "x": 180,
+          "y": 480
+        }
+      ],
+      "color": "red"
+    },
+    {
+      "id": "driver:VMOT driver:VCC",
+      "from": {
+        "partId": "driver",
+        "pin": "VMOT"
+      },
+      "to": {
+        "partId": "driver",
+        "pin": "VCC"
+      },
+      "points": [
+        {
+          "x": 250,
+          "y": 160
+        },
+        {
+          "x": 266,
+          "y": 160
+        },
+        {
+          "x": 266,
+          "y": 105
+        },
+        {
+          "x": 180,
+          "y": 105
+        }
+      ],
+      "color": "red"
+    },
+    {
+      "id": "knob:GND board:GND.2",
+      "from": {
+        "partId": "knob",
+        "pin": "GND"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "GND.2"
+      },
+      "points": [
+        {
+          "x": -99.7917,
+          "y": 500
+        },
+        {
+          "x": 190,
+          "y": 500
+        }
+      ],
+      "color": "black"
+    },
+    {
+      "id": "knob:SIG board:A0",
+      "from": {
+        "partId": "knob",
+        "pin": "SIG"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "A0"
+      },
+      "points": [
+        {
+          "x": -89.375,
+          "y": 490
+        },
+        {
+          "x": 230,
+          "y": 490
+        }
+      ],
+      "color": "green"
+    },
+    {
+      "id": "knob:VCC board:5V",
+      "from": {
+        "partId": "knob",
+        "pin": "VCC"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "5V"
+      },
+      "points": [
+        {
+          "x": -78.9583,
+          "y": 480
+        },
+        {
+          "x": 180,
+          "y": 480
+        }
+      ],
+      "color": "red"
+    }
+  ],
+  "sketch": "// The knob sets the motor's speed. In the middle it stops, and beyond that it turns back.\nconst int KNOB = A0;\nconst int ENABLE = 9;\nconst int IN1 = 8;\nconst int IN2 = 7;\n\nvoid setup() {\n  Serial.begin(9600);\n  pinMode(ENABLE, OUTPUT);\n  pinMode(IN1, OUTPUT);\n  pinMode(IN2, OUTPUT);\n}\n\nvoid loop() {\n  int speed = map(analogRead(KNOB), 0, 1023, -255, 255);\n  if (abs(speed) < 25) speed = 0;\n\n  digitalWrite(IN1, speed > 0);\n  digitalWrite(IN2, speed < 0);\n  analogWrite(ENABLE, abs(speed));\n\n  Serial.println(speed);\n  delay(100);\n}\n",
+  "python": ""
+}

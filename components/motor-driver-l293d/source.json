@@ -1,0 +1,24 @@
+{
+  "repository": "fritzing/fritzing-parts",
+  "commit": "27535f2fd02097be9bed229b75aa8e9be282a4a0",
+  "file": "svg/core/breadboard/L293D_breadboard.svg",
+  "unitsPerPitch": 100,
+  "connectors": {
+    "connector0": "EN1",
+    "connector1": "IN1",
+    "connector2": "OUT1",
+    "connector3": "GND.1",
+    "connector4": "GND.2",
+    "connector5": "OUT2",
+    "connector6": "IN2",
+    "connector7": "VMOT",
+    "connector8": "EN2",
+    "connector9": "IN3",
+    "connector10": "OUT3",
+    "connector11": "GND.3",
+    "connector12": "GND.4",
+    "connector13": "OUT4",
+    "connector14": "IN4",
+    "connector15": "VCC"
+  }
+}

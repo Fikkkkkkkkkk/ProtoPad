@@ -438,3 +438,64 @@ test('the second of two shift registers gets its bits from the first', () => {
     ['4', 8],
   ]);
 });
+
+const speedOf = (on: Circuit, levels: Record<string, number>) => {
+  const { levelAt } = solveCircuit(on, { id: 'uno', levels }, {});
+  return partDef('dcMotor').visual?.((pin) => levelAt({ partId: 'dcMotor', pin })).speed;
+};
+
+test('a transistor switches a motor, and PWM sets its speed', () => {
+  const wires = [
+    ...['uno:5V dcMotor:1', 'dcMotor:2 transistor:C', 'transistor:E uno:GND.1'],
+    ...['uno:9 resistor:1', 'resistor:2 transistor:B'],
+  ];
+  const on = circuit(['uno', 'dcMotor', 'transistor', 'resistor'], wires);
+  expect(speedOf(on, { 9: 1 })).toBe(1);
+  expect(speedOf(on, { 9: 0.25 })).toBe(0.25);
+  expect(speedOf(on, { 9: 0 })).toBe(0);
+  expect(speedOf(on, {})).toBe(0);
+  const open = circuit(['uno', 'dcMotor', 'transistor', 'resistor'], wires.toSpliced(2, 1));
+  expect(speedOf(open, { 9: 1 })).toBe(0);
+});
+
+test('an L293D turns a motor both ways', () => {
+  const wires = [
+    ...['uno:5V motorDriver:VCC', 'uno:5V motorDriver:VMOT', 'uno:GND.1 motorDriver:GND.1'],
+    ...['uno:9 motorDriver:EN1', 'uno:8 motorDriver:IN1', 'uno:7 motorDriver:IN2'],
+    ...['motorDriver:OUT1 dcMotor:1', 'motorDriver:OUT2 dcMotor:2'],
+  ];
+  const on = circuit(['uno', 'dcMotor', 'motorDriver'], wires);
+  expect(speedOf(on, { 9: 1, 8: 1, 7: 0 })).toBe(1);
+  expect(speedOf(on, { 9: 0.5, 8: 0, 7: 1 })).toBe(-0.5);
+  expect(speedOf(on, { 9: 1, 8: 1, 7: 1 })).toBe(0);
+  expect(speedOf(on, { 9: 0, 8: 1, 7: 0 })).toBe(0);
+  const without = (pin: string) =>
+    speedOf(
+      circuit(
+        ['uno', 'dcMotor', 'motorDriver'],
+        wires.filter((w) => !w.endsWith(pin)),
+      ),
+      {
+        ...{ 9: 1, 8: 1, 7: 0 },
+      },
+    );
+  expect(['VCC', 'VMOT', 'GND.1', 'EN1'].map(without)).toEqual([0, 0, 0, 0]);
+});
+
+test('a stepper motor behind an L293D gets the signals of the pins', () => {
+  const wires = [
+    ...['uno:5V motorDriver:VCC', 'uno:5V motorDriver:VMOT', 'uno:GND.1 motorDriver:GND.1'],
+    ...['uno:5V motorDriver:EN1', 'uno:8 motorDriver:IN1', 'uno:7 motorDriver:IN2'],
+    ...['motorDriver:OUT1 stepper:A+', 'motorDriver:OUT2 stepper:A-'],
+  ];
+  const pinsOf = (connections: string[]) =>
+    deviceWiring(
+      circuit(['uno', 'stepper', 'motorDriver'], connections),
+      { id: 'uno', levels: { 8: 0.5, 7: 0 } },
+      {},
+    )[0]?.pins;
+  expect(pinsOf(wires)).toMatchObject({ 'A+': '8', 'A-': '7' });
+  // Outputs that lead back to their own input have no source.
+  const loop = [...wires.filter((w) => !w.startsWith('uno:8')), 'motorDriver:OUT1 motorDriver:IN1'];
+  expect(pinsOf(loop)).toMatchObject({ 'A+': 0, 'A-': '7' });
+});

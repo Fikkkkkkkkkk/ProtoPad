@@ -53,6 +53,17 @@ const PICTURES: Record<string, (browser: Browser) => Promise<void>> = {
     await settle(page);
     await save(page, 'scale');
   },
+  motor: async (browser) => {
+    const page = await openExample(browser, 'Motor with');
+    await run(page);
+    await page.locator('main wokwi-potentiometer').evaluate((el) => {
+      Reflect.set(el, 'value', 850);
+      el.dispatchEvent(new InputEvent('input'));
+    });
+    await settle(page);
+    await page.waitForTimeout(500);
+    await save(page, 'motor');
+  },
   shift: async (browser) => {
     const page = await openExample(browser, 'Running light');
     await run(page);
