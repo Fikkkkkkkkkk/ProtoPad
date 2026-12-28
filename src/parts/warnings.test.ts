@@ -143,3 +143,37 @@ test('the signal of a sensor does not power it', () => {
     'Tilt switch has no power',
   ]);
 });
+
+const lightWith = (board: 'uno' | 'esp32', from: string, ohms: number) =>
+  findWarnings(
+    {
+      parts: [
+        { id: 'board', type: board, x: 0, y: 0 },
+        { id: 'led', type: 'led', x: 0, y: 0 },
+        { id: 'resistor', type: 'resistor', x: 0, y: 0, ohms },
+      ],
+      wires: [
+        [`board:${from}`, 'resistor:1'],
+        ['resistor:2', 'led:A'],
+        ['led:C', 'board:GND.1'],
+      ].map(([a, b]) => ({ id: `${a}`, from: ref(a), to: ref(b), points: [], color: 'green' })),
+    },
+    null,
+    {},
+  );
+
+test('a resistor must suit the LED and the voltage of the board', () => {
+  for (const ohms of [150, 220, 1000, 10_000]) expect(lightWith('uno', '13', ohms)).toEqual([]);
+  expect(lightWith('uno', '13', 47)).toEqual([
+    {
+      partId: 'led',
+      problem: 'Red LED gets too much current',
+      advice: '47 Ω lets about 64 mA through, and most LEDs take 20 mA at most. Use 220 Ω.',
+    },
+  ]);
+  expect(lightWith('uno', '13', 1_000_000)[0]?.problem).toBe('Red LED is too dim to see');
+  // With 3.3V, less resistance is enough.
+  expect(lightWith('esp32', 'D4', 100)).toEqual([]);
+  expect(lightWith('esp32', 'D4', 47)).toHaveLength(1);
+  expect(lightWith('uno', '3.3V', 100)).toEqual([]);
+});

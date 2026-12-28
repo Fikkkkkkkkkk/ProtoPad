@@ -14,6 +14,7 @@ import {
 } from '../sim/pins';
 import { drawColorScreen } from './colorScreenImage';
 import { COMPONENTS, type ComponentDefinition, type ComponentId, tagOf } from './components';
+import { formatOhms } from './ohms';
 import { oledImage } from './oledImage';
 
 /** How the user has set a part, such as a knob's position. Empty until it is first touched. */
@@ -53,6 +54,8 @@ export interface PartDef {
   board?: {
     kind: BoardKind;
     pins: string[];
+    /** Its supply voltage, if that is not 3.3V. */
+    volts?: number;
     /** What programs for it are written in, if not Arduino's C++. */
     language?: 'python';
     /** Whether it takes long to start, so that it is better prepared before the user runs a program. */
@@ -64,8 +67,13 @@ export interface PartDef {
   sockets?: boolean;
   /** Pins that the part holds at a fixed level while the simulation runs, where 1 is the board's supply voltage. */
   supplies?: Record<string, number>;
-  /** Pins joined through a resistance. */
-  resistance?: [string, string];
+  /** Pins joined through a resistance, which the user can change on each part. */
+  resistance?: {
+    pins: [string, string];
+    ohms: number;
+    /** Element attributes that show the resistance. */
+    attrs: (ohms: number) => Record<string, string>;
+  };
   /** Pairs of pins that the part joins in its current state. */
   contacts?: (state: PartState) => [string, string][];
   /** Resistances between two ends, each with a tap somewhere from the first end (0) to the second (1). */
@@ -95,7 +103,11 @@ export interface PartDef {
   /** Pins of a relay's coil. While it has power, `on` in the part's state is 1. */
   coil?: [string, string];
   /** Element properties that show the levels at the part's pins, and what its device is doing. */
-  visual?: (level: (pin: string) => Level, device?: DeviceState) => Record<string, unknown>;
+  visual?: (
+    level: (pin: string) => Level,
+    device?: DeviceState,
+    ohms?: (pin: string) => number,
+  ) => Record<string, unknown>;
   /** Draws what the element has no property for. */
   draw?: (element: HTMLElement, device?: DeviceState) => void;
   /** Events that the element sends when the user operates it, and how to read its state then. */
@@ -113,6 +125,22 @@ export interface PartDef {
 /** Light from an LED between two pins, 0 to 1. It only conducts from anode to cathode. */
 function glow(anode: Level, cathode: Level) {
   return anode === null || cathode === null ? 0 : Math.max(0, anode - cathode);
+}
+
+/** Up to this resistance, an LED is at its full brightness. */
+const FULL_GLOW_OHMS = 220;
+
+/** Light of an LED that gets its current through resistors. Eyes notice ten times less current as about half. */
+function litThrough(
+  level: (pin: string) => Level,
+  ohms: ((pin: string) => number) | undefined,
+  anode: string,
+  cathode: string,
+) {
+  const light = glow(level(anode), level(cathode));
+  if (light === 0 || !ohms) return light;
+  const total = ohms(anode) + ohms(cathode);
+  return light * Math.min(1, (FULL_GLOW_OHMS / total) ** 0.35);
 }
 
 const numberOf = (element: HTMLElement, property: string) => Number(Reflect.get(element, property));
@@ -137,8 +165,8 @@ function component(id: ComponentId, label?: string) {
       return {
         ...base,
         lights: [[electrical.anode, electrical.cathode]],
-        visual: (level) => ({
-          brightness: glow(level(electrical.anode), level(electrical.cathode)),
+        visual: (level, _, ohms) => ({
+          brightness: litThrough(level, ohms, electrical.anode, electrical.cathode),
         }),
       } satisfies PartDef;
     case 'holes':
@@ -162,12 +190,15 @@ const PRESSABLE: PartDef['controls'] = {
   read: (el) => ({ pressed: numberOf(el, 'pressed') }),
 };
 
-const resistor = (label: string, ohms: number): PartDef => ({
-  label,
+/** Four bands show two digits only. The element draws the wrong ones for anything between. */
+const bands = (ohms: number) => ({ value: String(Number(ohms.toPrecision(2))) });
+
+const resistor = (ohms: number): PartDef => ({
+  label: `${formatOhms(ohms)} resistor`,
   category: 'Resistors',
   tag: 'wokwi-resistor',
-  attrs: { value: String(ohms) },
-  resistance: ['1', '2'],
+  attrs: bands(ohms),
+  resistance: { pins: ['1', '2'], ohms, attrs: bands },
 });
 
 const potentiometer = (
@@ -289,13 +320,13 @@ const drawPixels =
 const DEFINITIONS = {
   uno: {
     ...component('arduino-uno'),
-    board: { kind: 'uno', pins: UNO_PINS },
+    board: { kind: 'uno', pins: UNO_PINS, volts: 5 },
   },
   nano: {
     label: 'Arduino Nano',
     category: 'Boards',
     tag: 'wokwi-arduino-nano',
-    board: { kind: 'nano', pins: NANO_PINS },
+    board: { kind: 'nano', pins: NANO_PINS, volts: 5 },
     supplies: ARDUINO_SUPPLIES,
     visual: ARDUINO_LAMPS,
   },
@@ -304,7 +335,7 @@ const DEFINITIONS = {
     category: 'Boards',
     tag: 'wokwi-arduino-mega',
     sockets: true,
-    board: { kind: 'mega', pins: MEGA_PINS },
+    board: { kind: 'mega', pins: MEGA_PINS, volts: 5 },
     supplies: { ...ARDUINO_SUPPLIES, IOREF: 1 },
     // Two more holes for the same two pins.
     contacts: () => [
@@ -371,10 +402,10 @@ const DEFINITIONS = {
       ['G', 'COM'],
       ['B', 'COM'],
     ],
-    visual: (level) => ({
-      ledRed: glow(level('R'), level('COM')),
-      ledGreen: glow(level('G'), level('COM')),
-      ledBlue: glow(level('B'), level('COM')),
+    visual: (level, _, ohms) => ({
+      ledRed: litThrough(level, ohms, 'R', 'COM'),
+      ledGreen: litThrough(level, ohms, 'G', 'COM'),
+      ledBlue: litThrough(level, ohms, 'B', 'COM'),
     }),
   },
   sevenSegment: {
@@ -792,8 +823,8 @@ const DEFINITIONS = {
     },
     draw: drawColorScreen,
   },
-  resistor: resistor('220 Ω resistor', 220),
-  resistor10k: resistor('10 kΩ resistor', 10_000),
+  resistor: resistor(220),
+  resistor10k: resistor(10_000),
 } satisfies Record<string, PartDef>;
 
 export type PartType = keyof typeof DEFINITIONS;
@@ -819,4 +850,10 @@ export const boardOf = <T extends { type: PartType }>(parts: T[]) =>
 export function languageOf(parts: { type: PartType }[]): Language {
   const board = boardOf(parts);
   return (board && partDef(board.type).board?.language) ?? 'arduino';
+}
+
+/** What to call a part, which for a resistor depends on its value. */
+export function labelOf({ type, ohms }: { type: PartType; ohms?: number }): string {
+  const { label, resistance } = partDef(type);
+  return resistance && ohms !== undefined ? `${formatOhms(ohms)} resistor` : label;
 }

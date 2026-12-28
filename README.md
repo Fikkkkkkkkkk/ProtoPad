@@ -13,7 +13,10 @@ real parts, such as `Servo`, `Adafruit_NeoPixel` or `IRremote`, work here too.
 - **Wire like on a desk.** Drag parts from the tray, click two pins to connect them, bend and colour the wires, or
   plug parts into a breadboard. Undo and redo cover all of it.
 - **Run real code.** Edit C++ or Python next to the circuit. Compiler errors are marked at their line.
-- **Get told about wiring mistakes**, such as an LED without a resistor, a short circuit or a part without power.
+- **Choose your resistors.** Set any value from 1 Ω to 10 MΩ. It changes the colour bands, how bright an LED is and
+  the voltage between two resistors.
+- **Get told about wiring mistakes**, such as an LED without a resistor or with a wrong one, a short circuit or a
+  part without power.
 - **Operate the parts while the program runs.** Press buttons, turn knobs, use the remote, and set with a slider what a
   sensor measures.
 - **See and hear the result.** LEDs dim, motors turn, displays show text and pictures, and buzzers play their pitch.
@@ -39,9 +42,11 @@ real parts, such as `Servo`, `Adafruit_NeoPixel` or `IRremote`, work here too.
   </tr>
   <tr>
     <td><img src="docs/images/warnings.png" alt="Two warnings: an LED has no resistor, and a servo has no power"></td>
+    <td><img src="docs/images/resistors.png" alt="Three LEDs with resistors of 220 Ω, 2.2 kΩ and 47 kΩ, each dimmer than the one before"></td>
   </tr>
   <tr>
     <td>Mistakes in the wiring, and what to do about them</td>
+    <td>The larger the resistor, the dimmer the LED</td>
   </tr>
 </table>
 
@@ -63,10 +68,10 @@ real parts, such as `Servo`, `Adafruit_NeoPixel` or `IRremote`, work here too.
 | Controls | Buttons, slide switch, DIP switch, rotary knob, keypad, infrared remote, potentiometers, joystick                                                                               |
 | Sensors  | Light, temperature (NTC), temperature and humidity (DHT22), gas, flame, presence, tilt, distance (HC-SR04), infrared receiver, weight (HX711), motion (MPU6050), clock (DS1307) |
 | Outputs  | Servo, stepper motor, relay, buzzer, LCD 16×2 and 20×4, OLED display, colour screen (ILI9341)                                                                                   |
-| Others   | Breadboard, resistors of 220 Ω and 10 kΩ                                                                                                                                        |
+| Others   | Breadboard, resistors of any value                                                                                                                                              |
 
-**What it is not:** ProtoPad simulates logic levels, timing and simple voltages, not current. It does not notice
-when a motor needs more power than a pin can give, and its warnings about wiring do not cover every mistake.
+**What it is not:** ProtoPad simulates logic levels, timing and simple voltages. Of current it knows only
+how much an LED roughly gets. It does not notice when a motor needs more power than a pin can give, and its warnings about wiring do not cover every mistake.
 
 ## Setup
 

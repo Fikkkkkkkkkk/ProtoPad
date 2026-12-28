@@ -14,7 +14,7 @@ import { solveCircuit } from '../parts/electrical';
 import { ART_SCALE, GRID, toGrid } from '../parts/grid';
 import { pinsOf } from '../parts/pins';
 import { partsOn, snap, toWorldPoint } from '../parts/plugging';
-import { type PartType, partDef } from '../parts/registry';
+import { labelOf, type PartType, partDef } from '../parts/registry';
 import { findWarnings } from '../parts/warnings';
 import { WIRE_COLOR_NAMES, WIRE_COLORS } from '../parts/wireColors';
 import type { DeviceState } from '../sim/devices';
@@ -29,9 +29,10 @@ import {
 } from '../store/circuit';
 import { useSimulation } from '../store/simulation';
 import { startDrag } from './drag';
-import { PART_TYPE, PartCard } from './PartCard';
+import { PART_LABEL, PART_TYPE, PartCard } from './PartCard';
 import { droppedPart, isPartDrag, PartsTray, partSize } from './PartsTray';
 import { boundsOf, findFreeSpot, quarterTurn, unionOf } from './placement';
+import { Resistance } from './Resistance';
 import { Settings } from './Settings';
 import { fitTo, type Viewport, zoomAt } from './viewport';
 import { WarningList } from './WarningList';
@@ -68,7 +69,7 @@ export function Canvas() {
   const running = useSimulation((s) => s.running);
   const controls = useSimulation((s) => s.controls);
   const devices = useSimulation((s) => s.devices);
-  const levelAt = useMemo(
+  const { levelAt, ohmsAt } = useMemo(
     () => solveCircuit({ parts: savedParts, wires: savedWires }, running, controls),
     [savedParts, savedWires, running, controls],
   );
@@ -294,14 +295,14 @@ export function Canvas() {
       key={part.id}
       className={part.id === selected ? 'part selected' : 'part'}
       data-testid={part.id}
-      {...{ [PART_TYPE]: part.type }}
+      {...{ [PART_TYPE]: part.type, [PART_LABEL]: labelOf(part) }}
       onPointerDown={(e) => pressPart(e, part)}
       style={{ transform: `translate(${part.x}px, ${part.y}px) rotate(${part.rotation ?? 0}deg)` }}
     >
       <PartArt
-        id={part.id}
-        type={part.type}
+        part={part}
         level={(pin) => levelAt({ partId: part.id, pin })}
+        ohms={(pin) => ohmsAt({ partId: part.id, pin })}
         device={devices[part.id]}
       />
     </div>
@@ -396,6 +397,7 @@ export function Canvas() {
                   </fieldset>
                 )}
                 {selectedPart && <Settings key={selectedPart.id} part={selectedPart} />}
+                {selectedPart && <Resistance key={`${selectedPart.id} ohms`} part={selectedPart} />}
                 {canTurn && (
                   <button type="button" title="Rotate (R)" onClick={turnSelected}>
                     Rotate
@@ -426,15 +428,16 @@ function onNextRelease(callback: () => void) {
 }
 
 interface PartArtProps {
-  id: string;
-  type: PartType;
+  part: Part;
   level: (pin: string) => Level;
+  ohms: (pin: string) => number;
   device: DeviceState | undefined;
 }
 
-function PartArt({ id, type, level, device }: PartArtProps) {
+function PartArt({ part, level, ohms, device }: PartArtProps) {
+  const { id, type } = part;
   const setControl = useSimulation((s) => s.setControl);
-  const { tag, onGrid, attrs, visual, draw, controls } = partDef(type);
+  const { tag, onGrid, attrs, resistance, visual, draw, controls } = partDef(type);
   const element = useRef<HTMLElement>(null);
   useEffect(() => {
     if (element.current) draw?.(element.current, device);
@@ -447,8 +450,9 @@ function PartArt({ id, type, level, device }: PartArtProps) {
   return createElement(tag, {
     ref: element,
     ...attrs,
+    ...(part.ohms === undefined ? {} : resistance?.attrs(part.ohms)),
     style: onGrid ? undefined : { zoom: ART_SCALE },
-    ...visual?.(level, device),
+    ...visual?.(level, device, ohms),
     ...Object.fromEntries(listeners ?? []),
   });
 }
@@ -464,7 +468,7 @@ const Pins = memo(function Pins({ part, active, onClick }: PinsProps) {
   return pinsOf(part.type).map(({ name, ...position }) => {
     const { x, y } = toWorldPoint(part, position);
     const ref = { partId: part.id, pin: name };
-    const label = `${partDef(part.type).label} pin ${name}`;
+    const label = `${labelOf(part)} pin ${name}`;
     return (
       <button
         key={name}

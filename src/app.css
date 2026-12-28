@@ -544,6 +544,22 @@ body {
   accent-color: var(--accent);
 }
 
+/* More specific than the sliders' width. */
+.setting input.ohms {
+  width: 92px;
+  padding: 5px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  background: var(--surface);
+  color: inherit;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.setting input.ohms[aria-invalid="true"] {
+  border-color: #f0868c;
+}
+
 /* As wide as the longest value, so that the slider stays under the pointer. */
 .setting output {
   min-width: 58px;

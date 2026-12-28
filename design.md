@@ -49,8 +49,9 @@ fits breadboards and free-form wire bends poorly.
 `src/parts/registry.ts` maps a part type to its label, tray category, custom element and
 attributes, and to its electrical behaviour:
 
-- pins it holds at a fixed level (`supplies`) or joins through a resistance (`resistance`)
-- how pin levels become visual state (`visual`): an LED's brightness is anode minus cathode
+- pins it holds at a fixed level (`supplies`) or joins through a resistance (`resistance`), whose value the user can change
+- how pin levels become visual state (`visual`): an LED's brightness is anode minus cathode, less with much
+  resistance
 - pins that it joins, such as while pressed (`contacts`), and taps that slide along a resistance
   (`dividers`), both depending on how the user has set the part
 - how the user operates it (`controls`), and where, if the rest of it is for dragging (`grip`)
@@ -300,9 +301,15 @@ FIFO, interrupt pin and motion processor are not simulated.
 **Electrical model:** a net has a level from 0 (ground) to 1 (the board's supply, 5V for the Uno and 3.3V
 for the others), which is a voltage or a duty cycle, or no level when it floats or is shorted. An analog input sees the average of a PWM signal.
 A net without its own driver takes its level through resistors, so a pull-up or pull-down loses to a
-direct connection. A potentiometer's tap gets the voltage between its ends in the same
-way. Plain resistors to different levels (a hand-made divider) give no level. Components in series
-with an LED other than resistors, such as a second LED, are not modelled. We do not calculate voltage or current.
+direct connection. Where resistors lead to different levels, `src/sim/netlist.ts` solves
+the network, so hand-made dividers and ladders give the right voltage. A potentiometer is two resistors of 10 kΩ
+together. Components in series with an LED other than resistors, such as a second LED, are not modelled.
+
+**Resistance and current:** `Part.ohms` is the value that the user has set, and is saved. Without it, the part has the
+usual value of its type. `solveCircuit` also gives the resistance between a pin and what drives it. From that follow
+an LED's brightness (full up to 220 Ω, then falling slowly, as eyes see it) and its warnings about too much or too
+little current. These assume an LED of 2V and 20 mA. LEDs do not change the voltages around them, and no other
+current is calculated.
 
 **Wiring warnings:** `src/parts/warnings.ts` looks at the wiring itself, also while nothing runs. It finds lights without
 a resistor or the wrong way round, short circuits between supplies, outputs that are wired straight to a supply, and

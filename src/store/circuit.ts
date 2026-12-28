@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { PartType } from '../parts/registry';
+import { type PartType, partDef } from '../parts/registry';
 import { pickWireColor, type WireColor } from '../parts/wireColors';
 
 export interface Point {
@@ -18,6 +18,8 @@ export interface Placement extends Point {
 export interface Part extends Placement {
   id: string;
   type: PartType;
+  /** Resistance that the user has set. Left out while it is the usual one of its type. */
+  ohms?: number;
 }
 
 export interface PinRef {
@@ -57,6 +59,7 @@ interface CircuitState extends Project {
   /** Moves or turns parts, by id, as one step. */
   placeParts: (placements: Record<string, Placement>) => void;
   addWire: (from: PinRef, to: PinRef, points: Point[]) => void;
+  setOhms: (id: string, ohms: number) => void;
   setWireColor: (id: string, color: WireColor) => void;
   /** Replaces the bends of a wire. */
   bendWire: (id: string, points: Point[]) => void;
@@ -147,6 +150,13 @@ export const useCircuit = create<CircuitState>()((set) => ({
       if (exists || samePin(from, to)) return s;
       const color = pickWireColor({ from, to }, s.parts, s.wires);
       return edit(s, { wires: [...s.wires, { id: crypto.randomUUID(), from, to, points, color }] });
+    }),
+
+  setOhms: (id, ohms) =>
+    set((s) => {
+      const part = s.parts.find((p) => p.id === id);
+      if (!part || (part.ohms ?? partDef(part.type).resistance?.ohms) === ohms) return s;
+      return edit(s, { parts: s.parts.map((p) => (p.id === id ? { ...p, ohms } : p)) });
     }),
 
   setWireColor: (id, color) =>

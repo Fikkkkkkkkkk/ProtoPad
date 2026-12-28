@@ -52,6 +52,19 @@ test('recolouring a wire is one undo step, and picking the same colour is none',
   expect(useCircuit.getState().wires).toEqual([wire]);
 });
 
+test('changing a resistor is one undo step, and keeping its value is none', () => {
+  const { addPart, setOhms, undo } = useCircuit.getState();
+  addPart('resistor', 0, 0);
+  const [resistor] = useCircuit.getState().parts.slice(-1);
+  if (!resistor) throw new Error('No resistor was added');
+  setOhms(resistor.id, 220);
+  expect(useCircuit.getState().parts.at(-1)).toEqual(resistor);
+  setOhms(resistor.id, 1000);
+  expect(useCircuit.getState().parts.at(-1)).toEqual({ ...resistor, ohms: 1000 });
+  undo();
+  expect(useCircuit.getState().parts.at(-1)).toEqual(resistor);
+});
+
 test('bending a wire is one undo step', () => {
   const { addWire, bendWire, undo } = useCircuit.getState();
   addWire(led, uno, []);

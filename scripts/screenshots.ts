@@ -84,6 +84,19 @@ const PICTURES: Record<string, (browser: Browser) => Promise<void>> = {
     await page.mouse.move(1200, 700);
     await save(page, 'warnings', { clip: { x: 480, y: 50, width: 760, height: 570 } });
   },
+  resistors: async (browser) => {
+    const page = await browser.newPage({ viewport: SIZE, colorScheme: 'dark' });
+    await page.addInitScript(
+      (json) => localStorage.setItem('protopad.circuit', json),
+      JSON.stringify(THREE_RESISTORS),
+    );
+    await page.goto(ADDRESS);
+    await run(page);
+    await page.getByTestId('resistor-1').click();
+    await page.mouse.move(1200, 700);
+    await settle(page);
+    await save(page, 'resistors', { clip: { x: 480, y: 50, width: 760, height: 760 } });
+  },
   error: async (browser) => {
     const page = await openExample(browser, 'Blink: Arduino Uno');
     const editor = page.locator('.cm-content');
@@ -117,6 +130,41 @@ const MISTAKES = {
     color,
   })),
   sketch: '',
+  python: '',
+};
+
+/** The same LED behind three resistors, for `resistors`. */
+const THREE_RESISTORS = {
+  version: 4,
+  parts: [
+    { id: 'uno', type: 'uno', x: 60, y: 400 },
+    ...[220, 2200, 47_000].flatMap((ohms, i) => [
+      { id: `led-${i}`, type: 'led', x: 120 + i * 150, y: 60 },
+      { id: `resistor-${i}`, type: 'resistor', x: 150 + i * 150, y: 210, ohms },
+    ]),
+  ],
+  wires: [0, 1, 2].flatMap((i) => [
+    ...[
+      [`uno`, `${13 - i}`, `resistor-${i}`, '1', 'green'],
+      [`resistor-${i}`, '2', `led-${i}`, 'A', 'green'],
+      [`led-${i}`, 'C', 'uno', 'GND.1', 'black'],
+    ].map(([partId, pin, toPart, toPin, color], n) => ({
+      id: `wire-${i}-${n}`,
+      from: { partId, pin },
+      to: { partId: toPart, pin: toPin },
+      points: [],
+      color,
+    })),
+  ]),
+  sketch: `void setup() {
+  for (int pin = 11; pin <= 13; pin++) {
+    pinMode(pin, OUTPUT);
+    digitalWrite(pin, HIGH);
+  }
+}
+
+void loop() {}
+`,
   python: '',
 };
 

@@ -22,14 +22,22 @@ function circuit(ids: string[], connections: string[]): Circuit {
   };
 }
 
+function light(on: Circuit, levels: Record<string, number> | null, controls: Controls = {}) {
+  const { levelAt, ohmsAt } = solveCircuit(on, levels && { id: 'uno', levels }, controls);
+  return partDef('led').visual?.(
+    (pin) => levelAt({ partId: 'led', pin }),
+    undefined,
+    (pin) => ohmsAt({ partId: 'led', pin }),
+  ).brightness;
+}
+
 function brightness(
   ids: string[],
   connections: string[],
   levels: Record<string, number> | null,
   controls: Controls = {},
 ) {
-  const level = solveCircuit(circuit(ids, connections), levels && { id: 'uno', levels }, controls);
-  return partDef('led').visual?.((pin) => level({ partId: 'led', pin })).brightness;
+  return light(circuit(ids, connections), levels, controls);
 }
 
 const SERIES = ['uno:13 resistor:1', 'resistor:2 led:A', 'led:C uno:GND.1'];
@@ -144,7 +152,7 @@ test('a direct connection wins over a potentiometer', () => {
   expect(potInputs([...wired, 'uno:13 uno:2'], 0.3, { '13': 1 })).toEqual({ '2': 1 });
 });
 
-test('a potentiometer can feed another, whatever their order', () => {
+test('a potentiometer can feed another, which loads it, whatever their order', () => {
   const connections = [
     'potentiometer1:GND uno:GND.1',
     'potentiometer1:VCC potentiometer2:SIG',
@@ -158,7 +166,7 @@ test('a potentiometer can feed another, whatever their order', () => {
     ['uno', 'potentiometer2', 'potentiometer1'],
   ]) {
     expect(boardInputs(circuit(ids, connections), { id: 'uno', levels: {} }, controls)).toEqual({
-      A0: 0.25,
+      A0: 0.2,
     });
   }
 });
@@ -202,12 +210,12 @@ test('a joystick rests in the middle and grounds SEL when pressed', () => {
 
 test('displays light the segments that are driven', () => {
   const visual = (part: PartType, connections: string[]) => {
-    const level = solveCircuit(
+    const { levelAt } = solveCircuit(
       circuit(['uno', part], connections),
       { id: 'uno', levels: { '3': 0.5, '4': 1, '5': 0 } },
       {},
     );
-    return partDef(part).visual?.((pin) => level({ partId: part, pin }));
+    return partDef(part).visual?.((pin) => levelAt({ partId: part, pin }));
   };
   expect(
     visual('sevenSegment', [
@@ -356,4 +364,54 @@ test('a remote reaches receivers without wires', () => {
     ]);
   expect(heard({})).toEqual([['irReceiver', { code: 0 }]]);
   expect(heard({ irRemote: { code: 0xa2 } })).toEqual([['irReceiver', { code: 0xa2 }]]);
+});
+
+/** Gives resistors their values, by part id. */
+const withOhms = ({ parts, wires }: Circuit, ohms: Record<string, number>): Circuit => ({
+  parts: parts.map((p) => ({ ...p, ohms: ohms[p.id] })),
+  wires,
+});
+
+test('a larger resistor dims an LED, also when it is on the other side', () => {
+  const lit = (ohms: number, wires = SERIES) =>
+    Number(light(withOhms(circuit(PARTS, wires), { resistor: ohms }), { '13': 1 }));
+  expect(lit(220)).toBe(1);
+  expect(lit(100)).toBe(1);
+  expect(lit(1000)).toBeCloseTo(0.59, 2);
+  expect(lit(10_000)).toBeCloseTo(0.26, 2);
+  expect(lit(1_000_000)).toBeLessThan(0.06);
+  const below = ['uno:13 led:A', 'led:C resistor:1', 'resistor:2 uno:GND.1'];
+  expect(lit(1000, below)).toBe(lit(1000));
+});
+
+test('two resistors divide the voltage by their values', () => {
+  const divider = circuit(
+    ['uno', 'resistor1', 'resistor2'],
+    ['uno:5V resistor1:1', 'resistor1:2 uno:A0', 'uno:A0 resistor2:1', 'resistor2:2 uno:GND.1'],
+  );
+  const inputs = (first: number, second: number) =>
+    boardInputs(
+      withOhms(divider, { resistor1: first, resistor2: second }),
+      { id: 'uno', levels: {} },
+      {},
+    );
+  expect(inputs(1000, 1000)).toEqual({ A0: 0.5 });
+  expect(inputs(1000, 2000)).toEqual({ A0: 0.66667 });
+  expect(inputs(10_000_000, 1)).toEqual({ A0: 0 });
+});
+
+test('a ladder of resistors has a level at every step', () => {
+  const ladder = circuit(
+    ['uno', 'resistor1', 'resistor2', 'resistor3', 'resistor4'],
+    [
+      ...['uno:5V resistor1:1', 'resistor1:2 uno:A0', 'uno:A0 resistor2:1', 'resistor2:2 uno:A1'],
+      ...['uno:A1 resistor3:1', 'resistor3:2 uno:A2', 'uno:A2 resistor4:1'],
+      'resistor4:2 uno:GND.1',
+    ],
+  );
+  expect(boardInputs(ladder, { id: 'uno', levels: {} }, {})).toEqual({
+    A0: 0.75,
+    A1: 0.5,
+    A2: 0.25,
+  });
 });

@@ -5,6 +5,8 @@ import type { Point } from '../store/circuit';
 
 /** Attribute with the type of the part that an element shows. */
 export const PART_TYPE = 'data-part-type';
+/** Attribute with its name, for one that differs from others of its type. */
+export const PART_LABEL = 'data-part-label';
 
 const DELAY_MS = 500;
 const WIDTH = 264;
@@ -14,7 +16,7 @@ const GAP = 14;
 
 /** A card about the part that the pointer rests on, on the canvas or in the tray. */
 export function PartCard({ isBlocked }: { isBlocked: boolean }) {
-  const [shown, setShown] = useState<{ type: PartType; at: Point } | null>(null);
+  const [shown, setShown] = useState<{ type: PartType; label: string; at: Point } | null>(null);
 
   useEffect(() => {
     if (isBlocked) return;
@@ -32,7 +34,12 @@ export function PartCard({ isBlocked }: { isBlocked: boolean }) {
       hide();
       const type = element?.getAttribute(PART_TYPE);
       if (!type || !Object.hasOwn(PARTS, type) || e.pointerType === 'touch') return;
-      timer = window.setTimeout(() => setShown({ type: type as PartType, at: pointer }), DELAY_MS);
+      const show = () => {
+        const known = type as PartType;
+        const label = element?.getAttribute(PART_LABEL) ?? partDef(known).label;
+        setShown({ type: known, label, at: pointer });
+      };
+      timer = window.setTimeout(show, DELAY_MS);
     };
     const onMove = (e: PointerEvent) => {
       pointer = { x: e.clientX, y: e.clientY };
@@ -57,7 +64,7 @@ export function PartCard({ isBlocked }: { isBlocked: boolean }) {
   }, [isBlocked]);
 
   if (!shown) return null;
-  const { type, at } = shown;
+  const { type, label, at } = shown;
   const { about, tip } = DESCRIPTIONS[type];
   const isLeft = at.x + GAP + WIDTH > window.innerWidth;
   const isAbove = at.y + GAP + HEIGHT > window.innerHeight;
@@ -71,7 +78,7 @@ export function PartCard({ isBlocked }: { isBlocked: boolean }) {
         ...(isAbove ? { bottom: window.innerHeight - at.y + GAP } : { top: at.y + GAP }),
       }}
     >
-      <strong>{partDef(type).label}</strong>
+      <strong>{label}</strong>
       <p>{about}</p>
       <p className="tip">{tip}</p>
     </div>

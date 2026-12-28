@@ -1,6 +1,7 @@
 import { connect, type Pin } from '../sim/netlist';
 import type { Circuit } from '../store/circuit';
 import { type Controls, connectionsOf, operateRelays, type RunningBoard } from './electrical';
+import { formatOhms } from './ohms';
 import { boardOf, partDef } from './registry';
 
 /** A mistake in the wiring that the simulation forgives, or that keeps a part from working. */
@@ -16,6 +17,11 @@ type Source = number | 'program';
 
 const RESISTOR_ADVICE =
   'Put a 220 Ω resistor in series. Without one, a real LED or pin can burn out.';
+
+/** What a red LED takes for itself. The resistor gets the rest. */
+const LED_VOLTS = 2;
+const MAX_MILLIAMPS = 20;
+const MIN_MILLIAMPS = 0.03;
 
 /** Finds mistakes in the wiring around the board that runs, or would run. Without a board there are none. */
 export function findWarnings(
@@ -35,7 +41,7 @@ export function findWarnings(
   };
   // A module's output is joined to its own power pins, but that does not power the module.
   const wires = joined.wires.filter(([a, b]) => a.partId !== b.partId || !defOf(a)?.power);
-  const { netOf, reach } = connect(wires, joined.resistors);
+  const { netOf, reach, read } = connect(wires, joined.resistors);
 
   /** Names and levels of the board's supplies on each net. */
   const supplied = new Map<string, Map<string, number>>();
@@ -52,7 +58,10 @@ export function findWarnings(
       ...(supplied.get(net)?.values() ?? []),
       ...(programmed.has(net) ? (['program'] as const) : []),
     ]);
-  const isLow = (sources: Source[]) => sources.length > 0 && sources.every((s) => s === 0);
+  const sources = new Map([...supplied.keys(), ...programmed].map((net) => [net, 0]));
+  const ohmsTo = (at: Pin) => read(netOf(at), sources).ohms;
+  const volts = programmable?.volts ?? 3.3;
+  const isLow = (found: Source[]) => found.length > 0 && found.every((s) => s === 0);
   const isHigh = (sources: Source[]) =>
     sources.length > 0 && sources.every((s) => s !== 'program' && s > 0);
 
@@ -117,6 +126,14 @@ export function findWarnings(
       ({ from, to, nets }) =>
         nets[0] !== nets[1] && nets.every(isSource) && !isLow(from) && !isHigh(to),
     );
+    const currents = ends
+      .filter(({ from, to }) => from.length > 0 && to.length > 0 && !isLow(from) && !isHigh(to))
+      .map(({ anode, cathode, from }) => {
+        const ohms = ohmsTo(at(anode)) + ohmsTo(at(cathode));
+        const highest = Math.max(...from.map((source) => (source === 'program' ? 1 : source)));
+        return { ohms, milliamps: ((highest * volts - LED_VOLTS) / ohms) * 1000 };
+      });
+    const strongest = currents.toSorted((a, b) => b.milliamps - a.milliamps)[0];
     if (isBackwards) {
       const { anode, cathode } = isBackwards;
       warnings.push({
@@ -126,6 +143,19 @@ export function findWarnings(
       });
     } else if (isBare) {
       warnings.push({ partId: id, problem: `${label} has no resistor`, advice: RESISTOR_ADVICE });
+    } else if (strongest && strongest.milliamps > MAX_MILLIAMPS) {
+      const { ohms, milliamps } = strongest;
+      warnings.push({
+        partId: id,
+        problem: `${label} gets too much current`,
+        advice: `${formatOhms(Math.round(ohms))} lets about ${Math.round(milliamps)} mA through, and most LEDs take ${MAX_MILLIAMPS} mA at most. Use 220 Ω.`,
+      });
+    } else if (strongest && strongest.milliamps < MIN_MILLIAMPS) {
+      warnings.push({
+        partId: id,
+        problem: `${label} is too dim to see`,
+        advice: `${formatOhms(Math.round(strongest.ohms))} lets hardly any current through. Use 220 Ω to 1 kΩ.`,
+      });
     }
 
     if (power && !isShorted) {

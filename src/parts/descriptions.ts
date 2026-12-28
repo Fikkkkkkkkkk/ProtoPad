@@ -195,10 +195,10 @@ export const DESCRIPTIONS: Record<PartType, Description> = {
   },
   resistor: {
     about: 'Limits the current, mostly to protect an LED.',
-    tip: 'Put it in series with the LED. It works either way round.',
+    tip: 'Put it in series with the LED, either way round. Select it to change its value.',
   },
   resistor10k: {
     about: 'Keeps an input high or low while nothing else drives it.',
-    tip: 'Connect it from the input to power or GND. It works either way round.',
+    tip: 'Connect it from the input to power or GND. Select it to change its value.',
   },
 };

@@ -9,6 +9,7 @@ const circuit: Project = {
   parts: [
     { id: 'a', type: 'uno', x: 1, y: 2 },
     { id: 'b', type: 'led', x: 3, y: 4, rotation: 90 },
+    { id: 'c', type: 'resistor', x: 5, y: 6, ohms: 4700 },
   ],
   wires: [
     {
@@ -54,6 +55,7 @@ test.each([
   ],
   ['a missing coordinate', JSON.stringify({ version: 1, parts: [{ ...uno, x: null }], wires: [] })],
   ['an odd rotation', JSON.stringify({ version: 1, parts: [{ ...uno, rotation: 45 }], wires: [] })],
+  ['an odd resistance', JSON.stringify({ version: 4, parts: [{ ...uno, ohms: -1 }], wires: [] })],
   ['a dangling wire', JSON.stringify({ version: 1, parts: [uno], wires: [wire] })],
   [
     'an unknown wire colour',

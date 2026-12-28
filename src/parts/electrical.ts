@@ -1,6 +1,6 @@
 import type { PinInputs, PinLevels } from '../sim/board';
 import type { DeviceWiring, PinSource } from '../sim/devices';
-import { connect, type Divider, type Level, type Pin, solve } from '../sim/netlist';
+import { connect, type Divider, type Level, type Pin, type Resistor, solve } from '../sim/netlist';
 import type { Circuit } from '../store/circuit';
 import { plugsOf } from './plugging';
 import { type PartState, partDef, settingsOf } from './registry';
@@ -21,16 +21,18 @@ export function connectionsOf({ parts, wires }: Circuit, controls: Controls) {
     ...wires.map((w): PinPair => [w.from, w.to]),
     ...plugsOf(parts).map(({ leg, hole }): PinPair => [leg, hole]),
   ];
-  const resistors: PinPair[] = [];
+  const resistors: Resistor[] = [];
   const dividers: Divider[] = [];
-  for (const { id: partId, type } of parts) {
+  for (const { id: partId, type, ohms } of parts) {
     const { resistance, contacts, dividers: dividersOf } = partDef(type);
     const state = controls[partId] ?? {};
     const pair = ([a, b]: [string, string]): PinPair => [
       { partId, pin: a },
       { partId, pin: b },
     ];
-    if (resistance) resistors.push(pair(resistance));
+    if (resistance) {
+      resistors.push({ ends: pair(resistance.pins), ohms: ohms ?? resistance.ohms });
+    }
     wirePairs.push(...(contacts?.(state) ?? []).map(pair));
     for (const { ends, tap, position } of dividersOf?.(state) ?? []) {
       dividers.push({ ends: pair(ends), tap: { partId, pin: tap }, position });
@@ -56,7 +58,7 @@ export function operateRelays(
   let states = controls;
   // One that switches itself off again never settles, so there is a limit.
   for (let round = 0; round <= relays.length; round++) {
-    const levelAt = solveLevels(circuit, running, states);
+    const { levelAt } = solveLevels(circuit, running, states);
     const next = relays.map(({ id, coil: [a, b] }) => {
       const across =
         (levelAt({ partId: id, pin: a }) ?? 0) - (levelAt({ partId: id, pin: b }) ?? 0);
@@ -70,13 +72,21 @@ export function operateRelays(
   return states;
 }
 
+export interface Solution {
+  levelAt: (pin: Pin) => Level;
+  /** Resistance between a pin and everything that drives it. */
+  ohmsAt: (pin: Pin) => number;
+}
+
+const UNPOWERED: Solution = { levelAt: () => null, ohmsAt: () => Infinity };
+
 /** Works out the level at every pin, given what the running board outputs. */
 export function solveCircuit(
   circuit: Circuit,
   running: RunningBoard | null,
   controls: Controls,
-): (pin: Pin) => Level {
-  if (!running) return () => null;
+): Solution {
+  if (!running) return UNPOWERED;
   return solveLevels(circuit, running, operateRelays(circuit, running, controls));
 }
 
@@ -84,9 +94,9 @@ function solveLevels(
   { parts, wires }: Circuit,
   running: RunningBoard,
   controls: Controls,
-): (pin: Pin) => Level {
+): Solution {
   const board = parts.find((p) => p.id === running.id);
-  if (!board) return () => null;
+  if (!board) return UNPOWERED;
 
   const outputs = { ...partDef(board.type).supplies, ...running.levels };
   return solve({
@@ -106,7 +116,7 @@ export function boardInputs(
 ): PinInputs {
   const board = circuit.parts.find((p) => p.id === running.id);
   if (!board) return {};
-  const levelAt = solveCircuit(circuit, running, controls);
+  const { levelAt } = solveCircuit(circuit, running, controls);
   const inputs: PinInputs = {};
   for (const pin of partDef(board.type).board?.pins ?? []) {
     if (pin in running.levels) continue;
@@ -127,7 +137,7 @@ export function deviceWiring(
   const { board: programmable, supplies = {} } = partDef(board.type);
   const { wires, resistors } = connectionsOf(circuit, operateRelays(circuit, running, controls));
   const { netOf, reach } = connect(wires, resistors);
-  const levelAt = solveCircuit(circuit, running, controls);
+  const { levelAt } = solveCircuit(circuit, running, controls);
   const netAt = (pin: string) => netOf({ partId: board.id, pin });
   const fixed = new Set(Object.keys(supplies).map(netAt));
   const programmed = new Map(programmable?.pins.map((pin) => [netAt(pin), pin]));

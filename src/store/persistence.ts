@@ -1,3 +1,4 @@
+import { isOhms } from '../parts/ohms';
 import { PARTS, type PartType } from '../parts/registry';
 import { pickWireColor, WIRE_COLORS, type WireColor } from '../parts/wireColors';
 import {
@@ -108,9 +109,15 @@ function point(value: unknown): Point {
 }
 
 function part(value: unknown): Part {
-  const { id, type, rotation } = record(value);
+  const { id, type, rotation, ohms } = record(value);
   if (!Object.hasOwn(PARTS, text(type))) throw new Error(`Unknown part type: ${type}`);
-  const placed = { id: text(id), type: type as PartType, ...point(value) };
+  if (ohms !== undefined && !isOhms(ohms)) throw new Error(`Unknown resistance: ${ohms}`);
+  const placed = {
+    id: text(id),
+    type: type as PartType,
+    ...point(value),
+    ...(ohms === undefined ? {} : { ohms }),
+  };
   if (rotation === undefined) return placed;
   if (!ROTATIONS.some((r) => r === rotation)) throw new Error(`Unknown rotation: ${rotation}`);
   return { ...placed, rotation: rotation as Rotation };
