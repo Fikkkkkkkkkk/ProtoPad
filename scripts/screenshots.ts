@@ -91,6 +91,21 @@ const PICTURES: Record<string, (browser: Browser) => Promise<void>> = {
     await page.mouse.move(1220, 100);
     await save(page, 'logger', { clip: { x: 480, y: 50, width: 760, height: 760 } });
   },
+  heart: async (browser) => {
+    const page = await openExample(browser, 'Heart monitor');
+    await run(page);
+    await settle(page);
+    await page.waitForTimeout(8000);
+    await save(page, 'heart', { clip: { x: 480, y: 50, width: 760, height: 760 } });
+  },
+  telephone: async (browser) => {
+    const page = await openExample(browser, 'Telephone dial');
+    await run(page);
+    await page.locator('main wokwi-rotary-dialer').getByText('5', { exact: true }).click();
+    // Halfway, so that the picture shows it turning.
+    await page.waitForTimeout(700);
+    await save(page, 'telephone', { clip: { x: 480, y: 50, width: 760, height: 760 } });
+  },
   card: async (browser) => {
     const page = await openExample(browser, 'Thermometer');
     await page.locator('main wokwi-dht22').hover();

@@ -266,7 +266,11 @@ type FromWorker =
 **Sensors:** what one measures is set with sliders, which the bar below the canvas shows while the sensor is
 selected. The registry lists them as `settings`. Like the position of a knob, they are not saved with the project.
 The sensors for light, gas, flame, presence and tilt, and the NTC, are only voltage dividers and switches, so they
-need nothing in the worker. Wokwi's sound and heartbeat sensors are left out, as they put out a wave, not a level.
+need nothing in the worker. The sound and heartbeat sensors (`src/sim/waves.ts`) put out a wave, so they drive their
+pin with a share of the supply voltage, again and again. A sound is always a tone of 440 Hz, and its loudness sets
+how far it swings. Their digital output stays high while it is loud, where a real one would flicker with the wave.
+The telephone dial (`src/sim/dialer.ts`) sends its pulses at the speed of a real one, ten a second, which can take
+longer than the drawing takes to turn back.
 The keypad (`src/sim/keypad.ts`) is in the worker, because programs scan it within microseconds.
 
 **Lights, knob, motor and relay:**

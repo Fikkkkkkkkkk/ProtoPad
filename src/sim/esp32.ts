@@ -1,4 +1,4 @@
-import type { Board, I2cBus, PinInputs, SpiTransfer } from './board';
+import type { Board, I2cBus, PinInputs, PinSignals, SpiTransfer } from './board';
 import { createOutputs } from './outputs';
 import { ESP32_GPIOS } from './pins';
 import { createTimers } from './timers';
@@ -150,7 +150,7 @@ export function createEsp32(program: string, files: Esp32Files): Board {
 
   const timers = createTimers();
   let inputs: PinInputs = {};
-  let signals: Record<string, boolean> = {};
+  let signals: PinSignals = {};
   /**
    * While it runs, the emulator only accepts calls of `drive`. Parts set pins then in answer to the
    * program. Those that do so by themselves wait for the end of a step.

@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import type { I2cBus, SpiTransfer } from './board';
+import type { I2cBus, PinSignals, SpiTransfer } from './board';
 import { createDevices, type DeviceState, type DeviceWiring, type PinSource } from './devices';
 import { createTimers } from './timers';
 
@@ -10,7 +10,7 @@ function setUp(
 ) {
   const low = new Set<string>();
   const timers = createTimers();
-  let signals: Record<string, boolean> = {};
+  let signals: PinSignals = {};
   let i2c: I2cBus | null = null;
   let transfer: SpiTransfer | null = null;
   const high = new Set<string>();

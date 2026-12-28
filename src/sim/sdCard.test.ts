@@ -7,6 +7,7 @@ function setUp(memory?: Sectors) {
   const card = createSdCard({
     isPowered: () => power.isOn,
     isLow: () => false,
+    isGrounded: () => true,
     setting: () => 0,
     drive: () => {},
     memory,

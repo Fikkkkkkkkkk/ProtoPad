@@ -1,5 +1,6 @@
-import type { Board } from './board';
+import type { Board, PinSignals } from './board';
 import { createColorScreen } from './colorScreen';
+import { createDialer } from './dialer';
 import { createI2cLcd, createLcd, createOled, LCD_2004 } from './displays';
 import { createEncoder } from './encoder';
 import type { Sectors } from './fat';
@@ -13,6 +14,7 @@ import { createSdCard } from './sdCard';
 import { createDht, createSonar } from './sensors';
 import { createSpiWires } from './spiWires';
 import { createStepper } from './stepper';
+import { createMicrophone, createPulseSensor } from './waves';
 import { createWeightSensor } from './weight';
 
 /** What a device pin is connected to: a pin that the program controls, by name, or a fixed level. */
@@ -36,7 +38,11 @@ export type DeviceKind =
   | 'irReceiver'
   | 'hx711'
   | 'ili9341'
-  | 'sdCard';
+  | 'sdCard'
+  | 'smallMicrophone'
+  | 'bigMicrophone'
+  | 'pulseSensor'
+  | 'dialer';
 
 /** What parts keep without power, by part id. */
 export type Memories = Record<string, Sectors>;
@@ -106,10 +112,12 @@ export interface DeviceIo {
   /** Whether the program holds a pin low. */
   isLow: IsHigh;
   isPowered: (plus: string, ground: string) => boolean;
+  /** Whether a pin is connected to ground, or to a pin that the program holds low. */
+  isGrounded: IsHigh;
   /** Something that the user has set, such as a temperature. */
   setting: (name: string) => number;
-  /** Puts a level on a pin, or lets go of it with null. */
-  drive: (pin: string, level: boolean | null) => void;
+  /** Puts a level on a pin, or lets go of it with null. A number is a share of the part's own supply voltage. */
+  drive: (pin: string, level: boolean | number | null) => void;
   /** What it kept from an earlier program, if anything. */
   memory: Sectors | undefined;
   /** See `Board`. */
@@ -181,7 +189,7 @@ export function createDevices(
     wiring: DeviceWiring;
     device: Device;
     /** What it puts on its pins. */
-    driven: Map<string, boolean>;
+    driven: Map<string, boolean | number>;
     /** Follows the wires of an I2C part. */
     listen: (() => void) | null;
     /** Follows the wires of an SPI part. */
@@ -204,14 +212,18 @@ export function createDevices(
 
   /** Tells the board about every pin that a sensor drives. */
   const sendSignals = () => {
-    const signals: Record<string, boolean> = {};
+    const signals: PinSignals = {};
     for (const { wiring, device, driven } of devices.values()) {
       if (driven.size === 0) continue;
       const isOn = device.isPassive || (device.i2c?.isOn() ?? isPowered(wiring)('VCC', 'GND'));
       if (!isOn) continue;
+      const supply = Number(wiring.pins.VCC ?? 1);
       for (const [pin, level] of driven) {
         const source = wiring.pins[pin];
-        if (typeof source === 'string') signals[source] = level;
+        if (typeof source !== 'string') continue;
+        // A program can also supply a part from one of its pins, which are always at the full voltage.
+        const share = Number.isNaN(supply) ? 1 : supply;
+        signals[source] = typeof level === 'number' ? level * share : level;
       }
     }
     board.setSignals(signals);
@@ -233,6 +245,10 @@ export function createDevices(
         return typeof source === 'string' && board.isLow(source);
       },
       isPowered: (plus, ground) => isPowered(wiring())(plus, ground),
+      isGrounded: (pin) => {
+        const source = wiring().pins[pin];
+        return typeof source === 'string' ? board.isLow(source) : source === 0;
+      },
       setting: (name) => wiring().settings?.[name] ?? 0,
       drive: (pin, level) => {
         if (level === null) driven.delete(pin);
@@ -371,6 +387,10 @@ const CREATE: Record<DeviceKind, (io: DeviceIo) => Device> = {
   hx711: createWeightSensor,
   ili9341: createColorScreen,
   sdCard: createSdCard,
+  smallMicrophone: createMicrophone(1),
+  bigMicrophone: createMicrophone(2),
+  pulseSensor: createPulseSensor,
+  dialer: createDialer,
 };
 
 /** Pulse lengths in microseconds at 0 and 180 degrees, as Arduino's Servo library sends them. */

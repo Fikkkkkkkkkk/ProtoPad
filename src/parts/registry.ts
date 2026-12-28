@@ -30,6 +30,8 @@ export interface Setting {
   max: number;
   step: number;
   initial: number;
+  /** Name of a button that sets the highest value for as long as the user holds it. */
+  burst?: string;
 }
 
 export const CATEGORIES = [
@@ -290,6 +292,25 @@ const yesOrNo = (name: string, label: string): Setting => ({
   initial: 0,
 });
 
+/** How loud a sound is when a sound sensor's digital output goes high. */
+const LOUD = 50;
+
+const soundSensor = (label: string, tag: string, sensitivity: number) => ({
+  label,
+  category: 'Sensors' as const,
+  tag,
+  power: VCC_GND,
+  settings: [
+    {
+      ...{ name: 'loudness', label: 'Loudness', unit: '%', min: 0, max: 100, step: 1, initial: 0 },
+      burst: 'Clap',
+    },
+  ],
+  contacts: ({ loudness = 0 }: PartState): [string, string][] => [
+    ['DOUT', loudness * sensitivity > LOUD ? 'VCC' : 'GND'],
+  ],
+});
+
 const colorsOf = (device?: DeviceState) => (device?.kind === 'pixels' ? device.colors : []);
 const toRgb = (color: number) => ({
   r: (color >> 16) / 255,
@@ -526,6 +547,24 @@ const DEFINITIONS = {
       },
     },
   },
+  dialer: {
+    label: 'Telephone dial',
+    category: 'Controls',
+    tag: 'wokwi-rotary-dialer',
+    device: { kind: 'dialer', pins: ['GND', 'DIAL', 'PULSE'] },
+    controls: {
+      // It turns to the stop, goes back, and arrives.
+      events: ['dial-start', 'dial', 'dial-end'],
+      read: (_, event) => {
+        const digit = event instanceof CustomEvent ? Number(event.detail.digit) : 0;
+        return {
+          turned: Number(event.type !== 'dial-end'),
+          returning: event.type === 'dial' ? digit || 10 : 0,
+        };
+      },
+    },
+    grip: { area: '.text text' },
+  },
   irRemote: {
     label: 'Infrared remote',
     category: 'Controls',
@@ -653,6 +692,40 @@ const DEFINITIONS = {
     power: VCC_GND,
     settings: [yesOrNo('presence', 'Someone moves')],
     contacts: ({ presence }) => [['OUT', presence ? 'VCC' : 'GND']],
+  },
+  soundSensor: {
+    ...soundSensor('Sound sensor', 'wokwi-small-sound-sensor', 1),
+    device: { kind: 'smallMicrophone', pins: ['VCC', 'GND', 'AOUT'] },
+    visual: (level) => ({
+      ledPower: isPowered(level),
+      ledSignal: isPowered(level) && level('DOUT') === level('VCC'),
+    }),
+  },
+  bigSoundSensor: {
+    ...soundSensor('Sensitive sound sensor', 'wokwi-big-sound-sensor', 2),
+    device: { kind: 'bigMicrophone', pins: ['VCC', 'GND', 'AOUT'] },
+    visual: (level) => ({
+      led1: isPowered(level) && level('DOUT') === level('VCC'),
+      led2: isPowered(level),
+    }),
+  },
+  pulseSensor: {
+    label: 'Heartbeat sensor',
+    category: 'Sensors',
+    tag: 'wokwi-heart-beat-sensor',
+    power: VCC_GND,
+    settings: [
+      {
+        name: 'rate',
+        label: 'Heart rate',
+        unit: 'bpm',
+        min: 40,
+        max: 200,
+        step: 1,
+        initial: 75,
+      },
+    ],
+    device: { kind: 'pulseSensor', pins: ['VCC', 'GND', 'OUT'] },
   },
   tiltSwitch: {
     label: 'Tilt switch',

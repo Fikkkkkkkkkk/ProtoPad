@@ -258,7 +258,7 @@ export async function preparePi(files: PiFiles): Promise<(program: string) => Bo
           signals = new Map();
           for (const gpio of PI_GPIOS) {
             const level = levels[piPin(gpio)];
-            if (level !== undefined) signals.set(gpio, level);
+            if (level !== undefined) signals.set(gpio, Number(level) >= 0.5);
           }
         });
       },

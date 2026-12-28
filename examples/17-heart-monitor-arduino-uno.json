@@ -1,0 +1,226 @@
+{
+  "version": 4,
+  "name": "Heart monitor with a display: Arduino Uno",
+  "parts": [
+    {
+      "id": "board",
+      "type": "uno",
+      "x": 0,
+      "y": 200
+    },
+    {
+      "id": "sensor",
+      "type": "pulseSensor",
+      "x": -160,
+      "y": 230
+    },
+    {
+      "id": "display",
+      "type": "oled",
+      "x": 380,
+      "y": 230
+    }
+  ],
+  "wires": [
+    {
+      "id": "sensor:OUT board:A0",
+      "from": {
+        "partId": "sensor",
+        "pin": "OUT"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "A0"
+      },
+      "points": [
+        {
+          "x": -40,
+          "y": 269
+        },
+        {
+          "x": -40,
+          "y": 420
+        },
+        {
+          "x": 230,
+          "y": 420
+        }
+      ],
+      "color": "green"
+    },
+    {
+      "id": "sensor:GND board:GND.2",
+      "from": {
+        "partId": "sensor",
+        "pin": "GND"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "GND.2"
+      },
+      "points": [
+        {
+          "x": -50,
+          "y": 249
+        },
+        {
+          "x": -50,
+          "y": 430
+        },
+        {
+          "x": 190,
+          "y": 430
+        }
+      ],
+      "color": "black"
+    },
+    {
+      "id": "sensor:VCC board:5V",
+      "from": {
+        "partId": "sensor",
+        "pin": "VCC"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "5V"
+      },
+      "points": [
+        {
+          "x": -60,
+          "y": 259
+        },
+        {
+          "x": -60,
+          "y": 440
+        },
+        {
+          "x": 180,
+          "y": 440
+        }
+      ],
+      "color": "red"
+    },
+    {
+      "id": "display:DATA board:A4",
+      "from": {
+        "partId": "display",
+        "pin": "DATA"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "A4"
+      },
+      "points": [
+        {
+          "x": 418,
+          "y": 210
+        },
+        {
+          "x": 350,
+          "y": 210
+        },
+        {
+          "x": 350,
+          "y": 430
+        },
+        {
+          "x": 270,
+          "y": 430
+        }
+      ],
+      "color": "yellow"
+    },
+    {
+      "id": "display:CLK board:A5",
+      "from": {
+        "partId": "display",
+        "pin": "CLK"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "A5"
+      },
+      "points": [
+        {
+          "x": 427.4,
+          "y": 200
+        },
+        {
+          "x": 340,
+          "y": 200
+        },
+        {
+          "x": 340,
+          "y": 420
+        },
+        {
+          "x": 280,
+          "y": 420
+        }
+      ],
+      "color": "blue"
+    },
+    {
+      "id": "display:VIN board:5V",
+      "from": {
+        "partId": "display",
+        "pin": "VIN"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "5V"
+      },
+      "points": [
+        {
+          "x": 477.4,
+          "y": 190
+        },
+        {
+          "x": 360,
+          "y": 190
+        },
+        {
+          "x": 360,
+          "y": 440
+        },
+        {
+          "x": 180,
+          "y": 440
+        }
+      ],
+      "color": "red"
+    },
+    {
+      "id": "display:GND board:GND.2",
+      "from": {
+        "partId": "display",
+        "pin": "GND"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "GND.2"
+      },
+      "points": [
+        {
+          "x": 487.8,
+          "y": 180
+        },
+        {
+          "x": 370,
+          "y": 180
+        },
+        {
+          "x": 370,
+          "y": 450
+        },
+        {
+          "x": 190,
+          "y": 450
+        }
+      ],
+      "color": "black"
+    }
+  ],
+  "sketch": "// Draws the heartbeat and counts it. Click the sensor to change the heart rate.\n#include <Adafruit_GFX.h>\n#include <Adafruit_SSD1306.h>\n#include <Wire.h>\n\nconst byte SENSOR = A0;\nconst byte WIDTH = 128;\n// The sensor rests at about 400, and goes above 800 with every beat.\nconst int BEAT = 650;\nconst int CALM = 550;\n\nAdafruit_SSD1306 display(WIDTH, 64, &Wire, -1);\nbyte x = 0;\nbyte lastY = 63;\nbool isBeating = false;\nunsigned long lastBeat = 0;\nfloat interval = 0;\n\nvoid showRate() {\n  display.fillRect(0, 0, WIDTH, 16, SSD1306_BLACK);\n  display.setCursor(0, 0);\n  display.print(60000 / interval, 0);\n  display.print(\" bpm\");\n}\n\nvoid setup() {\n  Serial.begin(9600);\n  if (!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) {\n    Serial.println(\"The display cannot start.\");\n  }\n  display.setTextColor(SSD1306_WHITE);\n  display.setTextSize(2);\n  display.clearDisplay();\n}\n\nvoid loop() {\n  int value = analogRead(SENSOR);\n\n  if (!isBeating && value > BEAT) {\n    isBeating = true;\n    unsigned long now = millis();\n    if (lastBeat > 0) {\n      float latest = now - lastBeat;\n      // The average of several beats is steadier.\n      interval = interval == 0 ? latest : interval * 0.75 + latest * 0.25;\n      showRate();\n      Serial.println(60000 / interval, 0);\n    }\n    lastBeat = now;\n  } else if (isBeating && value < CALM) {\n    isBeating = false;\n  }\n\n  // Clears the column that comes next, and draws a line from the last point.\n  byte y = map(value, 300, 900, 63, 20);\n  display.drawFastVLine(x, 18, 46, SSD1306_BLACK);\n  display.drawFastVLine((x + 1) % WIDTH, 18, 46, SSD1306_BLACK);\n  display.drawFastVLine(x, min(y, lastY), abs(y - lastY) + 1, SSD1306_WHITE);\n  display.display();\n  lastY = y;\n  x = (x + 1) % WIDTH;\n}\n",
+  "python": ""
+}

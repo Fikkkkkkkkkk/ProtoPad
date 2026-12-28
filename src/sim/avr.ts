@@ -11,7 +11,7 @@ import {
   PinState,
 } from 'avr8js';
 import { type AvrBoard, MEGA, NANO, UNO } from './avrChips';
-import type { Board, I2cBus, PinInputs, PinLevels, SpiTransfer } from './board';
+import type { Board, I2cBus, PinInputs, PinLevels, PinSignals, SpiTransfer } from './board';
 import { parseHex } from './hex';
 import { createMeter } from './meter';
 
@@ -53,6 +53,15 @@ function createAvr(chip: AvrBoard, hex: string): Board {
       ),
     writeByte: (byte) => afterByte(() => twi.completeWrite(i2c?.write(byte) ?? false)),
     readByte: () => afterByte(() => twi.completeRead(i2c?.read() ?? 0xff)),
+  };
+
+  /** Some pins can only measure, and belong to no port. */
+  let analogInputs: PinInputs = {};
+  let analogSignals: PinSignals = {};
+  const applyAnalogOnly = () => {
+    for (const [name, channel] of Object.entries(chip.analogOnly)) {
+      setAnalog(channel, Number(analogSignals[name] ?? analogInputs[name] ?? 0));
+    }
   };
 
   let transfer: SpiTransfer | null = null;
@@ -111,14 +120,15 @@ function createAvr(chip: AvrBoard, hex: string): Board {
     },
     setInputs: (inputs) => {
       for (const port of ports) port.setInputs(inputs);
-      for (const [name, channel] of Object.entries(chip.analogOnly)) {
-        setAnalog(channel, inputs[name] ?? 0);
-      }
+      analogInputs = inputs;
+      applyAnalogOnly();
     },
     isHigh: (pin) => ports.some((port) => port.isHigh(pin)),
     isLow: (pin) => ports.some((port) => port.isLow(pin)),
     setSignals: (signals) => {
       for (const port of ports) port.setSignals(signals);
+      analogSignals = signals;
+      applyAnalogOnly();
     },
     setI2c: (bus) => {
       i2c = bus;
@@ -165,7 +175,7 @@ function createPort(
 
   // avr8js has no pull-up resistors: a pin that nothing drives must read high if its pull-up is on.
   let inputs: PinInputs = {};
-  let signals: Record<string, boolean> = {};
+  let signals: PinSignals = {};
   let pullUps = 0;
   const applyInputs = () => {
     names.forEach((name, bit) => {
@@ -203,7 +213,7 @@ function createPort(
       inputs = next;
       applyInputs();
     },
-    setSignals: (next: Record<string, boolean>) => {
+    setSignals: (next: PinSignals) => {
       signals = next;
       applyInputs();
     },

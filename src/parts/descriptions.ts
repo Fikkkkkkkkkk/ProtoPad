@@ -135,6 +135,22 @@ export const DESCRIPTIONS: Record<PartType, Description> = {
     about: 'Notices people who move nearby.',
     tip: 'Select it to set whether someone is there. OUT goes high while it notices them.',
   },
+  soundSensor: {
+    about: 'Hears how loud it is around it.',
+    tip: 'Select it to make a sound. DOUT goes high when it is loud. AOUT swings around the middle, further for louder sounds.',
+  },
+  bigSoundSensor: {
+    about: 'Hears quiet sounds as well, with its larger microphone.',
+    tip: 'Works like the other sound sensor, but reacts at half the loudness.',
+  },
+  pulseSensor: {
+    about: 'Feels the heartbeat in a finger by shining light through it.',
+    tip: 'Read OUT with analogRead: it rises for a moment with each beat. Select it to set the heart rate.',
+  },
+  dialer: {
+    about: 'The dial of an old telephone, which counts out a number in pulses.',
+    tip: 'Use INPUT_PULLUP. DIAL is low while it turns. PULSE goes high once for 1, and ten times for 0.',
+  },
   tiltSwitch: {
     about: 'Tells whether it is tilted.',
     tip: 'Select it to tilt it, and read OUT with digitalRead.',

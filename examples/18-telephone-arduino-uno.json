@@ -1,0 +1,70 @@
+{
+  "version": 4,
+  "name": "Telephone dial: Arduino Uno",
+  "parts": [
+    {
+      "id": "board",
+      "type": "uno",
+      "x": 0,
+      "y": 200
+    },
+    {
+      "id": "dial",
+      "type": "dialer",
+      "x": 100,
+      "y": -150
+    }
+  ],
+  "wires": [
+    {
+      "id": "dial:PULSE board:3",
+      "from": {
+        "partId": "dial",
+        "pin": "PULSE"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "3"
+      },
+      "points": [],
+      "color": "green"
+    },
+    {
+      "id": "dial:DIAL board:4",
+      "from": {
+        "partId": "dial",
+        "pin": "DIAL"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "4"
+      },
+      "points": [],
+      "color": "yellow"
+    },
+    {
+      "id": "dial:GND board:GND.1",
+      "from": {
+        "partId": "dial",
+        "pin": "GND"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "GND.1"
+      },
+      "points": [
+        {
+          "x": 227,
+          "y": 180
+        },
+        {
+          "x": 130,
+          "y": 180
+        }
+      ],
+      "color": "black"
+    }
+  ],
+  "sketch": "// Click numbers on the dial. After a pause, the sketch \"calls\" what you dialled.\nconst byte PULSE = 3;\nconst byte DIAL = 4;\nconst unsigned long PAUSE = 3000;\n\nString number = \"\";\nunsigned long lastDigit = 0;\n\n// Counts how often the dial opens its contact while it goes back. Ten times is a 0.\nbyte countPulses() {\n  byte pulses = 0;\n  bool wasOpen = false;\n  while (digitalRead(DIAL) == LOW) {\n    bool isOpen = digitalRead(PULSE) == HIGH;\n    if (isOpen && !wasOpen) pulses++;\n    wasOpen = isOpen;\n    // Real contacts bounce, so do not look too often.\n    delay(10);\n  }\n  return pulses;\n}\n\nvoid setup() {\n  Serial.begin(9600);\n  pinMode(PULSE, INPUT_PULLUP);\n  pinMode(DIAL, INPUT_PULLUP);\n  Serial.println(\"Dial a number\");\n}\n\nvoid loop() {\n  if (digitalRead(DIAL) == LOW) {\n    byte pulses = countPulses();\n    if (pulses == 0) return;\n    number += pulses % 10;\n    Serial.println(number);\n    lastDigit = millis();\n  }\n  if (number != \"\" && millis() - lastDigit > PAUSE) {\n    Serial.print(\"Calling \");\n    Serial.println(number);\n    number = \"\";\n  }\n}\n",
+  "python": ""
+}

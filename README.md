@@ -56,6 +56,14 @@ real parts, such as `Servo`, `Adafruit_NeoPixel` or `IRremote`, work here too.
     <td>The keypad lock from the examples, opened with the right code</td>
     <td>A data logger. Click the memory card to read its files</td>
   </tr>
+  <tr>
+    <td><img src="docs/images/heart.png" alt="A heartbeat sensor on an Arduino Uno. A display draws the beats and shows 75 bpm"></td>
+    <td><img src="docs/images/telephone.png" alt="A telephone dial on an Arduino Uno"></td>
+  </tr>
+  <tr>
+    <td>A heart monitor. Set the heart rate with a slider</td>
+    <td>An old telephone dial. Click a number to dial it</td>
+  </tr>
 </table>
 
 ## Boards
@@ -70,13 +78,13 @@ real parts, such as `Servo`, `Adafruit_NeoPixel` or `IRremote`, work here too.
 
 ## Parts
 
-| Kind     | Parts                                                                                                                                                                           |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Lights   | LEDs in five colours, RGB LED, 7-segment digit, LED bar, and WS2812 colour lights: single, strip, ring and matrix                                                               |
-| Controls | Buttons, slide switch, DIP switch, rotary knob, keypad, infrared remote, potentiometers, joystick                                                                               |
-| Sensors  | Light, temperature (NTC), temperature and humidity (DHT22), gas, flame, presence, tilt, distance (HC-SR04), infrared receiver, weight (HX711), motion (MPU6050), clock (DS1307) |
-| Outputs  | Servo, stepper motor, relay, buzzer, LCD 16×2 and 20×4, OLED display, colour screen (ILI9341), microSD card                                                                     |
-| Others   | Breadboard, resistors of any value                                                                                                                                              |
+| Kind     | Parts                                                                                                                                                                                                         |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lights   | LEDs in five colours, RGB LED, 7-segment digit, LED bar, and WS2812 colour lights: single, strip, ring and matrix                                                                                             |
+| Controls | Buttons, slide switch, DIP switch, rotary knob, keypad, infrared remote, telephone dial, potentiometers, joystick                                                                                             |
+| Sensors  | Light, temperature (NTC), temperature and humidity (DHT22), gas, flame, presence, tilt, sound (two sizes), heartbeat, distance (HC-SR04), infrared receiver, weight (HX711), motion (MPU6050), clock (DS1307) |
+| Outputs  | Servo, stepper motor, relay, buzzer, LCD 16×2 and 20×4, OLED display, colour screen (ILI9341), microSD card                                                                                                   |
+| Others   | Breadboard, resistors of any value                                                                                                                                                                            |
 
 **What it is not:** ProtoPad simulates logic levels, timing and simple voltages. Of current it knows only
 how much an LED roughly gets. It does not notice when a motor needs more power than a pin can give, and its warnings about wiring do not cover every mistake.
@@ -124,7 +132,7 @@ writes it to a file ending in `.protopad.json` among your downloads, and **Open*
 **Open** or an example replaces a project with changes that are in no file, ProtoPad asks. **Examples** has a blinking
 LED for four of the boards, a button that controls an LED, four circuits with sensors, one of them with a
 display, a ring of colour lights with a knob, a kitchen scale with a remote and a colour screen, a servo with a knob, a
-keypad lock, a reaction game and a data logger with a memory card. To change what a sensor measures, click it and move its slider.
+keypad lock, a reaction game, a data logger with a memory card, a clap switch, a heart monitor and a telephone dial. To change what a sensor measures, click it and move its slider.
 
 ## Parts with I2C
 

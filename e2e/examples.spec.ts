@@ -76,3 +76,46 @@ test('the reaction game measures a press, and notices one that is too early', as
   await press();
   await expect(serial(page)).toContainText(/\d+ ms, best \d+ ms/);
 });
+
+test('a clap switches the light, and the slider goes back to its value', async ({ page }) => {
+  await run(page, 'Clap switch: Arduino Uno');
+  await page.getByText(/Running at/).waitFor(COMPILE);
+  await page.getByTestId('sensor').click({ position: { x: 100, y: 25 } });
+  const loudness = page.getByRole('slider', { name: 'Loudness' });
+  await loudness.fill('20');
+  const clap = page.getByRole('button', { name: 'Clap' });
+  await clap.click({ delay: 150 });
+  await expect(serial(page)).toHaveText('On');
+  await expect.poll(() => isLit(page, 'led')).toBe(true);
+  await expect(loudness).toHaveValue('20');
+  await page.waitForTimeout(400);
+  await clap.click({ delay: 150 });
+  await expect(serial(page)).toHaveText(/On\s+Off/);
+});
+
+test('the heart monitor counts the beats that the user sets', async ({ page }) => {
+  await run(page, 'Heart monitor with a display: Arduino Uno');
+  const rate = async () => Number((await serial(page).innerText()).trim().split('\n').at(-1));
+  await expect(serial(page)).toContainText(/\d+\n\d+/, COMPILE);
+  expect(Math.abs((await rate()) - 75)).toBeLessThan(6);
+  await page.getByTestId('sensor').click({ position: { x: 20, y: 30 } });
+  await page.getByRole('slider', { name: 'Heart rate' }).fill('120');
+  await expect
+    .poll(async () => Math.abs((await rate()) - 120), { timeout: 15_000 })
+    .toBeLessThan(6);
+});
+
+test('the telephone dial gives the numbers that are clicked', async ({ page }) => {
+  await run(page, 'Telephone dial: Arduino Uno');
+  await expect(serial(page)).toContainText('Dial a number', COMPILE);
+  const dial = page.locator('main wokwi-rotary-dialer');
+  for (const [digit, number] of [
+    ['2', '2'],
+    ['0', '20'],
+  ] as const) {
+    await dial.getByText(digit, { exact: true }).click();
+    await expect(serial(page)).toContainText(new RegExp(`^${number}$`, 'm'), { timeout: 15_000 });
+    await page.waitForTimeout(300);
+  }
+  await expect(serial(page)).toContainText('Calling 20', { timeout: 15_000 });
+});

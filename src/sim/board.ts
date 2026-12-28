@@ -8,6 +8,9 @@ export type PinLevels = Record<string, number>;
 /** What the circuit applies to input pins, where 1 is the board's supply voltage. Pins that nothing drives are left out. */
 export type PinInputs = Record<string, number>;
 
+/** What parts put on pins themselves: high, low, or a share of the board's supply voltage. */
+export type PinSignals = Record<string, boolean | number>;
+
 /** How a program ended by itself. Without a message, there was no error. */
 export interface ProgramEnd {
   message: string | null;
@@ -64,7 +67,7 @@ export interface Board {
   /** Whether the program drives a pin low at this moment. */
   isLow: (pin: string) => boolean;
   /** Replaces what sensors apply to input pins, which goes before `setInputs`. */
-  setSignals: (signals: Record<string, boolean>) => void;
+  setSignals: (signals: PinSignals) => void;
   /**
    * How much longer than on a real board it takes to turn a pin around, in microseconds. Sensors that
    * answer on the same pin wait for this.

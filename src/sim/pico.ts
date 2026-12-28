@@ -1,5 +1,5 @@
 import { GPIOPinState, I2CMode, Simulator, USBCDC } from 'rp2040js';
-import type { Board, I2cBus, PinInputs, PinLevels, SpiTransfer } from './board';
+import type { Board, I2cBus, PinInputs, PinLevels, PinSignals, SpiTransfer } from './board';
 import { BOOTROM, callBootrom } from './bootrom';
 import { createMeter } from './meter';
 import { NANO_RP2040_GPIOS, PICO_GPIOS, picoPin } from './pins';
@@ -121,7 +121,7 @@ function createRp2040(names: Map<number, string>, program: string): Board {
 
   const listeners: (() => void)[] = [];
   let inputs: PinInputs = {};
-  let signals: Record<string, boolean> = {};
+  let signals: PinSignals = {};
   const pins = [...names].flatMap(([index, name]) => {
     const gpio = mcu.gpio[index];
     if (!gpio) return [];
