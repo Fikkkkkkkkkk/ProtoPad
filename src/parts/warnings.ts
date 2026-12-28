@@ -1,6 +1,12 @@
 import { connect, type Pin } from '../sim/netlist';
 import type { Circuit } from '../store/circuit';
-import { type Controls, connectionsOf, operateParts, type RunningBoard } from './electrical';
+import {
+  type Controls,
+  connectionsOf,
+  drivenByParts,
+  operateParts,
+  type RunningBoard,
+} from './electrical';
 import { LED_VOLTS } from './multimeter';
 import { formatOhms } from './ohms';
 import { boardOf, partDef } from './registry';
@@ -32,7 +38,8 @@ export function findWarnings(
   if (!board) return [];
   const { board: programmable, supplies = {} } = partDef(board.type);
   const current = running ?? { id: board.id, levels: {} };
-  const joined = connectionsOf(circuit, operateParts(circuit, current, controls));
+  const states = operateParts(circuit, current, controls);
+  const joined = connectionsOf(circuit, states);
   const typeOf = new Map(circuit.parts.map(({ id, type }) => [id, type]));
   const defOf = ({ partId }: Pin) => {
     const type = typeOf.get(partId);
@@ -95,6 +102,17 @@ export function findWarnings(
         partId: board.id,
         problem: `Pin ${output} is an output, but is connected straight to ${first[0]}`,
         advice: 'A real pin can burn out this way. Move the wire, or make the pin an input.',
+      });
+    }
+  }
+  for (const { at, level } of drivenByParts(circuit.parts, states)) {
+    const other = [...(supplied.get(netOf(at)) ?? [])].find(([, fixed]) => fixed !== level);
+    if (other) {
+      shorts.push({
+        partId: at.partId,
+        problem: `${at.pin} of the ${defOf(at)?.label ?? 'part'} is connected straight to ${other[0]}`,
+        advice:
+          'This is a short circuit. Take the wire away, or turn the diode between them around.',
       });
     }
   }

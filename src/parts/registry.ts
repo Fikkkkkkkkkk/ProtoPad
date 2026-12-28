@@ -114,6 +114,8 @@ export interface PartDef {
   };
   /** What the levels at its pins do to its state, such as closing the contacts of a relay. */
   reacts?: (level: (pin: string) => Level) => PartState;
+  /** Pins of a diode, which `reacts` to the levels that they would have without it. */
+  oneWay?: [anode: string, cathode: string];
   /** Levels that it puts on its own pins, depending on its state. */
   drives?: (state: PartState) => Record<string, number>;
   /** Outputs that repeat what is at an input at once, so that parts behind them get exact signals. */
@@ -986,6 +988,16 @@ const DEFINITIONS = {
       problem: 'has no resistor at its base',
       advice: 'Put 1 kΩ between the pin and B. Without it, a real pin or transistor can burn out.',
     },
+  },
+  diode: {
+    ...component('rectifier-diode'),
+    oneWay: ['A', 'C'],
+    reacts: (level) => {
+      const [anode, cathode] = [level('A'), level('C')];
+      const conducts = anode === null ? cathode === 0 : cathode === null || anode > cathode;
+      return { on: Number(conducts) };
+    },
+    contacts: ({ on }) => (on ? [['A', 'C']] : []),
   },
   motorDriver: {
     ...component('motor-driver-l293d'),

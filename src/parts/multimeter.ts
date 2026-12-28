@@ -12,7 +12,9 @@ import { partDef } from './registry';
 
 /** What an LED takes for itself. A real one takes 1.8 to 3 V, depending on its colour. */
 export const LED_VOLTS = 2;
-/** Resistance of an LED beyond that. */
+/** What a silicon diode takes. */
+const DIODE_VOLTS = 0.7;
+/** Resistance of either beyond that. */
 const LED_OHMS = 1;
 /** What an LED lets through while it is dark, in siemens. It divides the voltage of several in a row. */
 const LEAK = 1e-9;
@@ -31,26 +33,25 @@ interface Network {
   /** Nets with a fixed voltage. */
   driven: Map<string, number>;
   resistors: { ends: [string, string]; ohms: number }[];
-  lights: [anode: string, cathode: string][];
+  /** LEDs and other diodes, with the voltage they take. */
+  diodes: { ends: [anode: string, cathode: string]; drop: number }[];
 }
 
 /** Finds the voltage at every net that something gives one. */
-function solveNetwork({ driven, resistors, lights }: Network): Map<string, number> {
-  const all = new Set([...resistors.flatMap((r) => r.ends), ...lights.flat()]);
+function solveNetwork({ driven, resistors, diodes }: Network): Map<string, number> {
+  const all = new Set([...resistors.flatMap((r) => r.ends), ...diodes.flatMap((d) => d.ends)]);
   const unknown = [...all].filter((net) => !driven.has(net));
   const indexOf = new Map(unknown.map((net, i) => [net, i]));
   const size = unknown.length;
 
-  let lit = lights.map(() => false);
+  let lit = diodes.map(() => false);
   let volts = driven;
   let joints: { ends: [string, string]; conductance: number; drop: number }[] = [];
   for (let round = 0; round < MOST_ROUNDS; round++) {
     joints = [
       ...resistors.map(({ ends, ohms }) => ({ ends, conductance: 1 / ohms, drop: 0 })),
-      ...lights.map((ends, i) =>
-        lit[i]
-          ? { ends, conductance: 1 / LED_OHMS, drop: LED_VOLTS }
-          : { ends, conductance: LEAK, drop: 0 },
+      ...diodes.map(({ ends, drop }, i) =>
+        lit[i] ? { ends, conductance: 1 / LED_OHMS, drop } : { ends, conductance: LEAK, drop: 0 },
       ),
     ];
     // The currents into each net add up to zero.
@@ -75,8 +76,9 @@ function solveNetwork({ driven, resistors, lights }: Network): Map<string, numbe
     const solved = eliminate(rows);
     volts = new Map([...driven, ...unknown.map((net, i) => [net, solved[i]?.[0] ?? 0] as const)]);
 
-    const next = lights.map(
-      ([anode, cathode]) => (volts.get(anode) ?? 0) - (volts.get(cathode) ?? 0) > LED_VOLTS,
+    const next = diodes.map(
+      ({ ends: [anode, cathode], drop }) =>
+        (volts.get(anode) ?? 0) - (volts.get(cathode) ?? 0) > drop,
     );
     const isSettled = next.every((isLit, i) => isLit === lit[i]);
     lit = next;
@@ -125,19 +127,32 @@ export function measure(
   const full = programmable?.volts ?? 3.3;
 
   const states = operateParts(circuit, running, controls);
-  const joined = connectionsOf(circuit, states);
+  // Diodes are solved with their voltage here, and not as contacts.
+  const isDiode = new Set(circuit.parts.filter((p) => partDef(p.type).oneWay).map((p) => p.id));
+  const joined = connectionsOf(
+    circuit,
+    Object.fromEntries(Object.entries(states).filter(([id]) => !isDiode.has(id))),
+  );
   const { netOf } = connect(joined.wires, []);
   const netAt = (pin: string) => netOf({ partId: board.id, pin });
   const network = {
     resistors: [...joined.resistors, ...dividerResistors(joined.dividers)].map(
       ({ ends: [a, b], ohms }) => ({ ends: [netOf(a), netOf(b)] as [string, string], ohms }),
     ),
-    lights: circuit.parts.flatMap(({ id, type }) =>
-      (partDef(type).lights ?? []).map(([anode, cathode]): [string, string] => [
-        netOf({ partId: id, pin: anode }),
-        netOf({ partId: id, pin: cathode }),
-      ]),
-    ),
+    diodes: circuit.parts.flatMap(({ id, type }) => {
+      const { lights = [], oneWay } = partDef(type);
+      const diode = ([anode, cathode]: [string, string], drop: number) => ({
+        ends: [netOf({ partId: id, pin: anode }), netOf({ partId: id, pin: cathode })] as [
+          string,
+          string,
+        ],
+        drop,
+      });
+      return [
+        ...lights.map((ends) => diode(ends, LED_VOLTS)),
+        ...(oneWay ? [diode(oneWay, DIODE_VOLTS)] : []),
+      ];
+    }),
   };
 
   const fixed = Object.entries(supplies).map(([pin, level]) => ({

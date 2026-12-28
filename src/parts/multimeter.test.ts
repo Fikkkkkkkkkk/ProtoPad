@@ -140,3 +140,17 @@ test.each(EXAMPLES.map((e) => [e.name, e] as const))('%s has no short circuit', 
   const result = measure(example, { id: board.id, levels: {} }, {}, sources, supply, ground);
   expect(result).toHaveProperty('volts');
 });
+
+test('a diode takes 0.7 V, and blocks the other way', () => {
+  const parts = ['uno', 'diode', 'resistor 1000'];
+  const right = meterOf({
+    parts,
+    wires: ['uno:5V diode:A', 'diode:C resistor:1', 'resistor:2 uno:GND.1'],
+  });
+  expect(right('diode:A diode:C')).toBeCloseTo(0.7, 1);
+  const wrong = meterOf({
+    parts,
+    wires: ['uno:5V diode:C', 'diode:A resistor:1', 'resistor:2 uno:GND.1'],
+  });
+  expect(wrong('resistor:1 uno:GND.1')).toBeCloseTo(0, 1);
+});

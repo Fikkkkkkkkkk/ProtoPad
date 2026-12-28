@@ -10,6 +10,7 @@ import transistorArt from '../../components/npn-transistor/visual.svg?raw';
 import raspberryPiArt from '../../components/raspberry-pi-4b/visual.svg?raw';
 import picoArt from '../../components/raspberry-pi-pico/visual.svg?raw';
 import raspberryPiZeroArt from '../../components/raspberry-pi-zero/visual.svg?raw';
+import diodeArt from '../../components/rectifier-diode/visual.svg?raw';
 import reedSwitchArt from '../../components/reed-switch/visual.svg?raw';
 import shiftRegisterArt from '../../components/shift-register-74hc595/visual.svg?raw';
 import soilSensorArt from '../../components/soil-moisture-sensor/visual.svg?raw';
@@ -19,6 +20,7 @@ import { COMPONENTS, type ComponentDefinition, type ComponentId, tagOf } from '.
 import { GRID } from './grid';
 
 const ART: Record<ComponentId, string> = {
+  'rectifier-diode': diodeArt,
   'dc-motor': dcMotorArt,
   'motor-driver-l293d': motorDriverArt,
   'npn-transistor': transistorArt,

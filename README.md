@@ -111,7 +111,7 @@ real parts, such as `Servo`, `Adafruit_NeoPixel` or `IRremote`, work here too.
 | Lights   | LEDs in five colours, RGB LED, 7-segment digit, LED bar, and WS2812 colour lights: single, strip, ring and matrix                                                                                                                                            |
 | Controls | Buttons, slide switch, DIP switch, rotary knob, keypad, infrared remote, telephone dial, potentiometers, joystick                                                                                                                                            |
 | Sensors  | Light, temperature (NTC and TMP36), soil moisture, magnet (reed switch), temperature and humidity (DHT22), gas, flame, presence, tilt, sound (two sizes), heartbeat, distance (HC-SR04), infrared receiver, weight (HX711), motion (MPU6050), clock (DS1307) |
-| Outputs  | Servo, stepper motor, DC motor, motor driver (L293D), transistor (NPN), relay, shift register (74HC595), buzzer, LCD 16×2 and 20×4, OLED display, colour screen (ILI9341), microSD card                                                                      |
+| Outputs  | Servo, stepper motor, DC motor, motor driver (L293D), transistor (NPN), diode, relay, shift register (74HC595), buzzer, LCD 16×2 and 20×4, OLED display, colour screen (ILI9341), microSD card                                                               |
 | Others   | Breadboard, resistors of any value                                                                                                                                                                                                                           |
 
 **What it is not:** ProtoPad simulates logic levels, timing and simple voltages. Of current it knows only
@@ -161,7 +161,7 @@ writes it to a file ending in `.protopad.json` among your downloads, and **Open*
 **Open** or an example replaces a project with changes that are in no file, ProtoPad asks. **Examples** has a blinking
 LED for four of the boards, a button that controls an LED, four circuits with sensors, one of them with a
 display, a ring of colour lights with a knob, a kitchen scale with a remote and a colour screen, a servo with a knob, a
-keypad lock, a reaction game, a data logger with a memory card, a clap switch, a heart monitor, a telephone dial, a graph of two sensors, a running light and a motor with a knob. To change what a sensor measures, click it and move its slider.
+keypad lock, a reaction game, a data logger with a memory card, a clap switch, a heart monitor, a telephone dial, a graph of two sensors, a running light, and a DC motor and a stepper motor with a knob. To change what a sensor measures, click it and move its slider.
 
 ## The multimeter
 
@@ -237,8 +237,8 @@ servo or digits that take turns.
 A real motor needs more current than a pin can give, so something has to switch it. The numbers under the motor show its
 speed and direction.
 
-- **Transistor**, for one direction: the motor goes between 5V and `C`, `E` to GND, and `B` to a pin through 1 kΩ. With
-  real parts, add a diode across the motor, which ProtoPad does not have.
+- **Transistor**, for one direction: the motor goes between 5V and `C`, `E` to GND, and `B` to a pin through 1 kΩ. A diode
+  across the motor protects a real transistor, with its stripe (`C`) at 5V. The wrong way round, it is a short circuit.
 - **L293D**, for both directions: the motor goes between `OUT1` and `OUT2`. `IN1` and `IN2` set the direction, and
   `analogWrite` at `EN1` the speed. Connect `VCC`, `VMOT` and a GND. It also drives a stepper motor.
 

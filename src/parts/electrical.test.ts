@@ -499,3 +499,45 @@ test('a stepper motor behind an L293D gets the signals of the pins', () => {
   const loop = [...wires.filter((w) => !w.startsWith('uno:8')), 'motorDriver:OUT1 motorDriver:IN1'];
   expect(pinsOf(loop)).toMatchObject({ 'A+': 0, 'A-': '7' });
 });
+
+test('a diode conducts one way only, also several in a row', () => {
+  const chain = (first: string, second: string) =>
+    brightness(
+      ['diode1', 'diode2', ...PARTS],
+      [
+        ...[`uno:8 diode1:${first}`, `diode1:${first === 'A' ? 'C' : 'A'} diode2:${second}`],
+        ...[
+          `diode2:${second === 'A' ? 'C' : 'A'} resistor:1`,
+          'resistor:2 led:A',
+          'led:C uno:GND.1',
+        ],
+      ],
+      { 8: 1 },
+    );
+  expect(chain('A', 'A')).toBe(1);
+  expect(chain('C', 'A')).toBe(0);
+  expect(chain('A', 'C')).toBe(0);
+});
+
+test('diodes join two signals without letting them touch', () => {
+  const wires = [
+    ...['uno:8 diode1:A', 'uno:7 diode2:A', 'diode1:C resistor:1', 'diode2:C resistor:1'],
+    ...['resistor:2 led:A', 'led:C uno:GND.1'],
+  ];
+  const either = (a: number, b: number) =>
+    brightness(['diode1', 'diode2', ...PARTS], wires, { 8: a, 7: b });
+  expect([either(0, 0), either(1, 0), either(0, 1), either(1, 1)]).toEqual([0, 1, 1, 1]);
+});
+
+test('a diode across a motor changes nothing, unless it is backwards', () => {
+  const wires = (anode: string, cathode: string) => [
+    ...['uno:5V dcMotor:1', 'dcMotor:2 transistor:C', 'transistor:E uno:GND.1'],
+    ...['uno:9 resistor:1', 'resistor:2 transistor:B'],
+    ...[`dcMotor:2 diode:${anode}`, `dcMotor:1 diode:${cathode}`],
+  ];
+  const parts = ['uno', 'dcMotor', 'transistor', 'resistor', 'diode'];
+  const right = circuit(parts, wires('A', 'C'));
+  expect([1, 0.25, 0].map((duty) => speedOf(right, { 9: duty }))).toEqual([1, 0.25, 0]);
+  const backwards = circuit(parts, wires('C', 'A'));
+  expect([1, 0.25, 0].map((duty) => speedOf(backwards, { 9: duty }))).toEqual([0, 0, 0]);
+});

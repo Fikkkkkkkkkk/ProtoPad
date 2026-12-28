@@ -1,0 +1,15 @@
+{
+  "name": "Diode",
+  "category": "Outputs",
+  "size": {
+    "width": 5,
+    "height": 2
+  },
+  "pins": [
+    { "name": "C", "type": "passive", "x": 0, "y": 1 },
+    { "name": "A", "type": "passive", "x": 5, "y": 1 }
+  ],
+  "electrical": {
+    "model": "module"
+  }
+}

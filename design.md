@@ -292,6 +292,9 @@ The keypad (`src/sim/keypad.ts`) is in the worker, because programs scan it with
   or puts levels on pins (`drives`).
 - With PWM at its base, a transistor puts the average on C: high for the time that it is off. A steady voltage in between
   counts as PWM too, and only circuits with E at GND work. A real solver for transistors would need current.
+- A diode is a contact that closes while its anode is higher than its cathode. `operateParts` compares the levels that
+  they would have without it (`oneWay`), as both are the same once it conducts. It takes no voltage for the program;
+  only the multimeter counts 0.7 V. With PWM on both sides it compares averages.
 - An L293D that is always on also passes the exact signals of its inputs on (`follows`), which stepper motors need.
 - The DC motor shows its speed as text and with a light that moves over its axle, as the drawing is from the side.
   Its voltage drop and starting voltage are not simulated.

@@ -1,0 +1,433 @@
+{
+  "version": 4,
+  "name": "Stepper motor with a knob: Arduino Uno",
+  "parts": [
+    {
+      "id": "board",
+      "type": "uno",
+      "x": 0,
+      "y": 300
+    },
+    {
+      "id": "driver",
+      "type": "motorDriver",
+      "x": 170,
+      "y": 180
+    },
+    {
+      "id": "motor",
+      "type": "stepper",
+      "x": 330,
+      "y": -60
+    },
+    {
+      "id": "knob",
+      "type": "potentiometer",
+      "x": -130,
+      "y": 350
+    }
+  ],
+  "wires": [
+    {
+      "id": "driver:IN1 board:8",
+      "from": {
+        "partId": "driver",
+        "pin": "IN1"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "8"
+      },
+      "points": [],
+      "color": "orange"
+    },
+    {
+      "id": "driver:IN2 board:7",
+      "from": {
+        "partId": "driver",
+        "pin": "IN2"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "7"
+      },
+      "points": [
+        {
+          "x": 240,
+          "y": 260
+        },
+        {
+          "x": 210,
+          "y": 260
+        }
+      ],
+      "color": "blue"
+    },
+    {
+      "id": "driver:IN3 board:6",
+      "from": {
+        "partId": "driver",
+        "pin": "IN3"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "6"
+      },
+      "points": [
+        {
+          "x": 240,
+          "y": 174
+        },
+        {
+          "x": 272,
+          "y": 174
+        },
+        {
+          "x": 272,
+          "y": 268
+        },
+        {
+          "x": 220,
+          "y": 268
+        }
+      ],
+      "color": "yellow"
+    },
+    {
+      "id": "driver:IN4 board:5",
+      "from": {
+        "partId": "driver",
+        "pin": "IN4"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "5"
+      },
+      "points": [
+        {
+          "x": 190,
+          "y": 150
+        },
+        {
+          "x": 296,
+          "y": 150
+        },
+        {
+          "x": 296,
+          "y": 276
+        },
+        {
+          "x": 230,
+          "y": 276
+        }
+      ],
+      "color": "purple"
+    },
+    {
+      "id": "driver:OUT1 motor:A+",
+      "from": {
+        "partId": "driver",
+        "pin": "OUT1"
+      },
+      "to": {
+        "partId": "motor",
+        "pin": "A+"
+      },
+      "points": [
+        {
+          "x": 200,
+          "y": 246
+        },
+        {
+          "x": 439.087,
+          "y": 246
+        }
+      ],
+      "color": "green"
+    },
+    {
+      "id": "driver:OUT2 motor:A-",
+      "from": {
+        "partId": "driver",
+        "pin": "OUT2"
+      },
+      "to": {
+        "partId": "motor",
+        "pin": "A-"
+      },
+      "points": [
+        {
+          "x": 230,
+          "y": 238
+        },
+        {
+          "x": 429.085,
+          "y": 238
+        }
+      ],
+      "color": "green"
+    },
+    {
+      "id": "driver:OUT3 motor:B+",
+      "from": {
+        "partId": "driver",
+        "pin": "OUT3"
+      },
+      "to": {
+        "partId": "motor",
+        "pin": "B+"
+      },
+      "points": [
+        {
+          "x": 230,
+          "y": 166
+        },
+        {
+          "x": 280,
+          "y": 166
+        },
+        {
+          "x": 280,
+          "y": 254
+        },
+        {
+          "x": 449.088,
+          "y": 254
+        }
+      ],
+      "color": "blue"
+    },
+    {
+      "id": "driver:OUT4 motor:B-",
+      "from": {
+        "partId": "driver",
+        "pin": "OUT4"
+      },
+      "to": {
+        "partId": "motor",
+        "pin": "B-"
+      },
+      "points": [
+        {
+          "x": 200,
+          "y": 158
+        },
+        {
+          "x": 288,
+          "y": 158
+        },
+        {
+          "x": 288,
+          "y": 262
+        },
+        {
+          "x": 459.089,
+          "y": 262
+        }
+      ],
+      "color": "blue"
+    },
+    {
+      "id": "driver:GND.1 board:GND.1",
+      "from": {
+        "partId": "driver",
+        "pin": "GND.1"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "GND.1"
+      },
+      "points": [
+        {
+          "x": 210,
+          "y": 252
+        },
+        {
+          "x": 130,
+          "y": 252
+        }
+      ],
+      "color": "black"
+    },
+    {
+      "id": "driver:VCC board:5V",
+      "from": {
+        "partId": "driver",
+        "pin": "VCC"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "5V"
+      },
+      "points": [
+        {
+          "x": 180,
+          "y": 142
+        },
+        {
+          "x": -20,
+          "y": 142
+        },
+        {
+          "x": -20,
+          "y": 530
+        },
+        {
+          "x": 180,
+          "y": 530
+        }
+      ],
+      "color": "red"
+    },
+    {
+      "id": "driver:EN2 driver:VCC",
+      "from": {
+        "partId": "driver",
+        "pin": "EN2"
+      },
+      "to": {
+        "partId": "driver",
+        "pin": "VCC"
+      },
+      "points": [
+        {
+          "x": 250,
+          "y": 142
+        },
+        {
+          "x": 180,
+          "y": 142
+        }
+      ],
+      "color": "red"
+    },
+    {
+      "id": "driver:VMOT driver:EN2",
+      "from": {
+        "partId": "driver",
+        "pin": "VMOT"
+      },
+      "to": {
+        "partId": "driver",
+        "pin": "EN2"
+      },
+      "points": [
+        {
+          "x": 250,
+          "y": 228
+        },
+        {
+          "x": 262,
+          "y": 228
+        },
+        {
+          "x": 262,
+          "y": 182
+        },
+        {
+          "x": 250,
+          "y": 182
+        }
+      ],
+      "color": "red"
+    },
+    {
+      "id": "driver:EN1 driver:VCC",
+      "from": {
+        "partId": "driver",
+        "pin": "EN1"
+      },
+      "to": {
+        "partId": "driver",
+        "pin": "VCC"
+      },
+      "points": [
+        {
+          "x": 180,
+          "y": 230
+        },
+        {
+          "x": 168,
+          "y": 230
+        },
+        {
+          "x": 168,
+          "y": 180
+        },
+        {
+          "x": 180,
+          "y": 180
+        }
+      ],
+      "color": "red"
+    },
+    {
+      "id": "knob:GND board:GND.2",
+      "from": {
+        "partId": "knob",
+        "pin": "GND"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "GND.2"
+      },
+      "points": [
+        {
+          "x": -99.7917,
+          "y": 550
+        },
+        {
+          "x": 190,
+          "y": 550
+        }
+      ],
+      "color": "black"
+    },
+    {
+      "id": "knob:SIG board:A0",
+      "from": {
+        "partId": "knob",
+        "pin": "SIG"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "A0"
+      },
+      "points": [
+        {
+          "x": -89.375,
+          "y": 540
+        },
+        {
+          "x": 230,
+          "y": 540
+        }
+      ],
+      "color": "green"
+    },
+    {
+      "id": "knob:VCC board:5V",
+      "from": {
+        "partId": "knob",
+        "pin": "VCC"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "5V"
+      },
+      "points": [
+        {
+          "x": -78.9583,
+          "y": 530
+        },
+        {
+          "x": 180,
+          "y": 530
+        }
+      ],
+      "color": "red"
+    }
+  ],
+  "sketch": "// The shaft of the stepper motor follows the knob, up to one full turn.\nconst int KNOB = A0;\nconst int COILS[] = {8, 7, 6, 5};\nconst int STEPS = 200;\n\n// Which coils are on, in the order that turns the shaft.\nconst byte PATTERNS[4][4] = {\n  {HIGH, LOW, HIGH, LOW},\n  {LOW, HIGH, HIGH, LOW},\n  {LOW, HIGH, LOW, HIGH},\n  {HIGH, LOW, LOW, HIGH},\n};\n\nint position = 0;\n\nvoid hold() {\n  for (int i = 0; i < 4; i++) {\n    digitalWrite(COILS[i], PATTERNS[position % 4][i]);\n  }\n}\n\nvoid setup() {\n  Serial.begin(9600);\n  for (int i = 0; i < 4; i++) pinMode(COILS[i], OUTPUT);\n  hold();\n}\n\nvoid loop() {\n  int target = map(analogRead(KNOB), 0, 1023, 0, STEPS);\n  if (position == target) return;\n\n  position += target > position ? 1 : -1;\n  hold();\n  delay(5);\n  if (position == target) Serial.println(position * 360.0 / STEPS);\n}\n",
+  "python": ""
+}

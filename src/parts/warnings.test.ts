@@ -10,14 +10,18 @@ const ref = (text = ''): PinRef => {
   return { partId, pin };
 };
 
+interface Setup {
+  controls?: Controls;
+  /** Pins that the program holds low, in place of `levels`. Without either, nothing runs. */
+  outputs?: string[] | null;
+  levels?: Record<string, number>;
+}
+
 /** Finds the problems of a circuit. Part ids are their type plus an optional digit. */
 function check(
   ids: string,
   wires: string[],
-  { controls = {}, outputs = null as string[] | null } = {} as {
-    controls?: Controls;
-    outputs?: string[] | null;
-  },
+  { controls = {}, outputs = null, levels }: Setup = {},
 ) {
   const circuit: Circuit = {
     parts: ids.split(' ').map((id) => {
@@ -29,8 +33,8 @@ function check(
       return { id, from: ref(from), to: ref(to), points: [], color: 'green' };
     }),
   };
-  const levels = Object.fromEntries((outputs ?? []).map((pin) => [pin, 0]));
-  return findWarnings(circuit, outputs && { id: 'uno', levels }, controls);
+  const set = levels ?? (outputs && Object.fromEntries(outputs.map((pin) => [pin, 0])));
+  return findWarnings(circuit, set && { id: 'uno', levels: set }, controls);
 }
 const problems = (...circuit: Parameters<typeof check>) => check(...circuit).map((w) => w.problem);
 
@@ -188,4 +192,19 @@ test('a motor and the base of a transistor must not be joined straight to a pin'
   ]);
   const limited = [...switched, 'uno:9 resistor:1', 'resistor:2 transistor:B'];
   expect(problems('uno dcMotor transistor resistor', limited)).toEqual([]);
+});
+
+test('a diode the wrong way round shorts the transistor beside it', () => {
+  const wires = (anode: string, cathode: string) => [
+    ...['uno:5V dcMotor:1', 'dcMotor:2 transistor:C', 'transistor:E uno:GND.1'],
+    ...['uno:9 resistor:1', 'resistor:2 transistor:B'],
+    ...[`dcMotor:2 diode:${anode}`, `dcMotor:1 diode:${cathode}`],
+  ];
+  const at = (duty: number, on: string[]) =>
+    problems('uno dcMotor transistor resistor diode', on, { levels: { 9: duty } });
+  expect([0, 0.25, 1].flatMap((duty) => at(duty, wires('A', 'C')))).toEqual([]);
+  expect(at(0.25, wires('C', 'A'))).toEqual([
+    'C of the Transistor (NPN) is connected straight to 5V',
+  ]);
+  expect(at(1, wires('C', 'A'))).toEqual(['5V is connected straight to GND']);
 });

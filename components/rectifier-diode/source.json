@@ -1,0 +1,14 @@
+{
+  "repository": "fritzing/fritzing-parts",
+  "commit": "27535f2fd02097be9bed229b75aa8e9be282a4a0",
+  "file": "svg/core/breadboard/diode.svg",
+  "unitsPerPitch": 7.2,
+  "legEnds": {
+    "connector0": [-0.425, 0.504],
+    "connector1": [4.575, 0.504]
+  },
+  "connectors": {
+    "connector0": "C",
+    "connector1": "A"
+  }
+}

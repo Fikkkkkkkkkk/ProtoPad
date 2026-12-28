@@ -228,11 +228,15 @@ export const DESCRIPTIONS: Record<PartType, Description> = {
   dcMotor: {
     about:
       'Turns as long as it has power. The more voltage, the faster, and swapped wires turn it back.',
-    tip: 'Switch it with a transistor or an L293D, not with a pin. With a transistor, a real one also needs a diode across it.',
+    tip: 'Switch it with a transistor or an L293D, not with a pin. With a transistor, put a diode across it, with its stripe at 5V.',
   },
   transistor: {
     about: 'An electronic switch: a small current into B lets a large one flow from C to E.',
     tip: 'Connect E to GND, and B to a pin through 1 kΩ. The motor or LED goes between 5V and C. PWM sets its speed or brightness.',
+  },
+  diode: {
+    about: 'Lets current through in one direction only, from A to C. The stripe marks C.',
+    tip: 'Protects a transistor from its motor or relay: put it across them, with C at 5V and A at the transistor.',
   },
   motorDriver: {
     about: 'Lets a board control two DC motors in both directions, or one stepper motor.',

@@ -73,17 +73,21 @@ export function operateParts(
   controls: Controls,
 ): Controls {
   const reacting = circuit.parts.flatMap(({ id, type }) => {
-    const { reacts } = partDef(type);
-    return reacts ? [{ id, reacts }] : [];
+    const { reacts, oneWay } = partDef(type);
+    return reacts ? [{ id, reacts, oneWay }] : [];
   });
   if (reacting.length === 0) return controls;
   let states = controls;
   // A relay that switches itself off again never settles, so there is a limit.
   for (let round = 0; round <= reacting.length; round++) {
     const { levelAt } = solveLevels(circuit, running, states);
-    const next = reacting.map(
-      ({ id, reacts }) => [id, reacts((pin) => levelAt({ partId: id, pin }))] as const,
-    );
+    const next = reacting.map(({ id, reacts, oneWay }) => {
+      // Both ends of a diode that conducts have the same level, which would not tell its direction.
+      const seen = oneWay
+        ? solveLevels(circuit, running, { ...states, [id]: {} }).levelAt
+        : levelAt;
+      return [id, reacts((pin) => seen({ partId: id, pin }))] as const;
+    });
     const isSettled = next.every(([id, state]) =>
       Object.entries(state).every(([name, value]) => (states[id]?.[name] ?? 0) === value),
     );

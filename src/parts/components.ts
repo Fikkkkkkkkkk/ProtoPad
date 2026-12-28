@@ -10,6 +10,7 @@ import transistor from '../../components/npn-transistor/definition.json';
 import raspberryPi from '../../components/raspberry-pi-4b/definition.json';
 import pico from '../../components/raspberry-pi-pico/definition.json';
 import raspberryPiZero from '../../components/raspberry-pi-zero/definition.json';
+import diode from '../../components/rectifier-diode/definition.json';
 import reedSwitch from '../../components/reed-switch/definition.json';
 import shiftRegister from '../../components/shift-register-74hc595/definition.json';
 import soilSensor from '../../components/soil-moisture-sensor/definition.json';
@@ -91,6 +92,7 @@ export function checkDefinition(definition: unknown): ComponentDefinition {
 
 /** By the name of their folder in `components/`. */
 export const COMPONENTS = {
+  'rectifier-diode': checkDefinition(diode),
   'dc-motor': checkDefinition(dcMotor),
   'motor-driver-l293d': checkDefinition(motorDriver),
   'npn-transistor': checkDefinition(transistor),
