@@ -98,6 +98,19 @@ const PICTURES: Record<string, (browser: Browser) => Promise<void>> = {
     await page.waitForTimeout(8000);
     await save(page, 'heart', { clip: { x: 480, y: 50, width: 760, height: 760 } });
   },
+  graph: async (browser) => {
+    const page = await openExample(browser, 'Sensor graph');
+    await page.getByRole('button', { name: 'Graph' }).click();
+    await run(page);
+    await settle(page);
+    await page.waitForTimeout(3000);
+    await page.getByTestId('sound').click({ position: { x: 100, y: 25 } });
+    for (const length of [300, 150]) {
+      await page.getByRole('button', { name: 'Clap' }).click({ delay: length });
+      await page.waitForTimeout(700);
+    }
+    await save(page, 'graph', { clip: { x: 0, y: 0, width: 1240, height: 810 } });
+  },
   telephone: async (browser) => {
     const page = await openExample(browser, 'Telephone dial');
     await run(page);

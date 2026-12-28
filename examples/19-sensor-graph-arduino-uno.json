@@ -1,0 +1,184 @@
+{
+  "version": 4,
+  "name": "Sensor graph: Arduino Uno",
+  "parts": [
+    {
+      "id": "board",
+      "type": "uno",
+      "x": 0,
+      "y": 200
+    },
+    {
+      "id": "heart",
+      "type": "pulseSensor",
+      "x": -160,
+      "y": 230
+    },
+    {
+      "id": "sound",
+      "type": "soundSensor",
+      "x": 400,
+      "y": 230
+    }
+  ],
+  "wires": [
+    {
+      "id": "heart:OUT board:A0",
+      "from": {
+        "partId": "heart",
+        "pin": "OUT"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "A0"
+      },
+      "points": [
+        {
+          "x": -40,
+          "y": 269
+        },
+        {
+          "x": -40,
+          "y": 420
+        },
+        {
+          "x": 230,
+          "y": 420
+        }
+      ],
+      "color": "green"
+    },
+    {
+      "id": "heart:GND board:GND.2",
+      "from": {
+        "partId": "heart",
+        "pin": "GND"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "GND.2"
+      },
+      "points": [
+        {
+          "x": -50,
+          "y": 249
+        },
+        {
+          "x": -50,
+          "y": 430
+        },
+        {
+          "x": 190,
+          "y": 430
+        }
+      ],
+      "color": "black"
+    },
+    {
+      "id": "heart:VCC board:5V",
+      "from": {
+        "partId": "heart",
+        "pin": "VCC"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "5V"
+      },
+      "points": [
+        {
+          "x": -60,
+          "y": 259
+        },
+        {
+          "x": -60,
+          "y": 440
+        },
+        {
+          "x": 180,
+          "y": 440
+        }
+      ],
+      "color": "red"
+    },
+    {
+      "id": "sound:AOUT board:A1",
+      "from": {
+        "partId": "sound",
+        "pin": "AOUT"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "A1"
+      },
+      "points": [
+        {
+          "x": 350,
+          "y": 241
+        },
+        {
+          "x": 350,
+          "y": 420
+        },
+        {
+          "x": 240,
+          "y": 420
+        }
+      ],
+      "color": "blue"
+    },
+    {
+      "id": "sound:GND board:GND.3",
+      "from": {
+        "partId": "sound",
+        "pin": "GND"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "GND.3"
+      },
+      "points": [
+        {
+          "x": 360,
+          "y": 251
+        },
+        {
+          "x": 360,
+          "y": 430
+        },
+        {
+          "x": 200,
+          "y": 430
+        }
+      ],
+      "color": "black"
+    },
+    {
+      "id": "sound:VCC board:5V",
+      "from": {
+        "partId": "sound",
+        "pin": "VCC"
+      },
+      "to": {
+        "partId": "board",
+        "pin": "5V"
+      },
+      "points": [
+        {
+          "x": 370,
+          "y": 262
+        },
+        {
+          "x": 370,
+          "y": 440
+        },
+        {
+          "x": 180,
+          "y": 440
+        }
+      ],
+      "color": "red"
+    }
+  ],
+  "sketch": "// Press Graph in the serial monitor to see both sensors as lines.\n// Click a sensor to change the heart rate, or to clap.\nconst byte HEART = A0;\nconst byte SOUND = A1;\nconst unsigned long INTERVAL = 20;\n\nvoid setup() {\n  Serial.begin(115200);\n}\n\nvoid loop() {\n  // The microphone's voltage swings quickly. How far it swings tells how loud it is.\n  int lowest = 1023;\n  int highest = 0;\n  unsigned long start = millis();\n  while (millis() - start < INTERVAL) {\n    int value = analogRead(SOUND);\n    lowest = min(lowest, value);\n    highest = max(highest, value);\n  }\n\n  // The graph names its lines after the text before each colon.\n  Serial.print(\"heart:\");\n  Serial.print(analogRead(HEART));\n  Serial.print(\",sound:\");\n  Serial.println(highest - lowest);\n}\n",
+  "python": ""
+}

@@ -20,7 +20,7 @@ real parts, such as `Servo`, `Adafruit_NeoPixel` or `IRremote`, work here too.
 - **Operate the parts while the program runs.** Press buttons, turn knobs, use the remote, and set with a slider what a
   sensor measures.
 - **See and hear the result.** LEDs dim, motors turn, displays show text and pictures, and buzzers play their pitch.
-- **Talk to the program** through the serial monitor.
+- **Talk to the program** through the serial monitor, or let it draw the printed numbers as a graph.
 - **Start from an example**, and save your own projects as files.
 
 <table>
@@ -63,6 +63,12 @@ real parts, such as `Servo`, `Adafruit_NeoPixel` or `IRremote`, work here too.
   <tr>
     <td>A heart monitor. Set the heart rate with a slider</td>
     <td>An old telephone dial. Click a number to dial it</td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/images/graph.png" alt="Two sensors on an Arduino Uno. The serial monitor draws the heartbeat and two claps as lines"></td>
+  </tr>
+  <tr>
+    <td colspan="2">The numbers that a sketch prints, as a graph</td>
   </tr>
 </table>
 
@@ -132,7 +138,13 @@ writes it to a file ending in `.protopad.json` among your downloads, and **Open*
 **Open** or an example replaces a project with changes that are in no file, ProtoPad asks. **Examples** has a blinking
 LED for four of the boards, a button that controls an LED, four circuits with sensors, one of them with a
 display, a ring of colour lights with a knob, a kitchen scale with a remote and a colour screen, a servo with a knob, a
-keypad lock, a reaction game, a data logger with a memory card, a clap switch, a heart monitor and a telephone dial. To change what a sensor measures, click it and move its slider.
+keypad lock, a reaction game, a data logger with a memory card, a clap switch, a heart monitor, a telephone dial and a graph of two sensors. To change what a sensor measures, click it and move its slider.
+
+## The serial graph
+
+**Graph** in the serial monitor draws the last 300 lines that contain numbers. Print a name and a colon before each
+number to name its line, as in `light:512,heat:20`. Rest the pointer on the graph to read older values, and click a
+name to hide its line. It shows up to six lines, which share one scale.
 
 ## Parts with I2C
 

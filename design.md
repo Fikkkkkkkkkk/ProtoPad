@@ -165,7 +165,9 @@ circuit, but has its own undo history in the editor.
 5. Stop terminates the worker.
 6. Pressing a button or rewiring changes the netlist. The levels at the board's input pins go back to
    the worker, which also applies the internal pull-ups that `avr8js` lacks.
-7. Serial output is sent once per slice. The app keeps the last 50,000 characters. Text sent to the
+7. The serial graph reads its numbers from the kept text (`src/serialNumbers.ts`), so the worker knows nothing
+   about it, and the graph can also be opened after the program has stopped.
+8. Serial output is sent once per slice. The app keeps the last 50,000 characters. Text sent to the
    program arrives at its own baud rate, and waits until the program opens the port.
 
 A duty cycle is measured over whole PWM cycles, so that a dimmed LED does not flicker.

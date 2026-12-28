@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { compiler, type Diagnostic } from '../compiler/compiler';
 import { boardInputs, type Controls, deviceWiring, type RunningBoard } from '../parts/electrical';
 import { boardOf, languageOf, type PartState, partDef } from '../parts/registry';
+import { keepEnd } from '../serialNumbers';
 import type { BoardKind } from '../sim/board';
 import type { DeviceStates, Memories } from '../sim/devices';
 import type { FromWorker, ToWorker } from '../sim/messages';
@@ -90,7 +91,7 @@ export const useSimulation = create<SimulationState>()((set, get) => {
       else if (data.type === 'memories') get().changeMemories(data.changes);
       else if (data.type === 'serial') {
         const text = data.text.replaceAll('\r', '');
-        set((s) => ({ serial: (s.serial + text).slice(-SERIAL_LIMIT) }));
+        set((s) => ({ serial: keepEnd(s.serial + text, SERIAL_LIMIT) }));
       } else if (data.type === 'speed') set({ speed: data.ratio });
       else if (data.type === 'ended') {
         get().stop();
